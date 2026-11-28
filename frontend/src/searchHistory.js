@@ -1,6 +1,22 @@
 import { MAX_SEARCH_QUERY_LENGTH } from './searchRouting.js'
 
 const VALID_SEARCH_MODES = new Set(['vibe', 'title'])
+const MOVIE_DNA_DIMENSIONS = new Set([
+  'emotional_intensity',
+  'narrative_complexity',
+  'visual_spectacle',
+  'pacing',
+  'mystery',
+  'romance',
+  'darkness',
+  'humor',
+  'plot_twists',
+  'action',
+  'character_depth',
+  'world_building',
+  'dialogue_density',
+  'rewatchability',
+])
 const MAX_RECENT_SEARCHES = 5
 
 function isStringArray(value) {
@@ -26,6 +42,7 @@ function isValidReferenceMovie(movie) {
     && typeof movie.dimensions === 'object'
     && !Array.isArray(movie.dimensions)
     && Object.keys(movie.dimensions).length > 0
+    && Object.keys(movie.dimensions).every((name) => MOVIE_DNA_DIMENSIONS.has(name))
     && Object.values(movie.dimensions).every(
       (value) => Number.isInteger(value) && value >= 0 && value <= 100,
     )

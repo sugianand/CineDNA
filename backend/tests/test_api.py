@@ -446,6 +446,31 @@ class CineDNAAPITests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 422)
 
+    def test_reference_movie_rejects_unsupported_dna_dimensions(self):
+        for dimensions in (
+            {"atmosphere": 95},
+            {"darkness": 80, "atmosphere": 95},
+        ):
+            with self.subTest(dimensions=dimensions):
+                response = self.client.post(
+                    "/api/search",
+                    json={
+                        "query": "Like Corrupt Movie, but different",
+                        "mode": "vibe",
+                        "reference_movie": {
+                            "title": "Corrupt Movie",
+                            "year": 2026,
+                            "country": "USA",
+                            "genres": ["Drama"],
+                            "themes": ["family"],
+                            "dimensions": dimensions,
+                            "summary": "A profile with unsupported Movie DNA.",
+                        },
+                    },
+                )
+
+                self.assertEqual(response.status_code, 422)
+
     def test_reference_movie_rejects_coerced_dna_dimensions(self):
         reference_movie = {
             "title": "Corrupt Movie",

@@ -44,6 +44,22 @@ test('parseRecentSearches rejects reference movies without DNA dimensions', () =
   ])), [])
 })
 
+test('parseRecentSearches rejects unsupported reference DNA dimensions', () => {
+  const referenceMovie = {
+    title: 'Corrupt Movie',
+    year: 2026,
+    country: 'USA',
+    genres: ['Drama'],
+    themes: ['family'],
+    dimensions: { darkness: 80, atmosphere: 95 },
+    summary: 'A persisted profile with unsupported Movie DNA.',
+  }
+
+  assert.deepEqual(parseRecentSearches(JSON.stringify([
+    { query: 'Like Corrupt Movie', mode: 'vibe', referenceMovie },
+  ])), [])
+})
+
 test('parseRecentSearches rejects malformed reference movie field types', () => {
   const referenceMovie = {
     title: 'Corrupt Movie',
@@ -156,7 +172,7 @@ test('recent similarity searches distinguish remakes that share a title', () => 
     country: 'Italy',
     genres: ['Horror'],
     themes: ['witchcraft'],
-    dimensions: { atmosphere: 95 },
+    dimensions: { darkness: 95 },
     summary: 'The original film.',
     source: 'tmdb',
     source_id: '11906',

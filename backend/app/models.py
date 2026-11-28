@@ -1,6 +1,8 @@
 from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
 
+from app.dimensions import MOVIE_DNA_DIMENSIONS
+
 
 class MovieDNA(BaseModel):
     title: str
@@ -20,6 +22,11 @@ class MovieDNA(BaseModel):
     def validate_dimension_scores(cls, value):
         if any(score < 0 or score > 100 for score in value.values()):
             raise ValueError("Movie DNA dimensions must be between 0 and 100")
+        unsupported = sorted(set(value) - MOVIE_DNA_DIMENSIONS)
+        if unsupported:
+            raise ValueError(
+                "Unsupported Movie DNA dimensions: " + ", ".join(unsupported)
+            )
         return value
 
 

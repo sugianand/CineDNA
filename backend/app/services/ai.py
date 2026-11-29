@@ -949,10 +949,24 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     return min_year, max_year
 
 
-def parse_search_intent(query: str, movies: List[MovieDNA]) -> SearchIntent:
+def parse_search_intent(
+    query: str,
+    movies: List[MovieDNA],
+    reference_movie: MovieDNA | None = None,
+) -> SearchIntent:
     lowered = _normalize_text(query)
     excluded_movies = _find_excluded_movies(lowered, movies)
-    references = _find_reference_movies(lowered, movies)
+    matched_references = _find_reference_movies(lowered, movies)
+    references = []
+    seen_references = set()
+    for movie in (
+        ([reference_movie] if reference_movie is not None else [])
+        + matched_references
+    ):
+        identity = (movie.title.casefold(), movie.year)
+        if identity not in seen_references:
+            references.append(movie)
+            seen_references.add(identity)
     trait_query = _without_reference_titles(lowered, references)
 
     if references:

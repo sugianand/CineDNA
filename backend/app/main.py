@@ -125,7 +125,11 @@ def search_movies(request: SearchRequest):
         if request.reference_movie is not None
         else MOVIES
     )
-    intent = parse_search_intent(request.query, intent_movies)
+    intent = parse_search_intent(
+        request.query,
+        intent_movies,
+        reference_movie=request.reference_movie,
+    )
     has_vibe_preferences = any((
         intent.target_dimensions,
         intent.include_themes,

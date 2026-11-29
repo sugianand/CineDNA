@@ -1654,6 +1654,33 @@ class CineDNAAPITests(unittest.TestCase):
         self.assertEqual(body["intent"]["target_dimensions"], interstellar.dimensions)
         self.assertEqual(body["results"][0]["movie"]["title"], "Interstellar")
 
+    def test_explicit_reference_dna_does_not_require_title_in_query(self):
+        reference_movie = MOVIES[0]
+        response = self.client.post(
+            "/api/search",
+            json={
+                "query": "make it darker",
+                "mode": "vibe",
+                "reference_movie": reference_movie.model_dump(mode="json"),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["intent"]["reference_titles"], [reference_movie.title])
+        self.assertEqual(
+            body["intent"]["target_dimensions"]["world_building"],
+            reference_movie.dimensions["world_building"],
+        )
+        self.assertGreater(
+            body["intent"]["target_dimensions"]["darkness"],
+            reference_movie.dimensions["darkness"],
+        )
+        self.assertNotIn(
+            reference_movie.title,
+            [result["movie"]["title"] for result in body["results"]],
+        )
+
     @patch("app.main.search_tmdb_movies", return_value=[])
     @patch("app.main.tmdb_is_configured", return_value=True)
     def test_title_mode_falls_back_to_local_catalog(self, _configured, _search_tmdb):

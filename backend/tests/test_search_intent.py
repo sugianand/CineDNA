@@ -1199,6 +1199,28 @@ class SearchIntentTests(unittest.TestCase):
         self.assertEqual(matching_intent.target_dimensions["pacing"], 80)
         self.assertEqual(adjusted_intent.target_dimensions["pacing"], 35)
 
+    def test_explicit_reference_dna_does_not_require_title_in_query(self):
+        reference = MovieDNA(
+            title="Quiet Journey",
+            year=2026,
+            country="USA",
+            genres=["Drama"],
+            themes=["identity"],
+            dimensions={"darkness": 40, "pacing": 35, "character_depth": 90},
+            summary="A deliberately paced test reference movie.",
+        )
+
+        intent = parse_search_intent(
+            "make it darker",
+            [reference],
+            reference_movie=reference,
+        )
+
+        self.assertEqual(intent.reference_titles, ["Quiet Journey"])
+        self.assertEqual(intent.target_dimensions["darkness"], 65)
+        self.assertEqual(intent.target_dimensions["pacing"], 35)
+        self.assertEqual(intent.target_dimensions["character_depth"], 90)
+
     def test_ambiguous_franchise_base_is_not_silently_selected(self):
         franchise_movies = [
             MovieDNA(

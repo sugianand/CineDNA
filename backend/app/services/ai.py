@@ -87,7 +87,8 @@ DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
     ) + ACTION_COMEDY_TERMS + VIOLENCE_TERMS,
     "character_depth": (
         "character driven", "character-driven", "deep characters", "strong characters",
-        "character focused", "character-focused",
+        "character focused", "character-focused", "coming of age", "self discovery",
+        "finding yourself", "personal growth",
     ),
     "world_building": (
         "world building", "world-building", "worldbuilding", "immersive world", "big world",
@@ -136,6 +137,9 @@ THEME_ALIASES = {
     "fantasy": ("magical", "magic", "fantasies"),
     "history": ("historical",),
     "horror": ("scary", "spooky", "frightening", "horrors"),
+    "identity": (
+        "coming of age", "self discovery", "finding yourself", "personal growth",
+    ),
     "music": ("musical", "musicals"),
     "mystery": ("mysteries",),
     "romance": ROM_COM_TERMS + ("romances",),

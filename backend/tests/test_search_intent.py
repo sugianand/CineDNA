@@ -1666,6 +1666,18 @@ class SearchIntentTests(unittest.TestCase):
 
         self.assertEqual(intent.target_dimensions["narrative_complexity"], 75)
 
+    def test_coming_of_age_language_maps_to_character_and_identity(self):
+        for query in (
+            "a bittersweet coming-of-age story",
+            "a self-discovery drama",
+            "a movie about finding yourself and personal growth",
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+
+                self.assertEqual(intent.target_dimensions["character_depth"], 75)
+                self.assertIn("identity", intent.include_themes)
+
     def test_exclusion_only_query_penalizes_matching_movies(self):
         intent = SearchIntent(
             target_dimensions={},

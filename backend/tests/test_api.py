@@ -921,6 +921,22 @@ class CineDNAAPITests(unittest.TestCase):
                     35,
                 )
 
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_auto_mode_routes_coming_of_age_description_to_vibe_search(
+        self, _configured
+    ):
+        response = self.client.post(
+            "/api/search",
+            json={"query": "A bittersweet coming-of-age story"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["ai_provider"], "rule-based-v0.1")
+        self.assertEqual(body["intent"]["target_dimensions"]["character_depth"], 75)
+        self.assertIn("identity", body["intent"]["include_themes"])
+        self.assertTrue(body["results"])
+
     def test_auto_mode_routes_less_lighthearted_to_darker_results(self):
         with patch("app.main.tmdb_is_configured", return_value=True), patch(
             "app.main.search_tmdb_movies"

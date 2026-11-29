@@ -937,6 +937,19 @@ class CineDNAAPITests(unittest.TestCase):
         self.assertIn("identity", body["intent"]["include_themes"])
         self.assertTrue(body["results"])
 
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_auto_mode_routes_character_study_to_vibe_search(self, _configured):
+        response = self.client.post(
+            "/api/search",
+            json={"query": "A quiet character study"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["ai_provider"], "rule-based-v0.1")
+        self.assertEqual(body["intent"]["target_dimensions"]["character_depth"], 75)
+        self.assertTrue(body["results"])
+
     def test_auto_mode_routes_less_lighthearted_to_darker_results(self):
         with patch("app.main.tmdb_is_configured", return_value=True), patch(
             "app.main.search_tmdb_movies"

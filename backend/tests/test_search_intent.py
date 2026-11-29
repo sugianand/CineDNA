@@ -1678,6 +1678,18 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertEqual(intent.target_dimensions["character_depth"], 75)
                 self.assertIn("identity", intent.include_themes)
 
+    def test_character_study_language_maps_to_character_depth(self):
+        for query in (
+            "a quiet character study",
+            "a drama with nuanced characters",
+            "a movie with well-developed characters",
+            "a story with complex characters",
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+
+                self.assertEqual(intent.target_dimensions["character_depth"], 75)
+
     def test_exclusion_only_query_penalizes_matching_movies(self):
         intent = SearchIntent(
             target_dimensions={},

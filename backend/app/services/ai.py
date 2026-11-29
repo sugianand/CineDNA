@@ -88,7 +88,9 @@ DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
     "character_depth": (
         "character driven", "character-driven", "deep characters", "strong characters",
         "character focused", "character-focused", "coming of age", "self discovery",
-        "finding yourself", "personal growth",
+        "finding yourself", "personal growth", "character study", "character studies",
+        "complex characters", "nuanced characters", "well developed characters",
+        "well-developed characters",
     ),
     "world_building": (
         "world building", "world-building", "worldbuilding", "immersive world", "big world",

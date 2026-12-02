@@ -989,20 +989,30 @@ class CineDNAAPITests(unittest.TestCase):
         )
 
     def test_auto_mode_routes_rom_com_description_to_vibe_search(self):
-        with patch("app.main.tmdb_is_configured", return_value=True), patch(
-            "app.main.search_tmdb_movies"
-        ) as search_tmdb:
-            response = self.client.post(
-                "/api/search",
-                json={"query": "rom-com", "limit": 3},
-            )
+        for query in ("rom-com", "romcom", "some romcoms"):
+            with self.subTest(query=query), patch(
+                "app.main.tmdb_is_configured", return_value=True
+            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 3},
+                )
 
-        self.assertEqual(response.status_code, 200)
-        search_tmdb.assert_not_called()
-        body = response.json()
-        self.assertEqual(body["intent"]["include_themes"], ["comedy", "romance"])
-        self.assertEqual(body["intent"]["target_dimensions"]["romance"], 75)
-        self.assertEqual(body["intent"]["target_dimensions"]["humor"], 75)
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_not_called()
+                body = response.json()
+                self.assertEqual(
+                    body["intent"]["include_themes"],
+                    ["comedy", "romance"],
+                )
+                self.assertEqual(
+                    body["intent"]["target_dimensions"]["romance"],
+                    75,
+                )
+                self.assertEqual(
+                    body["intent"]["target_dimensions"]["humor"],
+                    75,
+                )
 
     @patch("app.main.discover_tmdb_movies", return_value=[])
     @patch("app.main.search_tmdb_movies")

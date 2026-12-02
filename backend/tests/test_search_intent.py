@@ -781,7 +781,14 @@ class SearchIntentTests(unittest.TestCase):
             summary="A serious test romance.",
         )
 
-        for query in ("a rom-com", "a romantic comedy"):
+        for query in (
+            "a rom-com",
+            "some rom-coms",
+            "a romcom",
+            "some romcoms",
+            "a romantic comedy",
+            "romantic comedies",
+        ):
             with self.subTest(query=query):
                 intent = parse_search_intent(query, MOVIES)
                 ranked = rank_movies(
@@ -797,6 +804,8 @@ class SearchIntentTests(unittest.TestCase):
 
         for query in (
             "anything but a rom-com",
+            "not a romcom",
+            "no romcoms",
             "not a romantic comedy",
             "no romantic comedy",
             "without romantic comedy",

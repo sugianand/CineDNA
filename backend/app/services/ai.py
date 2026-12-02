@@ -25,7 +25,10 @@ LIGHT_TONE_TERMS = (
     "uplifting", "comforting", "easy watch", "cozy", "cosy", "heartwarming",
     "wholesome", "warm hearted", "warm-hearted",
 ) + RELAXED_TONE_TERMS
-ROM_COM_TERMS = ("rom com", "romantic comedy")
+ROM_COM_TERMS = (
+    "rom com", "rom coms", "romcom", "romcoms",
+    "romantic comedy", "romantic comedies",
+)
 ACTION_COMEDY_TERMS = ("action comedy", "action comedies")
 VIOLENCE_TERMS = ("violence", "violent", "nonviolent")
 SUSPENSE_TERMS = (

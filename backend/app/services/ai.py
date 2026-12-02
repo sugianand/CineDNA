@@ -14,12 +14,17 @@ FAST_PACING_TERMS = (
     "fast", "fast paced", "fast-paced", "faster",
     "high energy", "high-energy", "energetic", "quick paced", "quick-paced",
 )
-SLOW_PACING_TERMS = ("slow", "slow burn", "slow-burn", "slower", "deliberate", "deliberately paced")
+RELAXED_TONE_TERMS = (
+    "relaxing", "calm", "calming", "gentle", "laid back", "laid-back",
+)
+SLOW_PACING_TERMS = (
+    "slow", "slow burn", "slow-burn", "slower", "deliberate", "deliberately paced",
+) + RELAXED_TONE_TERMS
 LIGHT_TONE_TERMS = (
     "feel good", "feel-good", "lighthearted", "lighter", "lighter tone",
     "uplifting", "comforting", "easy watch", "cozy", "cosy", "heartwarming",
     "wholesome", "warm hearted", "warm-hearted",
-)
+) + RELAXED_TONE_TERMS
 ROM_COM_TERMS = ("rom com", "romantic comedy")
 ACTION_COMEDY_TERMS = ("action comedy", "action comedies")
 VIOLENCE_TERMS = ("violence", "violent", "nonviolent")

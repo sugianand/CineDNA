@@ -961,6 +961,20 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertEqual(intent.target_dimensions["darkness"], 20)
                 self.assertEqual(ranked[0][0].title, "Bright Day")
 
+    def test_relaxed_tone_terms_request_a_light_slow_movie(self):
+        for query in (
+            "a relaxing movie",
+            "a calm film",
+            "something calming",
+            "a gentle story",
+            "something laid-back",
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+
+                self.assertEqual(intent.target_dimensions["darkness"], 20)
+                self.assertEqual(intent.target_dimensions["pacing"], 35)
+
     def test_soft_light_tone_modifiers_invert_darkness(self):
         for query, target in (
             ("something kind of lighthearted", 40),

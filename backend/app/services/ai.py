@@ -17,7 +17,8 @@ FAST_PACING_TERMS = (
 SLOW_PACING_TERMS = ("slow", "slow burn", "slow-burn", "slower", "deliberate", "deliberately paced")
 LIGHT_TONE_TERMS = (
     "feel good", "feel-good", "lighthearted", "lighter", "lighter tone",
-    "uplifting", "comforting", "easy watch",
+    "uplifting", "comforting", "easy watch", "cozy", "cosy", "heartwarming",
+    "wholesome", "warm hearted", "warm-hearted",
 )
 ROM_COM_TERMS = ("rom com", "romantic comedy")
 ACTION_COMEDY_TERMS = ("action comedy", "action comedies")

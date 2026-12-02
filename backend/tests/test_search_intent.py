@@ -947,6 +947,11 @@ class SearchIntentTests(unittest.TestCase):
             "something lighthearted",
             "something lighter",
             "an uplifting film",
+            "a cozy movie",
+            "a cosy movie",
+            "a heartwarming story",
+            "a wholesome film",
+            "something warm-hearted",
             "Like The Dark Knight but lighter",
         ):
             with self.subTest(query=query):

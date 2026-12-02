@@ -900,7 +900,13 @@ class CineDNAAPITests(unittest.TestCase):
                 self.assertTrue(body["results"])
 
     def test_auto_mode_routes_feel_good_description_to_vibe_search(self):
-        for query in ("feel-good movie", "something lighter"):
+        for query in (
+            "feel-good movie",
+            "something lighter",
+            "a cozy movie",
+            "a wholesome movie",
+            "a heartwarming story",
+        ):
             with self.subTest(query=query), patch(
                 "app.main.tmdb_is_configured", return_value=True
             ), patch("app.main.search_tmdb_movies") as search_tmdb:

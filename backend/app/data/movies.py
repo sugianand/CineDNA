@@ -475,4 +475,40 @@ MOVIES = [
         },
         summary="An Argentine crime mystery about an unresolved murder, political corruption, enduring love, and the destructive weight of memory and obsession."
     ),
+    MovieDNA(
+        title="The Babadook", year=2014, country="Australia",
+        genres=["Horror", "Drama"],
+        themes=["grief", "motherhood", "trauma", "fear", "family", "denial"],
+        dimensions={
+            "emotional_intensity": 91, "narrative_complexity": 78, "visual_spectacle": 73,
+            "pacing": 63, "mystery": 82, "romance": 0, "darkness": 98,
+            "humor": 2, "plot_twists": 75, "action": 15, "character_depth": 96,
+            "world_building": 61, "dialogue_density": 58, "rewatchability": 82,
+        },
+        summary="An Australian psychological horror story about a grieving mother and son confronting trauma, isolation, and a terrifying presence that refuses to be ignored."
+    ),
+    MovieDNA(
+        title="Incendies", year=2010, country="Canada",
+        genres=["Drama", "Mystery", "War"],
+        themes=["family", "identity", "war", "trauma", "truth", "revenge"],
+        dimensions={
+            "emotional_intensity": 100, "narrative_complexity": 94, "visual_spectacle": 66,
+            "pacing": 61, "mystery": 96, "romance": 5, "darkness": 99,
+            "humor": 1, "plot_twists": 100, "action": 20, "character_depth": 98,
+            "world_building": 72, "dialogue_density": 74, "rewatchability": 88,
+        },
+        summary="A Canadian mystery drama about twins uncovering their mother's hidden past amid war, displacement, family trauma, and a devastating truth."
+    ),
+    MovieDNA(
+        title="Lionheart", year=2018, country="Nigeria",
+        genres=["Drama", "Comedy"],
+        themes=["family", "leadership", "business", "tradition", "gender", "resilience"],
+        dimensions={
+            "emotional_intensity": 70, "narrative_complexity": 52, "visual_spectacle": 55,
+            "pacing": 68, "mystery": 15, "romance": 10, "darkness": 25,
+            "humor": 76, "plot_twists": 40, "action": 8, "character_depth": 78,
+            "world_building": 63, "dialogue_density": 75, "rewatchability": 80,
+        },
+        summary="A Nigerian comedy-drama about a determined executive balancing family, tradition, gender expectations, and the fight to save her father's company."
+    ),
 ]

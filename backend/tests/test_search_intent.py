@@ -301,7 +301,7 @@ class SearchIntentTests(unittest.TestCase):
     def test_preferred_country_falls_back_when_catalog_has_no_matches(self):
         intent = SearchIntent(
             target_dimensions={},
-            preferred_countries=["Canada"],
+            preferred_countries=["Iceland"],
         )
 
         ranked = rank_movies(MOVIES, intent, limit=3)

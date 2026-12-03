@@ -1856,6 +1856,9 @@ class CineDNAAPITests(unittest.TestCase):
             "pan's labyrinth": ("Pan's Labyrinth", "Spain"),
             "roma": ("Roma", "Mexico"),
             "el secreto de sus ojos": ("The Secret in Their Eyes", "Argentina"),
+            "the babadook": ("The Babadook", "Australia"),
+            "incendies": ("Incendies", "Canada"),
+            "lionheart": ("Lionheart", "Nigeria"),
         }
 
         for query, (expected_title, expected_country) in cases.items():
@@ -1878,6 +1881,9 @@ class CineDNAAPITests(unittest.TestCase):
             "Spanish movies": ("Pan's Labyrinth", "Spain"),
             "Mexican movies": ("Roma", "Mexico"),
             "Argentinian movies": ("The Secret in Their Eyes", "Argentina"),
+            "Australian movies": ("The Babadook", "Australia"),
+            "Canadian movies": ("Incendies", "Canada"),
+            "Nigerian movies": ("Lionheart", "Nigeria"),
         }
 
         for query, (expected_title, expected_country) in cases.items():

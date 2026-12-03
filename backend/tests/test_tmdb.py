@@ -468,6 +468,22 @@ class TMDBProfileTests(unittest.TestCase):
         self.assertEqual([movie.title for movie in movies], ["Dune"])
         get.assert_called_once()
 
+    def test_local_title_search_ranks_exact_title_before_subtitle(self):
+        sequel = MovieDNA(
+            title="Dune: Part Two", year=2024, country="USA",
+            genres=["Science Fiction"], themes=[], dimensions={},
+            summary="A sequel with the requested title as its prefix.",
+        )
+        exact = MovieDNA(
+            title="Dune", year=2021, country="USA",
+            genres=["Science Fiction"], themes=[], dimensions={},
+            summary="The exact requested title.",
+        )
+
+        movies = search_local_movies("Dune", [sequel, exact], limit=2)
+
+        self.assertEqual([movie.title for movie in movies], ["Dune", "Dune: Part Two"])
+
     @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
     @patch("app.services.tmdb.httpx.get")
     def test_title_search_prioritizes_exact_original_title(self, get):

@@ -148,6 +148,18 @@ MOVIES = [
         summary="A Japanese animated fantasy about a young girl's journey through a spirit world, blending courage, identity, friendship, and transformation."
     ),
     MovieDNA(
+        title="Dune", year=2021, country="USA",
+        genres=["Science Fiction", "Adventure", "Drama"],
+        themes=["power", "destiny", "religion", "colonialism", "family", "survival"],
+        dimensions={
+            "emotional_intensity": 77, "narrative_complexity": 81, "visual_spectacle": 98,
+            "pacing": 62, "mystery": 68, "romance": 24, "darkness": 72,
+            "humor": 7, "plot_twists": 58, "action": 72, "character_depth": 78,
+            "world_building": 100, "dialogue_density": 66, "rewatchability": 91,
+        },
+        summary="A sweeping science-fiction epic about a young heir entering a dangerous desert world shaped by politics, prophecy, survival, and control of a vital resource."
+    ),
+    MovieDNA(
         title="Dune: Part Two", year=2024, country="USA",
         genres=["Science Fiction", "Adventure", "Drama"],
         themes=["power", "destiny", "religion", "war", "colonialism", "love"],

@@ -27,7 +27,7 @@ class CineDNAAPITests(unittest.TestCase):
             "Amelie": "Amélie",
             "avengers endgame": "Avengers: Endgame",
             "dark knigt": "The Dark Knight",
-            "Dune": "Dune: Part Two",
+            "Duen": "Dune",
         }
 
         for title, expected_title in cases.items():
@@ -1798,7 +1798,12 @@ class CineDNAAPITests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         body = response.json()
-        self.assertEqual(body["results"][0]["movie"]["title"], "Dune: Part Two")
+        self.assertEqual(body["results"][0]["movie"]["title"], "Dune")
+        self.assertEqual(body["results"][0]["movie"]["year"], 2021)
+        self.assertIn(
+            "Dune: Part Two",
+            {result["movie"]["title"] for result in body["results"]},
+        )
         self.assertEqual(body["ai_provider"], "cinedna-title-catalog")
 
     @patch("app.main.tmdb_is_configured", return_value=False)

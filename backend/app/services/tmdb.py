@@ -545,10 +545,15 @@ def search_local_movies(
             for candidate in normalized_candidates
         )
         if contains_title or best_similarity >= 0.72:
-            matches.append((movie, title_match_score(query, movie)))
+            exact_full_title = any(
+                _normalize_title(candidate) == normalized_query
+                for candidate in candidates
+                if candidate
+            )
+            matches.append((movie, title_match_score(query, movie), exact_full_title))
 
-    matches.sort(key=lambda item: item[1], reverse=True)
-    return [movie for movie, _score in matches[:limit]]
+    matches.sort(key=lambda item: (item[2], item[1]), reverse=True)
+    return [movie for movie, _score, _exact in matches[:limit]]
 
 
 def title_match_score(query: str, movie: MovieDNA) -> float:

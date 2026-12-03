@@ -1024,16 +1024,27 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertEqual(intent.target_dimensions["darkness"], 80)
                 self.assertEqual(ranked[0][0].title, "Bleak Night")
 
-    def test_reference_movie_matches_unique_title_before_subtitle(self):
-        intent = parse_search_intent(
-            "Something like Dune but funnier",
-            MOVIES,
-        )
+    def test_reference_movie_prefers_exact_title_over_subtitle(self):
+        for query, expected_title in (
+            ("Something like Dune but funnier", "Dune"),
+            ("Something like Dune: Part Two but funnier", "Dune: Part Two"),
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                movie = next(
+                    movie for movie in MOVIES
+                    if movie.title == expected_title
+                )
 
-        dune = next(movie for movie in MOVIES if movie.title == "Dune: Part Two")
-        self.assertEqual(intent.reference_titles, ["Dune: Part Two"])
-        self.assertEqual(intent.target_dimensions["visual_spectacle"], dune.dimensions["visual_spectacle"])
-        self.assertGreater(intent.target_dimensions["humor"], dune.dimensions["humor"])
+                self.assertEqual(intent.reference_titles, [expected_title])
+                self.assertEqual(
+                    intent.target_dimensions["visual_spectacle"],
+                    movie.dimensions["visual_spectacle"],
+                )
+                self.assertGreater(
+                    intent.target_dimensions["humor"],
+                    movie.dimensions["humor"],
+                )
 
     def test_reference_movie_matches_original_title_before_subtitle(self):
         movie = MovieDNA(

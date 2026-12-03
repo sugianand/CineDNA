@@ -1850,6 +1850,9 @@ class CineDNAAPITests(unittest.TestCase):
             "君の名は。": ("Your Name", "Japan"),
             "amelie": ("Amélie", "France"),
             "cidade de deus": ("City of God", "Brazil"),
+            "oppenheimer": ("Oppenheimer", "USA"),
+            "barbie": ("Barbie", "USA"),
+            "everything everywhere all at once": ("Everything Everywhere All at Once", "USA"),
         }
 
         for query, (expected_title, expected_country) in cases.items():
@@ -1865,6 +1868,20 @@ class CineDNAAPITests(unittest.TestCase):
                 self.assertEqual(body["results"][0]["movie"]["title"], expected_title)
                 self.assertEqual(body["results"][0]["movie"]["country"], expected_country)
                 self.assertEqual(body["ai_provider"], "cinedna-title-catalog")
+
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_recent_catalog_expansion_supports_release_year_discovery(self, _configured):
+        response = self.client.post(
+            "/api/search",
+            json={"query": "movies from 2023", "limit": 20},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["results"])
+        titles = {result["movie"]["title"] for result in body["results"]}
+        self.assertTrue({"Oppenheimer", "Barbie"}.issubset(titles))
+        self.assertTrue(all(result["movie"]["year"] == 2023 for result in body["results"]))
 
     @patch("app.main.tmdb_is_configured", return_value=False)
     def test_matrix_expands_offline_1990s_coverage(self, _configured):

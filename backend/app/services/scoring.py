@@ -186,5 +186,11 @@ def rank_movies(
         (movie, score_movie(movie, intent))
         for movie in eligible_movies
     ]
-    ranked.sort(key=lambda item: item[1], reverse=True)
+    # Prefer specifically discovered TMDB candidates when scores tie so a
+    # growing local catalog cannot crowd them out solely through insertion
+    # order. Higher-scoring curated matches still rank ahead as usual.
+    ranked.sort(
+        key=lambda item: (item[1], item[0].source == "tmdb"),
+        reverse=True,
+    )
     return ranked[:limit]

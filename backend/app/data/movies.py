@@ -172,6 +172,42 @@ MOVIES = [
         summary="A monumental science-fiction epic focused on power, prophecy, war, love, and political transformation."
     ),
     MovieDNA(
+        title="Oppenheimer", year=2023, country="USA",
+        genres=["Drama", "History"],
+        themes=["science", "power", "morality", "war", "guilt", "ambition"],
+        dimensions={
+            "emotional_intensity": 88, "narrative_complexity": 91, "visual_spectacle": 88,
+            "pacing": 72, "mystery": 65, "romance": 18, "darkness": 87,
+            "humor": 9, "plot_twists": 62, "action": 28, "character_depth": 96,
+            "world_building": 74, "dialogue_density": 94, "rewatchability": 90,
+        },
+        summary="A historical character study about scientific ambition, political power, moral responsibility, and the devastating consequences of creating the atomic bomb."
+    ),
+    MovieDNA(
+        title="Barbie", year=2023, country="USA",
+        genres=["Comedy", "Fantasy", "Adventure"],
+        themes=["identity", "gender", "society", "self discovery", "friendship", "purpose"],
+        dimensions={
+            "emotional_intensity": 74, "narrative_complexity": 67, "visual_spectacle": 95,
+            "pacing": 83, "mystery": 25, "romance": 24, "darkness": 36,
+            "humor": 90, "plot_twists": 58, "action": 38, "character_depth": 79,
+            "world_building": 92, "dialogue_density": 78, "rewatchability": 91,
+        },
+        summary="A colorful fantasy comedy about identity, expectations, belonging, and finding purpose beyond a seemingly perfect world."
+    ),
+    MovieDNA(
+        title="Everything Everywhere All at Once", year=2022, country="USA",
+        genres=["Science Fiction", "Action", "Comedy"],
+        themes=["family", "identity", "regret", "love", "absurdism", "choice"],
+        dimensions={
+            "emotional_intensity": 96, "narrative_complexity": 96, "visual_spectacle": 97,
+            "pacing": 94, "mystery": 76, "romance": 63, "darkness": 68,
+            "humor": 92, "plot_twists": 95, "action": 93, "character_depth": 98,
+            "world_building": 100, "dialogue_density": 78, "rewatchability": 97,
+        },
+        summary="A multiverse action comedy about family, regret, identity, and choosing compassion amid overwhelming possibilities."
+    ),
+    MovieDNA(
         title="The Dark Knight", year=2008, country="USA",
         genres=["Crime", "Action", "Drama"],
         themes=["chaos", "morality", "justice", "sacrifice", "corruption", "identity"],

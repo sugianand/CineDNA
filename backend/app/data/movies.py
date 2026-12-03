@@ -437,4 +437,42 @@ MOVIES = [
         },
         summary="A kinetic Brazilian crime drama tracing friendship, ambition, violence, and survival across generations in Rio de Janeiro."
     ),
+    MovieDNA(
+        title="Pan's Labyrinth", year=2006, country="Spain",
+        original_title="El laberinto del fauno",
+        genres=["Fantasy", "Drama", "War"],
+        themes=["imagination", "fascism", "childhood", "sacrifice", "obedience", "resistance"],
+        dimensions={
+            "emotional_intensity": 90, "narrative_complexity": 82, "visual_spectacle": 95,
+            "pacing": 68, "mystery": 86, "romance": 5, "darkness": 94,
+            "humor": 8, "plot_twists": 76, "action": 48, "character_depth": 91,
+            "world_building": 97, "dialogue_density": 59, "rewatchability": 90,
+        },
+        summary="A dark Spanish fantasy about a girl confronting fascist violence through a mysterious world of trials, monsters, imagination, and sacrifice."
+    ),
+    MovieDNA(
+        title="Roma", year=2018, country="Mexico",
+        genres=["Drama"],
+        themes=["family", "class", "motherhood", "memory", "inequality", "resilience"],
+        dimensions={
+            "emotional_intensity": 92, "narrative_complexity": 72, "visual_spectacle": 94,
+            "pacing": 38, "mystery": 15, "romance": 12, "darkness": 58,
+            "humor": 22, "plot_twists": 28, "action": 8, "character_depth": 98,
+            "world_building": 85, "dialogue_density": 52, "rewatchability": 88,
+        },
+        summary="An intimate Mexican drama about a domestic worker navigating family upheaval, class inequality, political unrest, and personal resilience."
+    ),
+    MovieDNA(
+        title="The Secret in Their Eyes", year=2009, country="Argentina",
+        original_title="El secreto de sus ojos",
+        genres=["Crime", "Drama", "Mystery", "Romance"],
+        themes=["justice", "memory", "obsession", "love", "corruption", "loss"],
+        dimensions={
+            "emotional_intensity": 91, "narrative_complexity": 89, "visual_spectacle": 70,
+            "pacing": 71, "mystery": 95, "romance": 68, "darkness": 82,
+            "humor": 30, "plot_twists": 96, "action": 28, "character_depth": 96,
+            "world_building": 62, "dialogue_density": 88, "rewatchability": 94,
+        },
+        summary="An Argentine crime mystery about an unresolved murder, political corruption, enduring love, and the destructive weight of memory and obsession."
+    ),
 ]

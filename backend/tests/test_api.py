@@ -1853,6 +1853,9 @@ class CineDNAAPITests(unittest.TestCase):
             "oppenheimer": ("Oppenheimer", "USA"),
             "barbie": ("Barbie", "USA"),
             "everything everywhere all at once": ("Everything Everywhere All at Once", "USA"),
+            "pan's labyrinth": ("Pan's Labyrinth", "Spain"),
+            "roma": ("Roma", "Mexico"),
+            "el secreto de sus ojos": ("The Secret in Their Eyes", "Argentina"),
         }
 
         for query, (expected_title, expected_country) in cases.items():
@@ -1868,6 +1871,35 @@ class CineDNAAPITests(unittest.TestCase):
                 self.assertEqual(body["results"][0]["movie"]["title"], expected_title)
                 self.assertEqual(body["results"][0]["movie"]["country"], expected_country)
                 self.assertEqual(body["ai_provider"], "cinedna-title-catalog")
+
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_international_catalog_expansion_supports_country_discovery(self, _configured):
+        cases = {
+            "Spanish movies": ("Pan's Labyrinth", "Spain"),
+            "Mexican movies": ("Roma", "Mexico"),
+            "Argentinian movies": ("The Secret in Their Eyes", "Argentina"),
+        }
+
+        for query, (expected_title, expected_country) in cases.items():
+            with self.subTest(query=query):
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "mode": "vibe", "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                body = response.json()
+                self.assertTrue(body["results"])
+                self.assertIn(
+                    expected_title,
+                    {result["movie"]["title"] for result in body["results"]},
+                )
+                self.assertTrue(
+                    all(
+                        result["movie"]["country"] == expected_country
+                        for result in body["results"]
+                    )
+                )
 
     @patch("app.main.tmdb_is_configured", return_value=False)
     def test_recent_catalog_expansion_supports_release_year_discovery(self, _configured):

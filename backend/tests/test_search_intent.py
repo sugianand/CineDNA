@@ -818,6 +818,39 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertEqual(excluded.target_dimensions["romance"], 10)
                 self.assertEqual(excluded.target_dimensions["humor"], 10)
 
+    def test_laughter_language_requests_comedy_and_humor(self):
+        comedy = MovieDNA(
+            title="Big Laughs",
+            year=2026,
+            country="USA",
+            genres=["Comedy"],
+            themes=[],
+            dimensions={"humor": 85},
+            summary="A funny test movie.",
+        )
+        drama = MovieDNA(
+            title="Quiet Evening",
+            year=2026,
+            country="USA",
+            genres=["Drama"],
+            themes=[],
+            dimensions={"humor": 10},
+            summary="A serious test movie.",
+        )
+
+        for query in (
+            "a movie that will make me laugh",
+            "something laugh-out-loud",
+            "I want to be laughing",
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                ranked = rank_movies([drama, comedy], intent, limit=2)
+
+                self.assertEqual(intent.include_themes, ["comedy"])
+                self.assertEqual(intent.target_dimensions["humor"], 75)
+                self.assertEqual(ranked[0][0].title, "Big Laughs")
+
     def test_action_comedy_aliases_combine_action_and_comedy(self):
         for query in ("an action comedy", "action comedies"):
             with self.subTest(query=query):

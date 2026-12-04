@@ -30,6 +30,9 @@ ROM_COM_TERMS = (
     "romantic comedy", "romantic comedies",
 )
 ACTION_COMEDY_TERMS = ("action comedy", "action comedies")
+LAUGHTER_TERMS = (
+    "laugh", "laughs", "laughing", "laugh out loud", "laugh-out-loud",
+)
 VIOLENCE_TERMS = ("violence", "violent", "nonviolent")
 SUSPENSE_TERMS = (
     "suspense", "suspenseful", "tense", "thrilling", "edge of my seat", "edge-of-my-seat",
@@ -87,7 +90,7 @@ DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
     "darkness": ("dark", "bleak", "grim", "scary", "disturbing") + LIGHT_TONE_TERMS,
     "humor": (
         "funny", "comedy", "humor", "hilarious", "fun",
-    ) + ROM_COM_TERMS + ACTION_COMEDY_TERMS,
+    ) + ROM_COM_TERMS + ACTION_COMEDY_TERMS + LAUGHTER_TERMS,
     "plot_twists": (
         "twist", "twists", "twisty", "unpredictable", "shocking", "surprising",
     ),
@@ -136,7 +139,9 @@ THEME_ALIASES = {
     "action": ACTION_COMEDY_TERMS + VIOLENCE_TERMS,
     "adventure": ("adventurous", "adventures"),
     "animation": ("animated", "cartoon", "cartoons"),
-    "comedy": ROM_COM_TERMS + ACTION_COMEDY_TERMS + ("comedies",),
+    "comedy": (
+        ROM_COM_TERMS + ACTION_COMEDY_TERMS + LAUGHTER_TERMS + ("comedies",)
+    ),
     "documentary": ("documentaries", "nonfiction", "non fiction"),
     "drama": ("dramatic", "dramas"),
     "family": (

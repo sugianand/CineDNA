@@ -927,6 +927,29 @@ class CineDNAAPITests(unittest.TestCase):
                     35,
                 )
 
+    def test_auto_mode_routes_laughter_language_to_comedy_results(self):
+        for query in (
+            "a movie that will make me laugh",
+            "something laugh-out-loud",
+        ):
+            with self.subTest(query=query), patch(
+                "app.main.tmdb_is_configured", return_value=True
+            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 3},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_not_called()
+                body = response.json()
+                self.assertEqual(body["intent"]["include_themes"], ["comedy"])
+                self.assertEqual(
+                    body["intent"]["target_dimensions"]["humor"],
+                    75,
+                )
+                self.assertIn("Comedy", body["results"][0]["movie"]["genres"])
+
     @patch("app.main.tmdb_is_configured", return_value=False)
     def test_auto_mode_routes_relaxing_description_to_vibe_search(self, _configured):
         response = self.client.post(

@@ -1069,6 +1069,24 @@ class CineDNAAPITests(unittest.TestCase):
         search_tmdb.assert_called_once_with("Date Night", 3)
         self.assertEqual(response.json()["ai_provider"], "cinedna-title-catalog")
 
+    def test_auto_mode_routes_catalog_theme_language_to_vibe_search(self):
+        with patch("app.main.tmdb_is_configured", return_value=True), patch(
+            "app.main.search_tmdb_movies"
+        ) as search_tmdb, patch(
+            "app.main.discover_tmdb_movies", return_value=[]
+        ):
+            response = self.client.post(
+                "/api/search",
+                json={"query": "a revenge movie", "limit": 3},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        search_tmdb.assert_not_called()
+        body = response.json()
+        self.assertEqual(body["intent"]["include_themes"], ["revenge"])
+        self.assertTrue(body["results"])
+        self.assertIn("revenge", body["results"][0]["movie"]["themes"])
+
     @patch("app.main.discover_tmdb_movies", return_value=[])
     @patch("app.main.search_tmdb_movies")
     @patch("app.main.tmdb_is_configured", return_value=True)
@@ -1084,7 +1102,10 @@ class CineDNAAPITests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["intent"]["include_themes"], ["documentary"])
+        self.assertEqual(
+            response.json()["intent"]["include_themes"],
+            ["documentary", "nature"],
+        )
         search_tmdb.assert_not_called()
         discover.assert_called_once()
 

@@ -1029,7 +1029,23 @@ def parse_search_intent(
         for genre in movie.genres
         if (normalized := _normalize_text(genre)) and normalized != "movie"
     }
-    for theme in THEME_VOCAB | catalog_genres:
+    catalog_themes = {
+        normalized
+        for movie in movies
+        for theme in movie.themes
+        if (normalized := _normalize_text(theme)) and normalized != "movie"
+    }
+    theme_aliases = {
+        normalized
+        for aliases in THEME_ALIASES.values()
+        for alias in aliases
+        if (normalized := _normalize_text(alias))
+    }
+    # Keep established aliases canonical. For example, a catalog entry can
+    # carry the theme "violence", but queries for it intentionally map to the
+    # broader action preference and DNA dimension.
+    catalog_themes.difference_update(theme_aliases)
+    for theme in THEME_VOCAB | catalog_genres | catalog_themes:
         matched = _most_specific_term(
             trait_query,
             (theme, *THEME_ALIASES.get(theme, ())),

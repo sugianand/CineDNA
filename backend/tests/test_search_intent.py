@@ -377,6 +377,43 @@ class SearchIntentTests(unittest.TestCase):
             all("Adventure" not in movie.genres for movie, _score in excluded_ranked)
         )
 
+    def test_catalog_themes_automatically_become_search_preferences(self):
+        revenge_movie = MovieDNA(
+            title="Settling the Score",
+            year=2026,
+            country="USA",
+            genres=["Drama"],
+            themes=["revenge"],
+            dimensions={},
+            summary="A revenge test movie.",
+        )
+        neutral_movie = MovieDNA(
+            title="A Quiet Afternoon",
+            year=2026,
+            country="USA",
+            genres=["Drama"],
+            themes=["friendship"],
+            dimensions={},
+            summary="A friendship test movie.",
+        )
+        movies = [neutral_movie, revenge_movie]
+
+        intent = parse_search_intent("a revenge movie", movies)
+        ranked = rank_movies(movies, intent, limit=2)
+
+        self.assertEqual(intent.include_themes, ["revenge"])
+        self.assertEqual(ranked[0][0].title, "Settling the Score")
+
+        excluded = parse_search_intent("no revenge movies", movies)
+        excluded_ranked = rank_movies(movies, excluded, limit=2)
+
+        self.assertEqual(excluded.include_themes, [])
+        self.assertEqual(excluded.exclude_themes, ["revenge"])
+        self.assertEqual(
+            [movie.title for movie, _score in excluded_ranked],
+            ["A Quiet Afternoon"],
+        )
+
     def test_tmdb_only_genre_aliases_become_search_preferences(self):
         cases = (
             ("a nature documentary", "documentary"),

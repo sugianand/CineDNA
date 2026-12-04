@@ -1037,6 +1037,38 @@ class CineDNAAPITests(unittest.TestCase):
                     75,
                 )
 
+    def test_auto_mode_routes_date_night_language_to_romance_results(self):
+        with patch("app.main.tmdb_is_configured", return_value=True), patch(
+            "app.main.search_tmdb_movies"
+        ) as search_tmdb:
+            response = self.client.post(
+                "/api/search",
+                json={"query": "a movie for date night", "limit": 3},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        search_tmdb.assert_not_called()
+        body = response.json()
+        self.assertEqual(body["intent"]["include_themes"], ["romance"])
+        self.assertEqual(
+            body["intent"]["target_dimensions"]["romance"],
+            75,
+        )
+        self.assertIn("Romance", body["results"][0]["movie"]["genres"])
+
+    def test_title_cased_date_night_remains_a_title_search(self):
+        with patch("app.main.tmdb_is_configured", return_value=True), patch(
+            "app.main.search_tmdb_movies", return_value=[]
+        ) as search_tmdb:
+            response = self.client.post(
+                "/api/search",
+                json={"query": "Date Night", "limit": 3},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        search_tmdb.assert_called_once_with("Date Night", 3)
+        self.assertEqual(response.json()["ai_provider"], "cinedna-title-catalog")
+
     @patch("app.main.discover_tmdb_movies", return_value=[])
     @patch("app.main.search_tmdb_movies")
     @patch("app.main.tmdb_is_configured", return_value=True)

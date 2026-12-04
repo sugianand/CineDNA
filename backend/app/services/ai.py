@@ -29,6 +29,7 @@ ROM_COM_TERMS = (
     "rom com", "rom coms", "romcom", "romcoms",
     "romantic comedy", "romantic comedies",
 )
+DATE_NIGHT_TERMS = ("date night", "date-night")
 ACTION_COMEDY_TERMS = ("action comedy", "action comedies")
 LAUGHTER_TERMS = (
     "laugh", "laughs", "laughing", "laugh out loud", "laugh-out-loud",
@@ -86,7 +87,9 @@ DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
     ),
     "pacing": FAST_PACING_TERMS + SLOW_PACING_TERMS,
     "mystery": ("mystery", "mysterious", "detective", "whodunit", "suspenseful"),
-    "romance": ("romance", "romantic", "love story") + ROM_COM_TERMS,
+    "romance": (
+        "romance", "romantic", "love story",
+    ) + ROM_COM_TERMS + DATE_NIGHT_TERMS,
     "darkness": ("dark", "bleak", "grim", "scary", "disturbing") + LIGHT_TONE_TERMS,
     "humor": (
         "funny", "comedy", "humor", "hilarious", "fun",
@@ -158,7 +161,7 @@ THEME_ALIASES = {
     ),
     "music": ("musical", "musicals"),
     "mystery": ("mysteries",),
-    "romance": ROM_COM_TERMS + ("romances",),
+    "romance": ROM_COM_TERMS + DATE_NIGHT_TERMS + ("romances",),
     "science fiction": ("sci fi", "scifi", "space opera"),
     "thriller": SUSPENSE_TERMS + ("thrillers",),
     "western": ("westerns", "cowboy movie", "cowboy movies"),

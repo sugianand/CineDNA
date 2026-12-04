@@ -6,6 +6,7 @@ import {
   getEmptyResultsCopy,
   getIntentHighlights,
   getResponseMode,
+  getSearchModeFromTabKey,
   MAX_SEARCH_QUERY_LENGTH,
   validateSearchQuery,
 } from '../src/searchRouting.js'
@@ -47,6 +48,20 @@ test('catalog responses render as title results', () => {
   assert.equal(getResponseMode('vibe', 'cinedna-title-catalog'), 'title')
   assert.equal(getResponseMode('vibe', 'tmdb-catalog+heuristic-dna'), 'title')
   assert.equal(getResponseMode('vibe', 'rule-based-v0.1'), 'vibe')
+})
+
+test('search mode tabs support wrapping arrow-key navigation', () => {
+  assert.equal(getSearchModeFromTabKey('vibe', 'ArrowRight'), 'title')
+  assert.equal(getSearchModeFromTabKey('title', 'ArrowRight'), 'vibe')
+  assert.equal(getSearchModeFromTabKey('vibe', 'ArrowLeft'), 'title')
+  assert.equal(getSearchModeFromTabKey('title', 'ArrowLeft'), 'vibe')
+})
+
+test('search mode tabs support boundary keys and ignore unrelated input', () => {
+  assert.equal(getSearchModeFromTabKey('title', 'Home'), 'vibe')
+  assert.equal(getSearchModeFromTabKey('vibe', 'End'), 'title')
+  assert.equal(getSearchModeFromTabKey('vibe', 'Enter'), null)
+  assert.equal(getSearchModeFromTabKey('unknown', 'ArrowRight'), null)
 })
 
 test('intent highlights summarize filters before strongest DNA targets', () => {

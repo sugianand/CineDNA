@@ -5,6 +5,7 @@ const TITLE_PROVIDERS = new Set([
 
 export const MAX_SEARCH_QUERY_LENGTH = 500
 const MAX_INTENT_HIGHLIGHTS = 8
+const SEARCH_MODES = ['vibe', 'title']
 
 function titleCase(value) {
   return value
@@ -53,6 +54,20 @@ export function getApiSearchMode(displayMode, referenceMovie = null) {
 
 export function getResponseMode(displayMode, provider) {
   return TITLE_PROVIDERS.has(provider) ? 'title' : displayMode
+}
+
+export function getSearchModeFromTabKey(currentMode, key) {
+  const currentIndex = SEARCH_MODES.indexOf(currentMode)
+  if (currentIndex < 0) return null
+
+  if (key === 'Home') return SEARCH_MODES[0]
+  if (key === 'End') return SEARCH_MODES[SEARCH_MODES.length - 1]
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null
+
+  const direction = key === 'ArrowRight' ? 1 : -1
+  return SEARCH_MODES[
+    (currentIndex + direction + SEARCH_MODES.length) % SEARCH_MODES.length
+  ]
 }
 
 export function getIntentHighlights(intent = {}) {

@@ -25,6 +25,7 @@ import {
   getEmptyResultsCopy,
   getIntentHighlights,
   getResponseMode,
+  getSearchModeFromTabKey,
   MAX_SEARCH_QUERY_LENGTH,
   validateSearchQuery,
 } from './searchRouting.js'
@@ -104,6 +105,7 @@ function App() {
   const searchRequests = useRef(null)
   const profileRequests = useRef(null)
   const searchInput = useRef(null)
+  const modeButtons = useRef({})
   const profilePanel = useRef(null)
   const profileReturnFocus = useRef(null)
 
@@ -383,6 +385,15 @@ function App() {
     }
   }
 
+  function handleModeKeyDown(event) {
+    const nextMode = getSearchModeFromTabKey(mode, event.key)
+    if (!nextMode) return
+
+    event.preventDefault()
+    if (nextMode !== mode) chooseMode(nextMode)
+    requestAnimationFrame(() => modeButtons.current[nextMode]?.focus())
+  }
+
   function editSearch() {
     setResponse(null)
     setError('')
@@ -432,26 +443,42 @@ function App() {
 
         <div className="search-mode-switch" role="tablist" aria-label="Search type">
           <button
+            id="search-mode-vibe"
+            ref={(button) => { modeButtons.current.vibe = button }}
             type="button"
             role="tab"
             aria-selected={mode === 'vibe'}
+            aria-controls="search-panel"
+            tabIndex={mode === 'vibe' ? 0 : -1}
             className={mode === 'vibe' ? 'active' : ''}
             onClick={() => chooseMode('vibe')}
+            onKeyDown={handleModeKeyDown}
           >
             <Sparkles size={15} /> Describe a vibe
           </button>
           <button
+            id="search-mode-title"
+            ref={(button) => { modeButtons.current.title = button }}
             type="button"
             role="tab"
             aria-selected={mode === 'title'}
+            aria-controls="search-panel"
+            tabIndex={mode === 'title' ? 0 : -1}
             className={mode === 'title' ? 'active' : ''}
             onClick={() => chooseMode('title')}
+            onKeyDown={handleModeKeyDown}
           >
             <Film size={15} /> Find a movie
           </button>
         </div>
 
-        <form onSubmit={searchMovies} className="search-box">
+        <form
+          id="search-panel"
+          role="tabpanel"
+          aria-labelledby={`search-mode-${mode}`}
+          onSubmit={searchMovies}
+          className="search-box"
+        >
           <Search size={20} />
           <input
             ref={searchInput}

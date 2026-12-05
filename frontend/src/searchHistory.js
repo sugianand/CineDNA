@@ -94,10 +94,16 @@ export function parseRecentSearches(serialized) {
     const entries = JSON.parse(serialized || '[]')
     if (!Array.isArray(entries)) return []
 
-    return entries
-      .map(normalizeSearch)
-      .filter(Boolean)
-      .slice(0, MAX_RECENT_SEARCHES)
+    const recent = new Map()
+    for (const entry of entries) {
+      const search = normalizeSearch(entry)
+      if (!search) continue
+
+      const key = getRecentSearchKey(search)
+      if (!recent.has(key)) recent.set(key, search)
+      if (recent.size === MAX_RECENT_SEARCHES) break
+    }
+    return [...recent.values()]
   } catch {
     return []
   }

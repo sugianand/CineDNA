@@ -187,3 +187,22 @@ test('recent similarity searches distinguish remakes that share a title', () => 
   assert.deepEqual(replayed.map(({ referenceMovie }) => referenceMovie.year), [1977, 2018])
   assert.deepEqual(parseRecentSearches(JSON.stringify(replayed)), replayed)
 })
+
+test('restored history keeps the newest duplicate and fills available slots', () => {
+  const stored = [
+    { query: ' Dune ', mode: 'title' },
+    'dune',
+    { query: 'DUNE', mode: 'vibe' },
+    'Arrival',
+    'Interstellar',
+    'The Matrix',
+    'Coco',
+    'Barbie',
+  ]
+
+  const restored = parseRecentSearches(JSON.stringify(stored))
+  assert.deepEqual(restored.map(({ query }) => query), [
+    'Dune', 'Arrival', 'Interstellar', 'The Matrix', 'Coco',
+  ])
+  assert.equal(restored[0].mode, 'title')
+})

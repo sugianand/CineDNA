@@ -1942,6 +1942,8 @@ class CineDNAAPITests(unittest.TestCase):
             "올드보이": ("Oldboy", "South Korea"),
             "부산행": ("Train to Busan", "South Korea"),
             "君の名は。": ("Your Name", "Japan"),
+            "spider-man into the spider-verse": ("Spider-Man: Into the Spider-Verse", "USA"),
+            "coco": ("Coco", "USA"),
             "amelie": ("Amélie", "France"),
             "cidade de deus": ("City of God", "Brazil"),
             "oppenheimer": ("Oppenheimer", "USA"),
@@ -1968,6 +1970,28 @@ class CineDNAAPITests(unittest.TestCase):
                 self.assertEqual(body["results"][0]["movie"]["title"], expected_title)
                 self.assertEqual(body["results"][0]["movie"]["country"], expected_country)
                 self.assertEqual(body["ai_provider"], "cinedna-title-catalog")
+
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_popular_animation_profiles_are_available_without_tmdb(self, _configured):
+        expected = {
+            "Spider-Man: Into the Spider-Verse": (2018, "Action"),
+            "Coco": (2017, "Fantasy"),
+        }
+
+        for title, (year, genre) in expected.items():
+            with self.subTest(title=title):
+                response = self.client.get(
+                    "/api/movie",
+                    params={"title": title, "source": "cinedna"},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                movie = response.json()
+                self.assertEqual(movie["title"], title)
+                self.assertEqual(movie["year"], year)
+                self.assertIn("Animation", movie["genres"])
+                self.assertIn(genre, movie["genres"])
+                self.assertEqual(movie["source"], "cinedna")
 
     @patch("app.main.tmdb_is_configured", return_value=False)
     def test_international_catalog_expansion_supports_country_discovery(self, _configured):

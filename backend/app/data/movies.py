@@ -148,6 +148,30 @@ MOVIES = [
         summary="A Japanese animated fantasy about a young girl's journey through a spirit world, blending courage, identity, friendship, and transformation."
     ),
     MovieDNA(
+        title="Spider-Man: Into the Spider-Verse", year=2018, country="USA",
+        genres=["Animation", "Action", "Adventure", "Science Fiction"],
+        themes=["identity", "family", "heroism", "friendship", "responsibility", "belonging"],
+        dimensions={
+            "emotional_intensity": 88, "narrative_complexity": 82, "visual_spectacle": 100,
+            "pacing": 94, "mystery": 42, "romance": 12, "darkness": 51,
+            "humor": 90, "plot_twists": 80, "action": 95, "character_depth": 90,
+            "world_building": 96, "dialogue_density": 72, "rewatchability": 99,
+        },
+        summary="An inventive animated superhero adventure about a teenager finding confidence, community, and his own way to carry a daunting responsibility."
+    ),
+    MovieDNA(
+        title="Coco", year=2017, country="USA",
+        genres=["Animation", "Adventure", "Fantasy", "Family"],
+        themes=["family", "memory", "grief", "music", "identity", "tradition"],
+        dimensions={
+            "emotional_intensity": 94, "narrative_complexity": 68, "visual_spectacle": 97,
+            "pacing": 80, "mystery": 65, "romance": 5, "darkness": 39,
+            "humor": 78, "plot_twists": 82, "action": 48, "character_depth": 91,
+            "world_building": 96, "dialogue_density": 60, "rewatchability": 97,
+        },
+        summary="A vibrant animated fantasy about a young musician uncovering family history and learning how memory, forgiveness, and tradition connect generations."
+    ),
+    MovieDNA(
         title="Dune", year=2021, country="USA",
         genres=["Science Fiction", "Adventure", "Drama"],
         themes=["power", "destiny", "religion", "colonialism", "family", "survival"],

@@ -752,6 +752,23 @@ class TMDBProfileTests(unittest.TestCase):
         )
         self.assertEqual([movie.year for movie in movies], [0, 0])
 
+    @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
+    @patch("app.services.tmdb.httpx.get")
+    def test_discovery_counts_only_movies_within_requested_years(self, get):
+        get.return_value.json.return_value = {
+            "results": [
+                {"id": 10, "title": "Undated Movie"},
+                {"id": 11, "title": "Old Movie", "release_date": "1999-01-01"},
+                {"id": 12, "title": "Future Movie", "release_date": "2025-01-01"},
+                {"id": 13, "title": "Matching Movie", "release_date": "2020-12-31"},
+            ]
+        }
+        intent = SearchIntent(target_dimensions={}, min_year=2000, max_year=2020)
+
+        movies = discover_tmdb_movies(intent, limit=1)
+
+        self.assertEqual([movie.title for movie in movies], ["Matching Movie"])
+
     @patch.dict(os.environ, {"TMDB_READ_TOKEN": ""})
     @patch("app.services.tmdb.httpx.get")
     def test_discovery_requires_token(self, get):

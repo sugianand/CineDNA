@@ -11,6 +11,7 @@ from typing import Dict, List, Sequence
 import httpx
 
 from app.models import MovieDNA, SearchIntent
+from app.services.scoring import matches_year_range
 
 
 TMDB_API_URL = "https://api.themoviedb.org/3"
@@ -655,9 +656,6 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
             movie = _from_tmdb(item, country_hint=country_hint)
         except (TypeError, ValueError):
             continue
-        # Release dates are optional TMDB metadata. Preserve an otherwise
-        # usable candidate with CineDNA's year=0 representation; final
-        # ranking already removes unknown years when a search explicitly
-        # requests a year range.
-        movies.append(movie)
+        if matches_year_range(movie, intent):
+            movies.append(movie)
     return movies

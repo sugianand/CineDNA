@@ -134,7 +134,7 @@ def score_movie(movie: MovieDNA, intent: SearchIntent) -> float:
     return round(max(0.0, min(1.0, score)) * 100, 1)
 
 
-def _matches_year_range(movie: MovieDNA, intent: SearchIntent) -> bool:
+def matches_year_range(movie: MovieDNA, intent: SearchIntent) -> bool:
     if intent.min_year is None and intent.max_year is None:
         return True
     if movie.year <= 0:
@@ -167,7 +167,7 @@ def rank_movies(
         )
         and not _matches_excluded_country(movie, intent)
         and not _matching_preferences(movie, intent.exclude_themes)
-        and _matches_year_range(movie, intent)
+        and matches_year_range(movie, intent)
     ]
 
     preferred_movies = [

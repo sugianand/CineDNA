@@ -61,7 +61,7 @@ def _is_duplicate_catalog_movie(
             or movie.year <= 0
         )
         and any(
-            has_exact_local_title(alias, [candidate])
+            matches_full_title(alias, candidate)
             for alias in aliases
             if alias
         )

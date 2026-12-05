@@ -306,6 +306,29 @@ class CineDNAAPITests(unittest.TestCase):
 
     @patch("app.main.discover_tmdb_movies")
     @patch("app.main.tmdb_is_configured", return_value=True)
+    def test_discovery_keeps_distinct_full_titles_with_shared_base(
+        self, _configured, discover
+    ):
+        movie = next(movie for movie in MOVIES if movie.title == "Dune")
+        discover.return_value = [
+            movie.model_copy(update={
+                "title": "Dune: A Making-of Documentary",
+                "source": "tmdb",
+                "source_id": "123456",
+            })
+        ]
+
+        response = self.client.post(
+            "/api/search",
+            json={"query": "movies from 2021", "mode": "vibe", "limit": 20},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        titles = {result["movie"]["title"] for result in response.json()["results"]}
+        self.assertTrue({"Dune", "Dune: A Making-of Documentary"}.issubset(titles))
+
+    @patch("app.main.discover_tmdb_movies")
+    @patch("app.main.tmdb_is_configured", return_value=True)
     def test_discovery_deduplicates_normalized_title_variants(
         self,
         _configured,

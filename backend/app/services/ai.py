@@ -783,7 +783,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             year = current_year if relative_year_match.group(1) else current_year - 1
             if re.search(
                 r"\b(?:since|on\s+or\s+after|"
-                r"not\s+(?:(?:released|made)\s+)?before|"
+                r"not\s+(?:(?:released|made|produced)\s+)?before|"
                 r"no\s+earlier\s+than|at\s+least|"
                 r"(?:no|not)\s+older\s+than)(?:\s+the)?\s*$",
                 prefix,
@@ -794,7 +794,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
                 min_year = year
             elif re.search(
                 r"\b(?:through|until|up\s+to|on\s+or\s+before|"
-                r"not\s+(?:(?:released|made)\s+)?after|"
+                r"not\s+(?:(?:released|made|produced)\s+)?after|"
                 r"no\s+later\s+than|at\s+most|"
                 r"(?:no|not)\s+newer\s+than)(?:\s+the)?\s*$",
                 prefix,
@@ -865,7 +865,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         r"(?:present|now|today|current|date)\b",
         r"\bbetween\s+((?:19|20)\d{2})\s+and\s+"
         r"(?:the\s+)?(?:present|now|today|date|current(?:\s+year)?)\b",
-        r"\b(?:not\s+(?:(?:released|made)\s+)?before|no\s+earlier\s+than|"
+        r"\b(?:not\s+(?:(?:released|made|produced)\s+)?before|no\s+earlier\s+than|"
         r"on\s+or\s+after|at\s+least|"
         r"(?:no|not)\s+older\s+than)\s+"
         r"(?:(?:the\s+)?year\s+)?"
@@ -877,7 +877,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
 
     inclusive_max_patterns = (
         r"\b((?:19|20)\d{2})\s+(?:or|and)\s+(?:earlier|older)\b",
-        r"\b(?:not\s+(?:(?:released|made)\s+)?after|no\s+later\s+than|"
+        r"\b(?:not\s+(?:(?:released|made|produced)\s+)?after|no\s+later\s+than|"
         r"on\s+or\s+before|at\s+most|"
         r"(?:no|not)\s+newer\s+than)\s+"
         r"(?:(?:the\s+)?year\s+)?"
@@ -898,6 +898,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
 
     after_pattern = (
         r"(?<!not )(?<!no )(?<!or )(?<!not released )(?<!not made )"
+        r"(?<!not produced )"
         r"\b(?:after|post|newer\s+than)\s+"
         r"(?:(?:the\s+)?year\s+)?"
         r"((?:19|20)\d{2})\b"
@@ -921,6 +922,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
 
     before_pattern = (
         r"(?<!not )(?<!no )(?<!or )(?<!not released )(?<!not made )"
+        r"(?<!not produced )"
         r"\b(?:before|pre|older\s+than)\s+"
         r"(?:(?:the\s+)?year\s+)?"
         r"((?:19|20)\d{2})\b"

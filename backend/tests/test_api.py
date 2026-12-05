@@ -1502,8 +1502,12 @@ class CineDNAAPITests(unittest.TestCase):
         current_year = date.today().year
         cases = (
             ("movies not before last year", current_year - 1, None),
+            ("movies not produced before 2015", 2015, None),
+            ("movies not produced before last year", current_year - 1, None),
             ("movies from last year or later", current_year - 1, None),
             ("movies not after last year", None, current_year - 1),
+            ("movies not produced after 2015", None, 2015),
+            ("movies not produced after last year", None, current_year - 1),
             ("last year or earlier movies", None, current_year - 1),
         )
 

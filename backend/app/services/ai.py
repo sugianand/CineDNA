@@ -759,12 +759,17 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
 
     current_year = date.today().year
     rolling_year_match = re.search(
-        r"\b(?:from|in|during)\s+(?:the\s+)?"
-        r"(?:last|past)\s+([1-9]\d?)\s+years?\b",
+        r"\b(?:from|in|during|over|within|of)\s+(?:the\s+)?"
+        r"(?:last|past)\s+"
+        r"(?:(?P<year_count>[1-9]\d?)\s+years?|(?P<decade>decade))\b",
         query,
     )
     if rolling_year_match:
-        year_count = int(rolling_year_match.group(1))
+        year_count = (
+            int(rolling_year_match.group("year_count"))
+            if rolling_year_match.group("year_count")
+            else 10
+        )
         min_year = current_year - year_count + 1
         max_year = current_year
     else:

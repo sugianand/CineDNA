@@ -19,6 +19,7 @@ from app.services.tmdb import (
     get_tmdb_movie,
     has_exact_local_title,
     looks_like_title_query,
+    matches_full_title,
     search_local_movies,
     search_tmdb_movies,
     title_match_score,
@@ -169,15 +170,15 @@ def search_movies(request: SearchRequest):
         )
         if external_movies:
             title_movies = list(external_movies)
-            included_curated_exact = False
-            if (
-                has_exact_local_title(request.query, local_title_matches)
-                and not has_exact_local_title(request.query, external_movies)
-            ):
-                for movie in local_title_matches:
-                    if has_exact_local_title(request.query, [movie]):
-                        title_movies.append(movie)
-                        included_curated_exact = True
+            curated_exact = [
+                movie for movie in local_title_matches
+                if matches_full_title(request.query, movie)
+            ]
+            included_curated_exact = bool(curated_exact) and not any(
+                matches_full_title(request.query, movie) for movie in external_movies
+            )
+            if included_curated_exact:
+                title_movies.extend(curated_exact)
 
             intent = SearchIntent(
                 target_dimensions={},
@@ -203,7 +204,13 @@ def search_movies(request: SearchRequest):
                 )
                 for movie in title_movies
             ]
-            results.sort(key=lambda item: item.score, reverse=True)
+            results.sort(
+                key=lambda item: (
+                    matches_full_title(request.query, item.movie),
+                    item.score,
+                ),
+                reverse=True,
+            )
             return SearchResponse(
                 query=request.query,
                 intent=intent,

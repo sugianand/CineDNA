@@ -428,14 +428,9 @@ def search_tmdb_movies(query: str, limit: int = 6) -> List[MovieDNA]:
     # Rank the full (single-page) candidate pool before applying the result
     # limit. An exact full title takes precedence over a sequel whose base
     # title also matches (e.g. "Dune" vs "Dune: Part Two").
-    normalized_query = _normalize_title(query)
     movies.sort(
         key=lambda movie: (
-            any(
-                _normalize_title(candidate) == normalized_query
-                for candidate in (movie.title, movie.original_title or "")
-                if candidate
-            ),
+            matches_full_title(query, movie),
             title_match_score(query, movie),
         ),
         reverse=True,
@@ -498,6 +493,15 @@ def _normalized_title_variants(value: str) -> List[str]:
     return list(dict.fromkeys(variant for variant in variants if variant))
 
 
+def matches_full_title(query: str, movie: MovieDNA) -> bool:
+    normalized_query = _normalize_title(query)
+    return bool(normalized_query) and any(
+        _normalize_title(candidate) == normalized_query
+        for candidate in (movie.title, movie.original_title or "")
+        if candidate
+    )
+
+
 def has_exact_local_title(query: str, movies: Sequence[MovieDNA]) -> bool:
     normalized_query = _normalize_title(query)
     if not normalized_query:
@@ -545,11 +549,7 @@ def search_local_movies(
             for candidate in normalized_candidates
         )
         if contains_title or best_similarity >= 0.72:
-            exact_full_title = any(
-                _normalize_title(candidate) == normalized_query
-                for candidate in candidates
-                if candidate
-            )
+            exact_full_title = matches_full_title(query, movie)
             matches.append((movie, title_match_score(query, movie), exact_full_title))
 
     matches.sort(key=lambda item: (item[2], item[1]), reverse=True)

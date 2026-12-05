@@ -586,6 +586,28 @@ class CineDNAAPITests(unittest.TestCase):
         self.assertEqual(body["results"][0]["movie"]["title"], "Interstellar")
         self.assertEqual(body["results"][0]["movie"]["source"], "cinedna")
 
+    @patch("app.main.search_tmdb_movies")
+    @patch("app.main.tmdb_is_configured", return_value=True)
+    def test_exact_curated_title_beats_external_sequel_with_same_base_title(
+        self, _configured, search_tmdb
+    ):
+        movie = next(movie for movie in MOVIES if movie.title == "Dune")
+        search_tmdb.return_value = [
+            movie.model_copy(update={
+                "title": "Dune: Part Two",
+                "year": 2024,
+                "source": "tmdb",
+                "source_id": "693134",
+            })
+        ]
+
+        response = self.client.post(
+            "/api/search", json={"query": "Dune", "limit": 1, "mode": "title"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["results"][0]["movie"]["title"], "Dune")
+
     def test_vibe_query_does_not_require_tmdb(self):
         with patch("app.main.tmdb_is_configured", return_value=True), patch(
             "app.main.search_tmdb_movies"

@@ -845,6 +845,18 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         min_year = min(first_year, second_year)
         max_year = max(first_year, second_year)
 
+    previous_year_range = re.search(
+        r"\b(?:between\s+(?:(?:the\s+)?year\s+)?(?P<between>(?:19|20)\d{2})\s+and|"
+        r"from\s+(?:(?:the\s+)?year\s+)?(?P<from>(?:19|20)\d{2})\s+(?:to|through|until))"
+        r"\s+(?:the\s+)?(?:last|previous)\s+year\b",
+        query,
+    )
+    if previous_year_range:
+        first_year = int(
+            previous_year_range.group("between") or previous_year_range.group("from")
+        )
+        min_year, max_year = sorted((first_year, current_year - 1))
+
     inclusive_min_patterns = (
         r"\b(?:from\s+)?((?:19|20)\d{2})\s+"
         r"(?:(?:or|and)\s+)?(?:later|newer|onwards?)\b",

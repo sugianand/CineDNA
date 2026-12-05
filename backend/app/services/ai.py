@@ -231,6 +231,20 @@ def _contains_term(query: str, term: str) -> bool:
     return bool(normalized_term) and f" {normalized_term} " in f" {query} "
 
 
+def _plural_theme_alias(term: str) -> str | None:
+    """Return a conservative English plural for a normalized theme term."""
+    head, separator, word = term.rpartition(" ")
+    if word.endswith("s") and not word.endswith("ss"):
+        return None
+    if re.search(r"[^aeiou]y$", word):
+        plural = f"{word[:-1]}ies"
+    elif word.endswith(("s", "x", "z", "ch", "sh")):
+        plural = f"{word}es"
+    else:
+        plural = f"{word}s"
+    return f"{head}{separator}{plural}"
+
+
 def _most_specific_term(query: str, terms: Tuple[str, ...]) -> str | None:
     normalized_query = f" {_normalize_text(query)} "
     matches = []
@@ -1046,9 +1060,14 @@ def parse_search_intent(
     # broader action preference and DNA dimension.
     catalog_themes.difference_update(theme_aliases)
     for theme in THEME_VOCAB | catalog_genres | catalog_themes:
+        plural_alias = _plural_theme_alias(theme)
         matched = _most_specific_term(
             trait_query,
-            (theme, *THEME_ALIASES.get(theme, ())),
+            (
+                theme,
+                *THEME_ALIASES.get(theme, ()),
+                *((plural_alias,) if plural_alias else ()),
+            ),
         )
         if not matched:
             continue

@@ -414,6 +414,43 @@ class SearchIntentTests(unittest.TestCase):
             ["A Quiet Afternoon"],
         )
 
+    def test_plural_catalog_themes_map_to_singular_preferences(self):
+        memory_movie = MovieDNA(
+            title="Remember This",
+            year=2026,
+            country="USA",
+            genres=["Drama"],
+            themes=["memory"],
+            dimensions={},
+            summary="A memory test movie.",
+        )
+        neutral_movie = MovieDNA(
+            title="A Quiet Afternoon",
+            year=2026,
+            country="USA",
+            genres=["Drama"],
+            themes=["friendship"],
+            dimensions={},
+            summary="A friendship test movie.",
+        )
+        movies = [neutral_movie, memory_movie]
+
+        intent = parse_search_intent("stories about memories", movies)
+        ranked = rank_movies(movies, intent, limit=2)
+
+        self.assertEqual(intent.include_themes, ["memory"])
+        self.assertEqual(ranked[0][0].title, "Remember This")
+
+        excluded = parse_search_intent("no memories", movies)
+        excluded_ranked = rank_movies(movies, excluded, limit=2)
+
+        self.assertEqual(excluded.include_themes, [])
+        self.assertEqual(excluded.exclude_themes, ["memory"])
+        self.assertEqual(
+            [movie.title for movie, _score in excluded_ranked],
+            ["A Quiet Afternoon"],
+        )
+
     def test_tmdb_only_genre_aliases_become_search_preferences(self):
         cases = (
             ("a nature documentary", "documentary"),

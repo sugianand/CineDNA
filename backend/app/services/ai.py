@@ -814,6 +814,20 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
                 min_year = year
                 max_year = year
 
+    exact_release_age = re.search(
+        r"\b(?:"
+        r"(?:movies?|films?)\s+(?:(?:that|which)\s+are\s+)?(?:exactly\s+)?"
+        r"(?P<old>[1-9]\d?)\s+years?\s+old"
+        r"(?!\s+(?:or|and)\s+(?:older|newer|younger)\b)|"
+        r"(?:from|released|made|produced)\s+"
+        r"(?P<ago>[1-9]\d?)\s+years?\s+ago"
+        r")\b",
+        query,
+    )
+    if exact_release_age:
+        age = exact_release_age.group("old") or exact_release_age.group("ago")
+        min_year = max_year = current_year - int(age)
+
     release_age = re.search(
         r"\b(?:"
         r"(?P<bound>at\s+least|at\s+most|no\s+more\s+than|"

@@ -1734,6 +1734,8 @@ class CineDNAAPITests(unittest.TestCase):
             ("movies from 2015-current", 2015, None),
             ("films released 2015 through today", 2015, None),
             ("movies between 2015 and now", 2015, None),
+            ("movies between 2015 and this year", 2015, None),
+            ("films from 2015 to this year", 2015, None),
             ("movies not before 2015", 2015, None),
             ("movies no earlier than 2015", 2015, None),
             ("movies released on or after 2015", 2015, None),

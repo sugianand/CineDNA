@@ -839,8 +839,9 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
 
     release_age = re.search(
         r"\b(?:"
-        r"(?P<bound>at\s+least|at\s+most|no\s+more\s+than|"
-        r"no\s+older\s+than|up\s+to)\s+"
+        r"(?P<bound>at\s+least|at\s+most|(?:no|not)\s+more\s+than|"
+        r"(?:no|not)\s+(?:older|newer|younger)\s+than|"
+        r"(?:no|not)\s+less\s+than|up\s+to)\s+"
         r"(?P<prefix_age>[1-9]\d?|a|one)\s+years?(?:\s+old)?|"
         r"(?P<suffix_age>[1-9]\d?|a|one)\s+years?\s+old\s+"
         r"(?:or|and)\s+(?P<direction>older|newer|younger)"
@@ -851,7 +852,15 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         age = release_age.group("prefix_age") or release_age.group("suffix_age")
         cutoff_year = current_year - _relative_age_value(age)
         is_minimum_age = (
-            release_age.group("bound") == "at least"
+            release_age.group("bound") in {
+                "at least",
+                "no newer than",
+                "not newer than",
+                "no younger than",
+                "not younger than",
+                "no less than",
+                "not less than",
+            }
             or release_age.group("direction") == "older"
         )
         if is_minimum_age:

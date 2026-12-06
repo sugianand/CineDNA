@@ -1563,6 +1563,13 @@ class CineDNAAPITests(unittest.TestCase):
             ("movies over 10 years old", None, current_year - 11),
             ("movies at most one year old", current_year - 1, None),
             ("movies older than one year old", None, current_year - 2),
+            ("movies not older than 5 years old", current_year - 5, None),
+            ("movies no newer than 5 years old", None, current_year - 5),
+            ("movies not newer than 5 years old", None, current_year - 5),
+            ("movies no younger than 5 years old", None, current_year - 5),
+            ("movies not younger than 5 years old", None, current_year - 5),
+            ("movies not more than 5 years old", current_year - 5, None),
+            ("movies not less than 5 years old", None, current_year - 5),
             ("movies after last year", current_year, None),
             ("movies since last year", current_year - 1, None),
         )

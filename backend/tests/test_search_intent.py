@@ -644,6 +644,10 @@ class SearchIntentTests(unittest.TestCase):
             ("films from 2015 to the previous year", 2015, current_year - 1),
             ("films in the past decade", current_year - 9, current_year),
             ("movies over the past decade", current_year - 9, current_year),
+            ("movies from the past five years", current_year - 4, current_year),
+            ("films in the last ten years", current_year - 9, current_year),
+            ("movies over the past twenty five years", current_year - 24, current_year),
+            ("movies within the last ninety nine years", current_year - 98, current_year),
         )
 
         for query, min_year, max_year in cases:

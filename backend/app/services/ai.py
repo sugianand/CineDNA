@@ -809,12 +809,13 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     rolling_year_match = re.search(
         r"\b(?:from|in|during|over|within|of)\s+(?:the\s+)?"
         r"(?:last|past)\s+"
-        r"(?:(?P<year_count>[1-9]\d?)\s+years?|(?P<decade>decade))\b",
+        rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+years?|"
+        r"(?P<decade>decade))\b",
         query,
     )
     if rolling_year_match:
         year_count = (
-            int(rolling_year_match.group("year_count"))
+            _relative_age_value(rolling_year_match.group("year_count"))
             if rolling_year_match.group("year_count")
             else 10
         )

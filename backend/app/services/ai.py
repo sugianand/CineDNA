@@ -808,13 +808,14 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     current_year = date.today().year
     rolling_year_patterns = (
         r"\b(?:from|in|during|over|within|of)\s+(?:the\s+)?"
-        r"(?:last|past)\s+"
+        r"(?P<window_kind>last|past|previous|prior)\s+"
         rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+years?|"
         r"(?P<decade>decade))\b",
-        r"\b(?:movies?|films?)\s+(?:from\s+)?(?:the\s+)?(?:last|past)\s+"
+        r"\b(?:movies?|films?)\s+(?:from\s+)?(?:the\s+)?"
+        r"(?P<window_kind>last|past|previous|prior)\s+"
         rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+years?|"
         r"(?P<decade>decade))\b",
-        r"\b(?:last|past)\s+"
+        r"\b(?P<window_kind>last|past|previous|prior)\s+"
         rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+years?|"
         r"(?P<decade>decade))\s+(?:movies?|films?)\b",
     )
@@ -832,8 +833,12 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             if rolling_year_match.group("year_count")
             else 10
         )
-        min_year = current_year - year_count + 1
-        max_year = current_year
+        if rolling_year_match.group("window_kind") in {"previous", "prior"}:
+            min_year = current_year - year_count
+            max_year = current_year - 1
+        else:
+            min_year = current_year - year_count + 1
+            max_year = current_year
     else:
         relative_year_match = re.search(
             r"\b(?:(this|current)|(last|previous))\s+year\b",

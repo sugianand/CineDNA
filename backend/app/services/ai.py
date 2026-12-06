@@ -855,6 +855,28 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         else:
             min_year = max(min_year or cutoff_year, cutoff_year)
 
+    strict_release_age = re.search(
+        r"(?<!no )(?<!not )\b"
+        r"(?P<direction>younger\s+than|newer\s+than|less\s+than|under|"
+        r"older\s+than|more\s+than|over)\s+"
+        r"(?P<age>[1-9]\d?)\s+years?(?:\s+old)?\b",
+        query,
+    )
+    if strict_release_age:
+        cutoff_year = current_year - int(strict_release_age.group("age"))
+        if strict_release_age.group("direction") in {
+            "younger than",
+            "newer than",
+            "less than",
+            "under",
+        }:
+            min_year = max(min_year or cutoff_year + 1, cutoff_year + 1)
+        else:
+            max_year = min(
+                max_year if max_year is not None else cutoff_year - 1,
+                cutoff_year - 1,
+            )
+
     range_patterns = (
         r"\bbetween\s+(?:(?:the\s+)?year\s+)?"
         r"((?:19|20)\d{2})\s+(?:and\s+|to\s+)?"

@@ -756,6 +756,10 @@ def _matching_years(query: str, patterns: Tuple[str, ...]) -> List[int]:
     ]
 
 
+def _relative_age_value(value: str) -> int:
+    return 1 if value in {"a", "one"} else int(value)
+
+
 def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     min_year = None
     max_year = None
@@ -817,11 +821,11 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     exact_release_age = re.search(
         r"\b(?:"
         r"(?:movies?|films?)\s+(?:(?:that|which)\s+are\s+)?(?:exactly\s+)?"
-        r"(?P<old>[1-9]\d?)\s+years?\s+old"
+        r"(?P<old>[1-9]\d?|a|one)\s+years?\s+old"
         r"(?!\s+(?:or|and)\s+(?:older|newer|younger)\b)|"
-        r"(?P<suffix_old>[1-9]\d?)\s+years?\s+old\s+(?:movies?|films?)|"
+        r"(?P<suffix_old>[1-9]\d?|a|one)\s+years?\s+old\s+(?:movies?|films?)|"
         r"(?:from|released|made|produced|came\s+out)\s+"
-        r"(?P<ago>[1-9]\d?)\s+years?\s+ago"
+        r"(?P<ago>[1-9]\d?|a|one)\s+years?\s+ago"
         r")\b",
         query,
     )
@@ -831,21 +835,21 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             or exact_release_age.group("suffix_old")
             or exact_release_age.group("ago")
         )
-        min_year = max_year = current_year - int(age)
+        min_year = max_year = current_year - _relative_age_value(age)
 
     release_age = re.search(
         r"\b(?:"
         r"(?P<bound>at\s+least|at\s+most|no\s+more\s+than|"
         r"no\s+older\s+than|up\s+to)\s+"
-        r"(?P<prefix_age>[1-9]\d?)\s+years?(?:\s+old)?|"
-        r"(?P<suffix_age>[1-9]\d?)\s+years?\s+old\s+"
+        r"(?P<prefix_age>[1-9]\d?|a|one)\s+years?(?:\s+old)?|"
+        r"(?P<suffix_age>[1-9]\d?|a|one)\s+years?\s+old\s+"
         r"(?:or|and)\s+(?P<direction>older|newer|younger)"
         r")\b",
         query,
     )
     if release_age:
         age = release_age.group("prefix_age") or release_age.group("suffix_age")
-        cutoff_year = current_year - int(age)
+        cutoff_year = current_year - _relative_age_value(age)
         is_minimum_age = (
             release_age.group("bound") == "at least"
             or release_age.group("direction") == "older"
@@ -859,11 +863,13 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         r"(?<!no )(?<!not )\b"
         r"(?P<direction>younger\s+than|newer\s+than|less\s+than|under|"
         r"older\s+than|more\s+than|over)\s+"
-        r"(?P<age>[1-9]\d?)\s+years?(?:\s+old)?\b",
+        r"(?P<age>[1-9]\d?|a|one)\s+years?(?:\s+old)?\b",
         query,
     )
     if strict_release_age:
-        cutoff_year = current_year - int(strict_release_age.group("age"))
+        cutoff_year = current_year - _relative_age_value(
+            strict_release_age.group("age")
+        )
         if strict_release_age.group("direction") in {
             "younger than",
             "newer than",

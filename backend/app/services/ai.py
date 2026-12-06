@@ -102,7 +102,7 @@ _RELATIVE_AGE_WORD_VALUES = {
     "ninety": 90,
 }
 _RELATIVE_AGE_PATTERN = (
-    r"(?:[1-9]\d?|a|"
+    r"(?:[1-9]\d?|(?:a\s+)?couple(?:\s+of)?|a|"
     r"(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)"
     r"(?:\s+(?:one|two|three|four|five|six|seven|eight|nine))?|"
     r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
@@ -794,6 +794,8 @@ def _matching_years(query: str, patterns: Tuple[str, ...]) -> List[int]:
 
 
 def _relative_age_value(value: str) -> int:
+    if value in {"couple", "couple of", "a couple", "a couple of"}:
+        return 2
     if value == "a":
         return 1
     if value.isdigit():

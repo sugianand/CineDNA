@@ -1397,6 +1397,24 @@ class CineDNAAPITests(unittest.TestCase):
             for result in without_india.json()["results"]
         ))
 
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_auto_mode_routes_plain_us_country_aliases(self, _configured):
+        for query in ("US movies", "US films"):
+            with self.subTest(query=query):
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                body = response.json()
+                self.assertEqual(body["intent"]["preferred_countries"], ["USA"])
+                self.assertTrue(body["results"])
+                self.assertTrue(all(
+                    result["movie"]["country"] == "USA"
+                    for result in body["results"]
+                ))
+
     def test_auto_mode_routes_anime_to_japanese_catalog(self):
         with patch("app.main.tmdb_is_configured", return_value=True), patch(
             "app.main.search_tmdb_movies"

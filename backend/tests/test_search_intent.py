@@ -218,6 +218,8 @@ class SearchIntentTests(unittest.TestCase):
             ("Danish crime movies", "Denmark"),
             ("Turkish dramas", "Turkey"),
             ("British crime movies", "United Kingdom"),
+            ("US movies", "USA"),
+            ("US films", "USA"),
         )
 
         for query, country in cases:
@@ -229,6 +231,9 @@ class SearchIntentTests(unittest.TestCase):
         excluded = parse_search_intent("no Canadian or Mexican movies", MOVIES)
         self.assertEqual(excluded.preferred_countries, [])
         self.assertEqual(excluded.excluded_countries, ["Canada", "Mexico"])
+
+        pronoun = parse_search_intent("movies that make us laugh", MOVIES)
+        self.assertEqual(pronoun.preferred_countries, [])
 
     def test_canonical_country_names_filter_results(self):
         for country in ("Brazil", "France", "India", "Japan", "South Korea", "USA"):

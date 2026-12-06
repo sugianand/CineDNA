@@ -806,6 +806,18 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     max_year = None
 
     current_year = date.today().year
+    current_decade_patterns = (
+        r"\b(?:from|in|during|over|within|of)\s+(?:the\s+)?"
+        r"(?:this|current)\s+decade\b",
+        r"\b(?:movies?|films?)\s+"
+        r"(?:(?:from|in|during|over|within|of)\s+)?(?:the\s+)?"
+        r"(?:this|current)\s+decade\b",
+        r"\b(?:this|current)\s+decade\s+(?:movies?|films?)\b",
+    )
+    current_decade_match = any(
+        re.search(pattern, query) is not None
+        for pattern in current_decade_patterns
+    )
     rolling_year_patterns = (
         r"\b(?:from|in|during|over|within|of)\s+(?:the\s+)?"
         r"(?P<window_kind>last|past|previous|prior)\s+"
@@ -827,7 +839,10 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         ),
         None,
     )
-    if rolling_year_match:
+    if current_decade_match:
+        min_year = current_year // 10 * 10
+        max_year = current_year
+    elif rolling_year_match:
         window_kind = rolling_year_match.group("window_kind")
         year_count = (
             _relative_age_value(rolling_year_match.group("year_count"))

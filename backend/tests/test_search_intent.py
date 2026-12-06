@@ -618,6 +618,7 @@ class SearchIntentTests(unittest.TestCase):
 
     def test_relative_release_periods_follow_the_calendar_year(self):
         current_year = date.today().year
+        previous_decade_start = (current_year // 10 - 1) * 10
         cases = (
             ("movies from this year", current_year, current_year),
             ("films from the current year", current_year, current_year),
@@ -657,6 +658,10 @@ class SearchIntentTests(unittest.TestCase):
             ("films in the prior ten years", current_year - 10, current_year - 1),
             ("previous five years movies", current_year - 5, current_year - 1),
             ("movies previous five years", current_year - 5, current_year - 1),
+            ("movies from the previous decade", previous_decade_start, previous_decade_start + 9),
+            ("films in the prior decade", previous_decade_start, previous_decade_start + 9),
+            ("previous decade movies", previous_decade_start, previous_decade_start + 9),
+            ("movies previous decade", previous_decade_start, previous_decade_start + 9),
         )
 
         for query, min_year, max_year in cases:

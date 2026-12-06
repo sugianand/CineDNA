@@ -1500,6 +1500,7 @@ class CineDNAAPITests(unittest.TestCase):
 
     def test_auto_mode_routes_relative_year_requests_to_vibe_search(self):
         current_year = date.today().year
+        previous_decade_start = (current_year // 10 - 1) * 10
         cases = (
             ("movies from this year", current_year, current_year),
             ("movies from last year", current_year - 1, current_year - 1),
@@ -1536,6 +1537,10 @@ class CineDNAAPITests(unittest.TestCase):
             ("films in the prior ten years", current_year - 10, current_year - 1),
             ("previous five years movies", current_year - 5, current_year - 1),
             ("movies previous five years", current_year - 5, current_year - 1),
+            ("movies from the previous decade", previous_decade_start, previous_decade_start + 9),
+            ("films in the prior decade", previous_decade_start, previous_decade_start + 9),
+            ("previous decade movies", previous_decade_start, previous_decade_start + 9),
+            ("movies previous decade", previous_decade_start, previous_decade_start + 9),
         )
 
         for query, min_year, max_year in cases:

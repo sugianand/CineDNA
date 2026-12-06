@@ -828,12 +828,19 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         None,
     )
     if rolling_year_match:
+        window_kind = rolling_year_match.group("window_kind")
         year_count = (
             _relative_age_value(rolling_year_match.group("year_count"))
             if rolling_year_match.group("year_count")
             else 10
         )
-        if rolling_year_match.group("window_kind") in {"previous", "prior"}:
+        if (
+            window_kind in {"previous", "prior"}
+            and rolling_year_match.group("decade")
+        ):
+            min_year = (current_year // 10 - 1) * 10
+            max_year = min_year + 9
+        elif window_kind in {"previous", "prior"}:
             min_year = current_year - year_count
             max_year = current_year - 1
         else:

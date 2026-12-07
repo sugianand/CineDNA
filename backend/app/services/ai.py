@@ -102,7 +102,8 @@ _RELATIVE_AGE_WORD_VALUES = {
     "ninety": 90,
 }
 _RELATIVE_AGE_PATTERN = (
-    r"(?:[1-9]\d?|(?:a\s+)?couple(?:\s+of)?|(?:a\s+)?few|a|"
+    r"(?:[1-9]\d?|(?:a\s+)?couple(?:\s+of)?|(?:a\s+)?few|"
+    r"(?:half\s+(?:a\s+)?|a\s+)?dozen|a|"
     r"(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)"
     r"(?:\s+(?:one|two|three|four|five|six|seven|eight|nine))?|"
     r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
@@ -800,6 +801,10 @@ def _relative_age_value(value: str) -> int:
         return 2
     if value in {"few", "a few"}:
         return 3
+    if value in {"half dozen", "half a dozen"}:
+        return 6
+    if value in {"dozen", "a dozen"}:
+        return 12
     if value == "a":
         return 1
     if value.isdigit():

@@ -108,6 +108,7 @@ _RELATIVE_AGE_PATTERN = (
     r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
     r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)"
 )
+_RELATIVE_YEAR_UNIT_PATTERN = r"(?:years?|yrs?)"
 
 DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
     "emotional_intensity": (
@@ -823,14 +824,14 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     rolling_year_patterns = (
         r"\b(?:from|in|during|over|within|of)\s+(?:the\s+)?"
         r"(?P<window_kind>last|past|previous|prior)\s+"
-        rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+years?|"
+        rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}|"
         r"(?P<decade>decade))\b",
         r"\b(?:movies?|films?)\s+(?:from\s+)?(?:the\s+)?"
         r"(?P<window_kind>last|past|previous|prior)\s+"
-        rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+years?|"
+        rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}|"
         r"(?P<decade>decade))\b",
         r"\b(?P<window_kind>last|past|previous|prior)\s+"
-        rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+years?|"
+        rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}|"
         r"(?P<decade>decade))\s+(?:movies?|films?)\b",
     )
     rolling_year_match = next(
@@ -905,12 +906,12 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     exact_release_age = re.search(
         r"\b(?:"
         r"(?:movies?|films?)\s+(?:(?:that|which)\s+are\s+)?(?:exactly\s+)?"
-        rf"(?P<old>{_RELATIVE_AGE_PATTERN})\s+years?\s+old"
+        rf"(?P<old>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}\s+old"
         r"(?!\s+(?:or|and)\s+(?:older|newer|younger)\b)|"
-        rf"(?P<suffix_old>{_RELATIVE_AGE_PATTERN})\s+years?\s+old\s+"
+        rf"(?P<suffix_old>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}\s+old\s+"
         r"(?:movies?|films?)|"
         r"(?:from|released|made|produced|came\s+out)\s+"
-        rf"(?P<ago>{_RELATIVE_AGE_PATTERN})\s+years?\s+ago"
+        rf"(?P<ago>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}\s+ago"
         r")\b",
         query,
     )
@@ -927,8 +928,8 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         r"(?P<bound>at\s+least|at\s+most|(?:no|not)\s+more\s+than|"
         r"(?:no|not)\s+(?:older|newer|younger)\s+than|"
         r"(?:no|not)\s+less\s+than|up\s+to)\s+"
-        rf"(?P<prefix_age>{_RELATIVE_AGE_PATTERN})\s+years?(?:\s+old)?|"
-        rf"(?P<suffix_age>{_RELATIVE_AGE_PATTERN})\s+years?\s+old\s+"
+        rf"(?P<prefix_age>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}(?:\s+old)?|"
+        rf"(?P<suffix_age>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}\s+old\s+"
         r"(?:or|and)\s+(?P<direction>older|newer|younger)"
         r")\b",
         query,
@@ -957,7 +958,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         r"(?<!no )(?<!not )\b"
         r"(?P<direction>younger\s+than|newer\s+than|less\s+than|under|"
         r"older\s+than|more\s+than|over)\s+"
-        rf"(?P<age>{_RELATIVE_AGE_PATTERN})\s+years?(?:\s+old)?\b",
+        rf"(?P<age>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}(?:\s+old)?\b",
         query,
     )
     if strict_release_age:

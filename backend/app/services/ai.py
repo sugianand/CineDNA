@@ -239,8 +239,14 @@ COUNTRY_ALIASES = {
     ),
     "USA": (
         "usa", "united states", "american", "hollywood", "u.s.",
-        "us movie", "us movies", "us film", "us films",
     ),
+}
+
+CASE_SENSITIVE_COUNTRY_ALIASES = {
+    # Normalizing case would make these indistinguishable from the pronoun in
+    # requests such as "show us movies". Keep the common uppercase country
+    # abbreviation without turning ordinary audience language into a filter.
+    "USA": ("US movie", "US movies", "US film", "US films"),
 }
 
 NEGATION_PREFIX = (
@@ -1186,6 +1192,7 @@ def parse_search_intent(
     movies: List[MovieDNA],
     reference_movie: MovieDNA | None = None,
 ) -> SearchIntent:
+    raw_query = " ".join(query.split())
     lowered = _normalize_text(query)
     excluded_movies = _find_excluded_movies(lowered, movies)
     matched_references = _find_reference_movies(lowered, movies)
@@ -1227,6 +1234,12 @@ def parse_search_intent(
 
     for country, aliases in COUNTRY_ALIASES.items():
         matches = [alias for alias in aliases if _contains_term(trait_query, alias)]
+        matches.extend(
+            _normalize_text(alias)
+            for alias in CASE_SENSITIVE_COUNTRY_ALIASES.get(country, ())
+            if re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", raw_query)
+            and _contains_term(trait_query, alias)
+        )
         if any(_is_negated(trait_query, alias) for alias in matches):
             excluded_countries.append(country)
         elif matches:

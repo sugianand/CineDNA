@@ -1415,6 +1415,27 @@ class CineDNAAPITests(unittest.TestCase):
                     for result in body["results"]
                 ))
 
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_auto_mode_does_not_treat_us_pronoun_as_a_country(self, _configured):
+        for query in (
+            "show us movies with plot twists",
+            "give us films from the 2000s",
+        ):
+            with self.subTest(query=query):
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                body = response.json()
+                self.assertEqual(body["intent"]["preferred_countries"], [])
+                self.assertTrue(body["results"])
+                self.assertTrue(any(
+                    result["movie"]["country"] != "USA"
+                    for result in body["results"]
+                ))
+
     def test_auto_mode_routes_anime_to_japanese_catalog(self):
         with patch("app.main.tmdb_is_configured", return_value=True), patch(
             "app.main.search_tmdb_movies"

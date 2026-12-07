@@ -110,7 +110,9 @@ _RELATIVE_AGE_PATTERN = (
     r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)"
 )
 _RELATIVE_YEAR_UNIT_PATTERN = r"(?:years?|yrs?)"
-_ROLLING_WINDOW_KIND_PATTERN = r"(?:last|past|previous|prior|latest|most\s+recent)"
+_ROLLING_WINDOW_KIND_PATTERN = (
+    r"(?:this\s+past|last|past|previous|prior|latest|most\s+recent)"
+)
 
 DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
     "emotional_intensity": (
@@ -840,7 +842,8 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         rf"(?P<window_kind>{_ROLLING_WINDOW_KIND_PATTERN})\s+"
         rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}|"
         r"(?P<decade>decade)|(?P<single_year>year))\b",
-        r"\b(?:movies?|films?)\s+(?:from\s+)?(?:the\s+)?"
+        r"\b(?:movies?|films?)\s+"
+        r"(?:(?:released|made|produced)\s+)?(?:from\s+)?(?:the\s+)?"
         rf"(?P<window_kind>{_ROLLING_WINDOW_KIND_PATTERN})\s+"
         rf"(?:(?P<year_count>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}|"
         r"(?P<decade>decade)|(?P<single_year>year))\b",

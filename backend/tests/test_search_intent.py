@@ -220,6 +220,7 @@ class SearchIntentTests(unittest.TestCase):
             ("British crime movies", "United Kingdom"),
             ("US movies", "USA"),
             ("US films", "USA"),
+            ("movies from the US", "USA"),
         )
 
         for query, country in cases:
@@ -235,6 +236,13 @@ class SearchIntentTests(unittest.TestCase):
         excluded_us = parse_search_intent("no US films", MOVIES)
         self.assertEqual(excluded_us.preferred_countries, [])
         self.assertEqual(excluded_us.excluded_countries, ["USA"])
+
+        excluded_the_us = parse_search_intent(
+            "British movies but not the US",
+            MOVIES,
+        )
+        self.assertEqual(excluded_the_us.preferred_countries, ["United Kingdom"])
+        self.assertEqual(excluded_the_us.excluded_countries, ["USA"])
 
         for query in (
             "movies that make us laugh",

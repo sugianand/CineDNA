@@ -238,7 +238,7 @@ COUNTRY_ALIASES = {
         "united kingdom", "uk", "u.k.", "britain", "british",
     ),
     "USA": (
-        "usa", "united states", "american", "hollywood", "u.s.",
+        "usa", "united states", "american", "hollywood", "u.s.", "the us",
     ),
 }
 

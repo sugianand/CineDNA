@@ -1399,7 +1399,7 @@ class CineDNAAPITests(unittest.TestCase):
 
     @patch("app.main.tmdb_is_configured", return_value=False)
     def test_auto_mode_routes_plain_us_country_aliases(self, _configured):
-        for query in ("US movies", "US films"):
+        for query in ("US movies", "US films", "movies from the US"):
             with self.subTest(query=query):
                 response = self.client.post(
                     "/api/search",

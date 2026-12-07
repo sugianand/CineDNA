@@ -938,7 +938,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         rf"(?P<suffix_old>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}\s+old\s+"
         r"(?:movies?|films?)|"
         r"(?:from|released|made|produced|came\s+out)\s+"
-        rf"(?P<ago>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}\s+ago"
+        rf"(?P<ago>{_RELATIVE_AGE_PATTERN})\s+{_RELATIVE_YEAR_UNIT_PATTERN}\s+(?:ago|back)"
         r")\b",
         query,
     )

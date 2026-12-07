@@ -1536,6 +1536,7 @@ class CineDNAAPITests(unittest.TestCase):
             ("one-year-old films", current_year - 1, current_year - 1),
             ("movies from a year ago", current_year - 1, current_year - 1),
             ("films released one year ago", current_year - 1, current_year - 1),
+            ("films from five years back", current_year - 5, current_year - 5),
             ("movies a couple years old", current_year - 2, current_year - 2),
             ("films released a couple of years ago", current_year - 2, current_year - 2),
             ("movies a few years old", current_year - 3, current_year - 3),

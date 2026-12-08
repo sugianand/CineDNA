@@ -895,6 +895,8 @@ class SearchIntentTests(unittest.TestCase):
             ("movies from the '00s", 2000, 2009),
             ("movies from the 00's", 2000, 2009),
             ("movies from the 10s", 2010, 2019),
+            ("movies from the noughties", 2000, 2009),
+            ("movies from the aughts", 2000, 2009),
             ("movies from the 90s", 1990, 1999),
             ("movies from the '90s", 1990, 1999),
             ("movies from the 90's", 1990, 1999),
@@ -911,7 +913,9 @@ class SearchIntentTests(unittest.TestCase):
         for query, min_year, max_year in (
             ("movies from the early 2000s", 2000, 2003),
             ("movies from the early 00s", 2000, 2003),
+            ("movies from the early noughties", 2000, 2003),
             ("movies from the mid-2010s", 2014, 2016),
+            ("movies from the late aughts", 2007, 2009),
             ("movies from the late 10s", 2017, 2019),
             ("movies from the late 2010's", 2017, 2019),
             ("films from the early '90s", 1990, 1993),

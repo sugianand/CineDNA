@@ -1712,9 +1712,11 @@ class CineDNAAPITests(unittest.TestCase):
                     for result in body["results"]
                 ))
 
-    def test_auto_mode_routes_abbreviated_decade_to_vibe_search(self):
+    def test_auto_mode_routes_decade_aliases_to_vibe_search(self):
         for query, min_year, max_year in (
             ("movies from the '00s", 2000, 2009),
+            ("movies from the noughties", 2000, 2009),
+            ("movies from the aughts", 2000, 2009),
             ("movies from the 10s", 2010, 2019),
             ("movies from the '90s", 1990, 1999),
         ):

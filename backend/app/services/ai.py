@@ -57,6 +57,8 @@ REFERENCE_MODIFIER_TERMS = (
 )
 
 DECADE_WORDS = {
+    "noughties": 2000,
+    "aughts": 2000,
     "thirties": 1930,
     "forties": 1940,
     "fifties": 1950,

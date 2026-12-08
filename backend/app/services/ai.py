@@ -1176,26 +1176,37 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
                 int(decade_match.group(1)),
             )
         else:
-            short_decade_match = re.search(
-                r"(?<!\w)(?:the\s+)?([3-9]\d)\s*s\b",
+            modern_short_decade_match = re.search(
+                r"(?<!\w)(?:the\s+)?([01]0)\s*s\b",
                 query,
             )
-            if short_decade_match:
+            if modern_short_decade_match:
                 min_year, max_year = _decade_bounds(
                     query,
-                    short_decade_match,
-                    1900 + int(short_decade_match.group(1)),
+                    modern_short_decade_match,
+                    2000 + int(modern_short_decade_match.group(1)),
                 )
             else:
-                for word, start_year in DECADE_WORDS.items():
-                    word_match = re.search(rf"\b{word}\b", query)
-                    if word_match:
-                        min_year, max_year = _decade_bounds(
-                            query,
-                            word_match,
-                            start_year,
-                        )
-                        break
+                short_decade_match = re.search(
+                    r"(?<!\w)(?:the\s+)?([3-9]\d)\s*s\b",
+                    query,
+                )
+                if short_decade_match:
+                    min_year, max_year = _decade_bounds(
+                        query,
+                        short_decade_match,
+                        1900 + int(short_decade_match.group(1)),
+                    )
+                else:
+                    for word, start_year in DECADE_WORDS.items():
+                        word_match = re.search(rf"\b{word}\b", query)
+                        if word_match:
+                            min_year, max_year = _decade_bounds(
+                                query,
+                                word_match,
+                                start_year,
+                            )
+                            break
 
     return min_year, max_year
 

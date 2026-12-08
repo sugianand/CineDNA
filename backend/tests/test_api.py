@@ -1713,30 +1713,31 @@ class CineDNAAPITests(unittest.TestCase):
                 ))
 
     def test_auto_mode_routes_abbreviated_decade_to_vibe_search(self):
-        with patch("app.main.tmdb_is_configured", return_value=True), patch(
-            "app.main.search_tmdb_movies"
-        ) as search_tmdb:
-            response = self.client.post(
-                "/api/search",
-                json={"query": "movies from the '90s", "limit": 20},
-            )
+        for query, min_year, max_year in (
+            ("movies from the '00s", 2000, 2009),
+            ("movies from the 10s", 2010, 2019),
+            ("movies from the '90s", 1990, 1999),
+        ):
+            with self.subTest(query=query), patch(
+                "app.main.tmdb_is_configured", return_value=True
+            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20},
+                )
 
-        self.assertEqual(response.status_code, 200)
-        search_tmdb.assert_not_called()
-        body = response.json()
-        self.assertEqual(body["intent"]["min_year"], 1990)
-        self.assertEqual(body["intent"]["max_year"], 1999)
-        self.assertTrue(body["results"])
-        self.assertIn(
-            "The Matrix",
-            {result["movie"]["title"] for result in body["results"]},
-        )
-        self.assertTrue(
-            all(
-                1990 <= result["movie"]["year"] <= 1999
-                for result in body["results"]
-            )
-        )
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_not_called()
+                body = response.json()
+                self.assertEqual(body["intent"]["min_year"], min_year)
+                self.assertEqual(body["intent"]["max_year"], max_year)
+                self.assertTrue(body["results"])
+                self.assertTrue(
+                    all(
+                        min_year <= result["movie"]["year"] <= max_year
+                        for result in body["results"]
+                    )
+                )
 
     def test_auto_mode_routes_decade_segments_to_vibe_search(self):
         for query, min_year, max_year in (

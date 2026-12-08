@@ -496,6 +496,8 @@ class SearchIntentTests(unittest.TestCase):
             ("a nature documentary", "documentary"),
             ("nonfiction movies", "documentary"),
             ("a historical film", "history"),
+            ("a period piece", "history"),
+            ("costume dramas", "history"),
             ("a musical", "music"),
             ("cowboy movies", "western"),
         )
@@ -509,6 +511,15 @@ class SearchIntentTests(unittest.TestCase):
         excluded = parse_search_intent("no documentaries or westerns", MOVIES)
         self.assertEqual(excluded.include_themes, [])
         self.assertEqual(excluded.exclude_themes, ["documentary", "western"])
+
+        excluded_period = parse_search_intent("no period pieces", MOVIES)
+        excluded_ranked = rank_movies(MOVIES, excluded_period, limit=20)
+        self.assertEqual(excluded_period.include_themes, [])
+        self.assertEqual(excluded_period.exclude_themes, ["history"])
+        self.assertTrue(excluded_ranked)
+        self.assertTrue(all(
+            "History" not in movie.genres for movie, _score in excluded_ranked
+        ))
 
     def test_family_audience_aliases_become_search_preferences(self):
         for query in (

@@ -200,7 +200,11 @@ THEME_ALIASES = {
     "drama": ("dramatic", "dramas"),
     "family friendly": FAMILY_AUDIENCE_TERMS,
     "fantasy": ("magical", "magic", "fantasies"),
-    "history": ("historical",),
+    "history": (
+        "historical", "period drama", "period dramas", "period film",
+        "period films", "period piece", "period pieces", "costume drama",
+        "costume dramas",
+    ),
     "horror": ("scary", "spooky", "frightening", "horrors"),
     "identity": (
         "coming of age", "self discovery", "finding yourself", "personal growth",

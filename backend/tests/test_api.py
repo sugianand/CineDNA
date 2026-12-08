@@ -1922,6 +1922,8 @@ class CineDNAAPITests(unittest.TestCase):
             ("family movie", "family"),
             ("kids movies", "family friendly"),
             ("movies for kids", "family friendly"),
+            ("period piece", "history"),
+            ("costume drama", "history"),
             ("war movie", "war"),
         ):
             with self.subTest(query=query), patch(
@@ -1946,6 +1948,11 @@ class CineDNAAPITests(unittest.TestCase):
                     self.assertEqual(
                         response.json()["results"][0]["movie"]["title"],
                         "Coco",
+                    )
+                if query in {"period piece", "costume drama"}:
+                    self.assertIn(
+                        "History",
+                        response.json()["results"][0]["movie"]["genres"],
                     )
 
     @patch("app.main.search_tmdb_movies")

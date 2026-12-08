@@ -213,6 +213,10 @@ THEME_ALIASES = {
     "mystery": ("mysteries",),
     "romance": ROM_COM_TERMS + DATE_NIGHT_TERMS + ("romances",),
     "science fiction": ("sci fi", "scifi", "space opera"),
+    "superhero": (
+        "super hero", "super heroes", "comic book movie", "comic book movies",
+        "comic book film", "comic book films",
+    ),
     "thriller": SUSPENSE_TERMS + ("thrillers",),
     "western": ("westerns", "cowboy movie", "cowboy movies"),
 }

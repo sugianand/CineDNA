@@ -150,7 +150,7 @@ MOVIES = [
     MovieDNA(
         title="Spider-Man: Into the Spider-Verse", year=2018, country="USA",
         genres=["Animation", "Action", "Adventure", "Science Fiction"],
-        themes=["identity", "family", "heroism", "friendship", "responsibility", "belonging"],
+        themes=["identity", "family", "heroism", "superhero", "friendship", "responsibility"],
         dimensions={
             "emotional_intensity": 88, "narrative_complexity": 82, "visual_spectacle": 100,
             "pacing": 94, "mystery": 42, "romance": 12, "darkness": 51,
@@ -234,7 +234,7 @@ MOVIES = [
     MovieDNA(
         title="The Dark Knight", year=2008, country="USA",
         genres=["Crime", "Action", "Drama"],
-        themes=["chaos", "morality", "justice", "sacrifice", "corruption", "identity"],
+        themes=["chaos", "morality", "justice", "superhero", "sacrifice", "corruption"],
         dimensions={
             "emotional_intensity": 84, "narrative_complexity": 77, "visual_spectacle": 89,
             "pacing": 91, "mystery": 58, "romance": 19, "darkness": 89,
@@ -355,7 +355,7 @@ MOVIES = [
     MovieDNA(
         title="Avengers: Endgame", year=2019, country="USA",
         genres=["Action", "Adventure", "Science Fiction"],
-        themes=["sacrifice", "friendship", "grief", "time", "family", "heroism"],
+        themes=["sacrifice", "friendship", "grief", "time", "heroism", "superhero"],
         dimensions={
             "emotional_intensity": 92, "narrative_complexity": 70, "visual_spectacle": 100,
             "pacing": 84, "mystery": 35, "romance": 20, "darkness": 65,

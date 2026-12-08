@@ -417,6 +417,36 @@ class SearchIntentTests(unittest.TestCase):
             all("Biography" not in movie.genres for movie, _score in excluded_ranked)
         )
 
+    def test_superhero_aliases_rank_and_exclude_superhero_movies(self):
+        superhero_titles = {
+            "Avengers: Endgame",
+            "Spider-Man: Into the Spider-Verse",
+            "The Dark Knight",
+        }
+
+        for query in ("superhero movies", "super hero films", "comic book movies"):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                ranked = rank_movies(MOVIES, intent, limit=3)
+
+                self.assertEqual(intent.include_themes, ["superhero"])
+                self.assertEqual(
+                    {movie.title for movie, _score in ranked},
+                    superhero_titles,
+                )
+
+        excluded = parse_search_intent("no superhero movies", MOVIES)
+        excluded_ranked = rank_movies(MOVIES, excluded, limit=20)
+
+        self.assertEqual(excluded.include_themes, [])
+        self.assertEqual(excluded.exclude_themes, ["superhero"])
+        self.assertTrue(excluded_ranked)
+        self.assertTrue(
+            superhero_titles.isdisjoint(
+                movie.title for movie, _score in excluded_ranked
+            )
+        )
+
     def test_catalog_themes_automatically_become_search_preferences(self):
         revenge_movie = MovieDNA(
             title="Settling the Score",

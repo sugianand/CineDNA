@@ -521,15 +521,24 @@ class SearchIntentTests(unittest.TestCase):
         ):
             with self.subTest(query=query):
                 intent = parse_search_intent(query, MOVIES)
+                ranked = rank_movies(MOVIES, intent, limit=20)
 
-                self.assertEqual(intent.include_themes, ["family"])
+                self.assertEqual(intent.include_themes, ["family friendly"])
+                self.assertTrue(ranked)
+                self.assertEqual(ranked[0][0].title, "Coco")
+                self.assertIn("Family", ranked[0][0].genres)
 
         for query in ("no kids movies", "not for kids"):
             with self.subTest(query=query):
                 excluded = parse_search_intent(query, MOVIES)
+                ranked = rank_movies(MOVIES, excluded, limit=20)
 
                 self.assertEqual(excluded.include_themes, [])
-                self.assertEqual(excluded.exclude_themes, ["family"])
+                self.assertEqual(excluded.exclude_themes, ["family friendly"])
+                self.assertTrue(ranked)
+                self.assertTrue(all(
+                    "Family" not in movie.genres for movie, _score in ranked
+                ))
 
     def test_release_periods_filter_ranked_movies(self):
         cases = (

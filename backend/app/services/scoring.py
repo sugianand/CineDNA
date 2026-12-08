@@ -9,6 +9,11 @@ from app.dimensions import DIMENSION_WEIGHTS
 from app.models import MovieDNA, SearchIntent
 
 
+GENRE_ONLY_PREFERENCES = {
+    "family friendly": "family",
+}
+
+
 def _normalize_term(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", value.casefold()).strip()
 
@@ -32,11 +37,16 @@ def _normalize_title(value: str) -> str:
 
 
 def _matching_preferences(movie: MovieDNA, preferences: Iterable[str]) -> set[str]:
-    movie_terms = [_normalize_term(term) for term in movie.themes + movie.genres]
+    movie_themes = [_normalize_term(term) for term in movie.themes]
+    movie_genres = [_normalize_term(term) for term in movie.genres]
+    movie_terms = [*movie_themes, *movie_genres]
     matches = set()
     for preference in preferences:
         normalized = _normalize_term(preference)
-        if normalized and any(
+        genre_only = GENRE_ONLY_PREFERENCES.get(normalized)
+        if genre_only and genre_only in movie_genres:
+            matches.add(normalized)
+        elif normalized and not genre_only and any(
             f" {normalized} " in f" {movie_term} " for movie_term in movie_terms
         ):
             matches.add(normalized)

@@ -40,6 +40,7 @@ GENRES = {
 }
 
 GENRE_IDS = {name.casefold(): genre_id for genre_id, name in GENRES.items()}
+GENRE_IDS["family friendly"] = GENRE_IDS["family"]
 ORIGIN_COUNTRY_CODES = {
     "Argentina": "AR",
     "Australia": "AU",

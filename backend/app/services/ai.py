@@ -31,6 +31,12 @@ ROM_COM_TERMS = (
 )
 DATE_NIGHT_TERMS = ("date night", "date-night")
 ACTION_COMEDY_TERMS = ("action comedy", "action comedies")
+FAMILY_AUDIENCE_TERMS = (
+    "family friendly", "kid friendly", "child friendly", "children friendly",
+    "kids movie", "kids movies", "children's movie", "children's movies",
+    "for kids", "for children", "safe for kids", "safe for children",
+    "suitable for kids", "suitable for children",
+)
 LAUGHTER_TERMS = (
     "laugh", "laughs", "laughing", "laugh out loud", "laugh-out-loud",
 )
@@ -179,7 +185,7 @@ THEME_VOCAB = {
     "education", "mythology", "power", "destiny", "religion", "war", "love",
     "trauma", "truth", "dreams", "language", "grief", "communication", "action", "animation",
     "comedy", "documentary", "fantasy", "history", "horror", "music", "mystery",
-    "romance", "thriller", "science fiction", "western",
+    "romance", "thriller", "science fiction", "western", "family friendly",
 }
 
 THEME_ALIASES = {
@@ -192,12 +198,7 @@ THEME_ALIASES = {
     ),
     "documentary": ("documentaries", "nonfiction", "non fiction"),
     "drama": ("dramatic", "dramas"),
-    "family": (
-        "family friendly", "kid friendly", "child friendly", "children friendly",
-        "kids movie", "kids movies", "children's movie", "children's movies",
-        "for kids", "for children", "safe for kids", "safe for children",
-        "suitable for kids", "suitable for children",
-    ),
+    "family friendly": FAMILY_AUDIENCE_TERMS,
     "fantasy": ("magical", "magic", "fantasies"),
     "history": ("historical",),
     "horror": ("scary", "spooky", "frightening", "horrors"),
@@ -1295,7 +1296,16 @@ def parse_search_intent(
     # carry the theme "violence", but queries for it intentionally map to the
     # broader action preference and DNA dimension.
     catalog_themes.difference_update(theme_aliases)
+    has_family_audience_request = any(
+        _contains_term(trait_query, term)
+        for term in FAMILY_AUDIENCE_TERMS
+    )
     for theme in THEME_VOCAB | catalog_genres | catalog_themes:
+        # "For kids" describes the intended audience, not merely a story
+        # about family. Avoid letting the shorter catalog theme consume the
+        # more specific Family-genre preference.
+        if theme == "family" and has_family_audience_request:
+            continue
         plural_alias = _plural_theme_alias(theme)
         matched = _most_specific_term(
             trait_query,

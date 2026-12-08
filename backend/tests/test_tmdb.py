@@ -655,6 +655,24 @@ class TMDBProfileTests(unittest.TestCase):
 
     @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
     @patch("app.services.tmdb.httpx.get")
+    def test_discovery_maps_family_audience_to_family_genre(self, get):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"results": []}
+        get.return_value = response
+
+        discover_tmdb_movies(SearchIntent(
+            target_dimensions={},
+            include_themes=["family friendly"],
+            exclude_themes=["family friendly"],
+        ))
+
+        params = get.call_args.kwargs["params"]
+        self.assertEqual(params["with_genres"], "10751")
+        self.assertEqual(params["without_genres"], "10751")
+
+    @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
+    @patch("app.services.tmdb.httpx.get")
     def test_discovery_filters_newly_supported_countries(self, get):
         response = Mock()
         response.raise_for_status.return_value = None

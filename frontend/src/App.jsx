@@ -31,6 +31,11 @@ import {
 } from './searchRouting.js'
 import { createRequestTracker } from './requestTracker.js'
 import {
+  TMDB_ATTRIBUTION_NOTICE,
+  TMDB_HOME_URL,
+  TMDB_LOGO_URL,
+} from './tmdbAttribution.js'
+import {
   focusFirstDialogControl,
   handleDialogKeyDown,
   restoreDialogFocus,
@@ -818,9 +823,15 @@ function App() {
         </div>
       )}
 
-      <footer className="site-footer">
-        <span>CineDNA · Movie discovery by feeling.</span>
-        <span>Movie metadata may be supplied by TMDB. CineDNA is not endorsed or certified by TMDB.</span>
+      <footer className="site-footer" aria-label="Credits and site information">
+        <span className="site-footer-tagline">CineDNA · Movie discovery by feeling.</span>
+        <section className="tmdb-attribution" aria-label="TMDB data credits">
+          <strong>Data credits</strong>
+          <a href={TMDB_HOME_URL} target="_blank" rel="noreferrer">
+            <img src={TMDB_LOGO_URL} alt="The Movie Database (TMDB)" />
+          </a>
+          <span>{TMDB_ATTRIBUTION_NOTICE}</span>
+        </section>
       </footer>
     </main>
   )

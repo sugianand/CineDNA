@@ -798,6 +798,41 @@ def _decade_bounds(query: str, match: re.Match, start_year: int) -> Tuple[int, i
     return start_year + start_offset, start_year + end_offset
 
 
+def _extract_decade_bounds(query: str) -> Tuple[int, int] | None:
+    decade_match = re.search(r"\b((?:19|20)\d{2})\s*s\b", query)
+    if decade_match:
+        return _decade_bounds(query, decade_match, int(decade_match.group(1)))
+
+    modern_short_decade_match = re.search(
+        r"(?<!\w)(?:the\s+)?([01]0)\s*s\b",
+        query,
+    )
+    if modern_short_decade_match:
+        return _decade_bounds(
+            query,
+            modern_short_decade_match,
+            2000 + int(modern_short_decade_match.group(1)),
+        )
+
+    short_decade_match = re.search(
+        r"(?<!\w)(?:the\s+)?([3-9]\d)\s*s\b",
+        query,
+    )
+    if short_decade_match:
+        return _decade_bounds(
+            query,
+            short_decade_match,
+            1900 + int(short_decade_match.group(1)),
+        )
+
+    for word, start_year in DECADE_WORDS.items():
+        word_match = re.search(rf"\b{word}\b", query)
+        if word_match:
+            return _decade_bounds(query, word_match, start_year)
+
+    return None
+
+
 def _matching_years(query: str, patterns: Tuple[str, ...]) -> List[int]:
     return [
         int(match.group(1))
@@ -1166,49 +1201,15 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         )
         if exact_match:
             year = int(exact_match.group(1))
-            return year, year
+            min_year = max_year = year
 
-        # Apostrophes normalize to spaces, so accept both "1990s" and the
-        # common (though nonstandard) spellings "1990's" and "1990’s".
-        decade_match = re.search(r"\b((?:19|20)\d{2})\s*s\b", query)
-        if decade_match:
-            min_year, max_year = _decade_bounds(
-                query,
-                decade_match,
-                int(decade_match.group(1)),
-            )
-        else:
-            modern_short_decade_match = re.search(
-                r"(?<!\w)(?:the\s+)?([01]0)\s*s\b",
-                query,
-            )
-            if modern_short_decade_match:
-                min_year, max_year = _decade_bounds(
-                    query,
-                    modern_short_decade_match,
-                    2000 + int(modern_short_decade_match.group(1)),
-                )
-            else:
-                short_decade_match = re.search(
-                    r"(?<!\w)(?:the\s+)?([3-9]\d)\s*s\b",
-                    query,
-                )
-                if short_decade_match:
-                    min_year, max_year = _decade_bounds(
-                        query,
-                        short_decade_match,
-                        1900 + int(short_decade_match.group(1)),
-                    )
-                else:
-                    for word, start_year in DECADE_WORDS.items():
-                        word_match = re.search(rf"\b{word}\b", query)
-                        if word_match:
-                            min_year, max_year = _decade_bounds(
-                                query,
-                                word_match,
-                                start_year,
-                            )
-                            break
+    # Apostrophes normalize to spaces, so accept both "1990s" and the
+    # common (though nonstandard) spellings "1990's" and "1990’s".
+    decade_bounds = _extract_decade_bounds(query)
+    if decade_bounds:
+        decade_min, decade_max = decade_bounds
+        min_year = max(min_year if min_year is not None else decade_min, decade_min)
+        max_year = min(max_year if max_year is not None else decade_max, decade_max)
 
     return min_year, max_year
 

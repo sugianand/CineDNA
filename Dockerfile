@@ -15,4 +15,4 @@ COPY backend/ /app/backend/
 COPY --from=frontend-build /build/frontend/dist /app/frontend/dist
 WORKDIR /app/backend
 EXPOSE 10000
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]

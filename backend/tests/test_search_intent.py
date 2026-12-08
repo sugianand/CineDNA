@@ -400,6 +400,23 @@ class SearchIntentTests(unittest.TestCase):
             all("Adventure" not in movie.genres for movie, _score in excluded_ranked)
         )
 
+    def test_biography_aliases_rank_and_exclude_biographical_movies(self):
+        for query in ("a biopic", "a biographical drama"):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                ranked = rank_movies(MOVIES, intent, limit=1)
+
+                self.assertIn("biography", intent.include_themes)
+                self.assertEqual(ranked[0][0].title, "Dangal")
+
+        excluded = parse_search_intent("no biopics", MOVIES)
+        excluded_ranked = rank_movies(MOVIES, excluded, limit=20)
+
+        self.assertEqual(excluded.exclude_themes, ["biography"])
+        self.assertTrue(
+            all("Biography" not in movie.genres for movie, _score in excluded_ranked)
+        )
+
     def test_catalog_themes_automatically_become_search_preferences(self):
         revenge_movie = MovieDNA(
             title="Settling the Score",

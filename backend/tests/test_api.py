@@ -1917,6 +1917,7 @@ class CineDNAAPITests(unittest.TestCase):
 
     def test_auto_mode_uses_parsed_themes_to_avoid_title_search(self):
         for query, theme in (
+            ("biopic", "biography"),
             ("space movie", "space"),
             ("family movie", "family"),
             ("kids movies", "family"),
@@ -1934,6 +1935,13 @@ class CineDNAAPITests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 search_tmdb.assert_not_called()
                 self.assertIn(theme, response.json()["intent"]["include_themes"])
+                self.assertTrue(response.json()["results"])
+
+                if query == "biopic":
+                    self.assertEqual(
+                        response.json()["results"][0]["movie"]["title"],
+                        "Dangal",
+                    )
 
     @patch("app.main.search_tmdb_movies")
     @patch("app.main.tmdb_is_configured", return_value=True)

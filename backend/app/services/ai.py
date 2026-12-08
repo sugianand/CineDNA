@@ -186,6 +186,7 @@ THEME_ALIASES = {
     "action": ACTION_COMEDY_TERMS + VIOLENCE_TERMS,
     "adventure": ("adventurous", "adventures"),
     "animation": ("animated", "cartoon", "cartoons"),
+    "biography": ("biographical", "biographical drama", "biopic", "biopics"),
     "comedy": (
         ROM_COM_TERMS + ACTION_COMEDY_TERMS + LAUGHTER_TERMS + ("comedies",)
     ),

@@ -1918,6 +1918,8 @@ class CineDNAAPITests(unittest.TestCase):
     def test_auto_mode_uses_parsed_themes_to_avoid_title_search(self):
         for query, theme in (
             ("biopic", "biography"),
+            ("true story movies", "biography"),
+            ("films based on real events", "biography"),
             ("space movie", "space"),
             ("family movie", "family"),
             ("kids movies", "family friendly"),
@@ -1941,7 +1943,11 @@ class CineDNAAPITests(unittest.TestCase):
                 self.assertIn(theme, response.json()["intent"]["include_themes"])
                 self.assertTrue(response.json()["results"])
 
-                if query == "biopic":
+                if query in {
+                    "biopic",
+                    "true story movies",
+                    "films based on real events",
+                }:
                     self.assertEqual(
                         response.json()["results"][0]["movie"]["title"],
                         "Dangal",

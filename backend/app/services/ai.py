@@ -37,6 +37,11 @@ FAMILY_AUDIENCE_TERMS = (
     "for kids", "for children", "safe for kids", "safe for children",
     "suitable for kids", "suitable for children",
 )
+TRUE_STORY_TERMS = (
+    "true story", "true stories", "based on a true story",
+    "based on true stories", "based on real events",
+    "inspired by real events", "real life story", "real life stories",
+)
 LAUGHTER_TERMS = (
     "laugh", "laughs", "laughing", "laugh out loud", "laugh-out-loud",
 )
@@ -192,7 +197,9 @@ THEME_ALIASES = {
     "action": ACTION_COMEDY_TERMS + VIOLENCE_TERMS,
     "adventure": ("adventurous", "adventures"),
     "animation": ("animated", "cartoon", "cartoons"),
-    "biography": ("biographical", "biographical drama", "biopic", "biopics"),
+    "biography": (
+        "biographical", "biographical drama", "biopic", "biopics",
+    ) + TRUE_STORY_TERMS,
     "comedy": (
         ROM_COM_TERMS + ACTION_COMEDY_TERMS + LAUGHTER_TERMS + ("comedies",)
     ),

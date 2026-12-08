@@ -401,7 +401,13 @@ class SearchIntentTests(unittest.TestCase):
         )
 
     def test_biography_aliases_rank_and_exclude_biographical_movies(self):
-        for query in ("a biopic", "a biographical drama"):
+        for query in (
+            "a biopic",
+            "a biographical drama",
+            "movies based on a true story",
+            "films based on real events",
+            "real-life story movies",
+        ):
             with self.subTest(query=query):
                 intent = parse_search_intent(query, MOVIES)
                 ranked = rank_movies(MOVIES, intent, limit=1)
@@ -416,6 +422,23 @@ class SearchIntentTests(unittest.TestCase):
         self.assertTrue(
             all("Biography" not in movie.genres for movie, _score in excluded_ranked)
         )
+
+        excluded_true_story = parse_search_intent(
+            "not based on a true story",
+            MOVIES,
+        )
+        excluded_true_story_ranked = rank_movies(
+            MOVIES,
+            excluded_true_story,
+            limit=20,
+        )
+
+        self.assertEqual(excluded_true_story.exclude_themes, ["biography"])
+        self.assertTrue(excluded_true_story_ranked)
+        self.assertTrue(all(
+            "Biography" not in movie.genres
+            for movie, _score in excluded_true_story_ranked
+        ))
 
     def test_superhero_aliases_rank_and_exclude_superhero_movies(self):
         superhero_titles = {

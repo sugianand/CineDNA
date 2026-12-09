@@ -90,6 +90,15 @@ DECADE_SEGMENTS = {
     "late": (7, 9),
 }
 
+CENTURY_BOUNDS = {
+    "19th": (1801, 1900),
+    "nineteenth": (1801, 1900),
+    "20th": (1901, 2000),
+    "twentieth": (1901, 2000),
+    "21st": (2001, 2100),
+    "twenty first": (2001, 2100),
+}
+
 _RELATIVE_AGE_WORD_VALUES = {
     "one": 1,
     "two": 2,
@@ -855,6 +864,16 @@ def _extract_decade_bounds(query: str) -> Tuple[int, int] | None:
     return None
 
 
+def _extract_century_bounds(query: str) -> Tuple[int, int] | None:
+    century_match = re.search(
+        r"\b(19th|20th|21st|nineteenth|twentieth|twenty\s+first)\s+century\b",
+        query,
+    )
+    if century_match is None:
+        return None
+    return CENTURY_BOUNDS[century_match.group(1)]
+
+
 def _matching_years(query: str, patterns: Tuple[str, ...]) -> List[int]:
     return [
         int(match.group(1))
@@ -1232,6 +1251,12 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         decade_min, decade_max = decade_bounds
         min_year = max(min_year if min_year is not None else decade_min, decade_min)
         max_year = min(max_year if max_year is not None else decade_max, decade_max)
+
+    century_bounds = _extract_century_bounds(query)
+    if century_bounds:
+        century_min, century_max = century_bounds
+        min_year = max(min_year if min_year is not None else century_min, century_min)
+        max_year = min(max_year if max_year is not None else century_max, century_max)
 
     return min_year, max_year
 

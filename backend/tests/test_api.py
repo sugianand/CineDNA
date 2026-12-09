@@ -1794,6 +1794,30 @@ class CineDNAAPITests(unittest.TestCase):
                     )
                 )
 
+    def test_auto_mode_routes_century_searches_to_vibe_discovery(self):
+        for query, min_year, max_year in (
+            ("20th-century movies", 1901, 2000),
+            ("twenty-first century films through 2010", 2001, 2010),
+        ):
+            with self.subTest(query=query), patch(
+                "app.main.tmdb_is_configured", return_value=True
+            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_not_called()
+                body = response.json()
+                self.assertEqual(body["intent"]["min_year"], min_year)
+                self.assertEqual(body["intent"]["max_year"], max_year)
+                self.assertTrue(body["results"])
+                self.assertTrue(all(
+                    min_year <= result["movie"]["year"] <= max_year
+                    for result in body["results"]
+                ))
+
     def test_auto_mode_routes_natural_release_years_to_vibe_search(self):
         for query in (
             "films from 2015",

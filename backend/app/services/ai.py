@@ -8,6 +8,7 @@ from functools import lru_cache
 from typing import Dict, List, Tuple
 
 from app.models import MovieDNA, SearchIntent
+from app.services.scoring import matching_preferences
 
 
 FAST_PACING_TERMS = (
@@ -1446,13 +1447,10 @@ def parse_search_intent(
 def build_match_reason(movie: MovieDNA, intent: SearchIntent) -> str:
     reasons: List[str] = []
 
-    movie_terms = [
-        _normalize_text(item)
-        for item in movie.themes + movie.genres
-    ]
+    matched_preferences = matching_preferences(movie, intent.include_themes)
     matched_themes = [
         theme for theme in intent.include_themes
-        if any(_contains_term(movie_term, theme) for movie_term in movie_terms)
+        if _normalize_text(theme) in matched_preferences
     ]
     if matched_themes:
         reasons.append("matches " + ", ".join(matched_themes[:3]))

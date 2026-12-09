@@ -617,6 +617,10 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertTrue(ranked)
                 self.assertEqual(ranked[0][0].title, "Coco")
                 self.assertIn("Family", ranked[0][0].genres)
+                self.assertIn(
+                    "matches family friendly",
+                    build_match_reason(ranked[0][0], intent),
+                )
 
         for query in ("no kids movies", "not for kids"):
             with self.subTest(query=query):

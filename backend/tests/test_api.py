@@ -1964,6 +1964,10 @@ class CineDNAAPITests(unittest.TestCase):
                         response.json()["results"][0]["movie"]["title"],
                         "Coco",
                     )
+                    self.assertIn(
+                        "matches family friendly",
+                        response.json()["results"][0]["why"],
+                    )
                 if query in {"period piece", "costume drama"}:
                     self.assertIn(
                         "History",

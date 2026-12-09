@@ -36,7 +36,8 @@ def _normalize_title(value: str) -> str:
     return " ".join("".join(output).split())
 
 
-def _matching_preferences(movie: MovieDNA, preferences: Iterable[str]) -> set[str]:
+def matching_preferences(movie: MovieDNA, preferences: Iterable[str]) -> set[str]:
+    """Return canonical preferences satisfied by a movie's genres or themes."""
     movie_themes = [_normalize_term(term) for term in movie.themes]
     movie_genres = [_normalize_term(term) for term in movie.genres]
     movie_terms = [*movie_themes, *movie_genres]
@@ -83,13 +84,13 @@ def _theme_similarity(movie: MovieDNA, intent: SearchIntent) -> float:
     if not include and not exclude:
         return 0.5
 
-    excluded = len(_matching_preferences(movie, exclude))
+    excluded = len(matching_preferences(movie, exclude))
     exclusion_score = 1.0 - (excluded / max(1, len(exclude))) if exclude else 1.0
 
     if not include:
         return max(0.0, min(1.0, exclusion_score))
 
-    included = len(_matching_preferences(movie, include))
+    included = len(matching_preferences(movie, include))
     include_score = included / len(include)
 
     return max(0.0, min(1.0, include_score * 0.8 + exclusion_score * 0.2))
@@ -176,7 +177,7 @@ def rank_movies(
             if candidate
         )
         and not _matches_excluded_country(movie, intent)
-        and not _matching_preferences(movie, intent.exclude_themes)
+        and not matching_preferences(movie, intent.exclude_themes)
         and matches_year_range(movie, intent)
     ]
 

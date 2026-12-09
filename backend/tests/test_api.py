@@ -1920,6 +1920,8 @@ class CineDNAAPITests(unittest.TestCase):
             ("biopic", "biography"),
             ("true story movies", "biography"),
             ("films based on real events", "biography"),
+            ("movies based on actual events", "biography"),
+            ("movies based on real life", "biography"),
             ("space movie", "space"),
             ("family movie", "family"),
             ("kids movies", "family friendly"),
@@ -1947,6 +1949,8 @@ class CineDNAAPITests(unittest.TestCase):
                     "biopic",
                     "true story movies",
                     "films based on real events",
+                    "movies based on actual events",
+                    "movies based on real life",
                 }:
                     self.assertEqual(
                         {

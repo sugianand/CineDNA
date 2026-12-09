@@ -39,8 +39,12 @@ FAMILY_AUDIENCE_TERMS = (
 )
 TRUE_STORY_TERMS = (
     "true story", "true stories", "based on a true story",
-    "based on true stories", "based on real events",
-    "inspired by real events", "real life story", "real life stories",
+    "based on true stories", "true event", "true events",
+    "based on true events", "actual event", "actual events",
+    "based on actual events", "inspired by actual events",
+    "based on real events", "inspired by real events",
+    "based on real life", "inspired by real life",
+    "real story", "real stories", "real life story", "real life stories",
 )
 LAUGHTER_TERMS = (
     "laugh", "laughs", "laughing", "laugh out loud", "laugh-out-loud",

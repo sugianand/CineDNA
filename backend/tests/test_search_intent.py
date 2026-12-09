@@ -406,6 +406,10 @@ class SearchIntentTests(unittest.TestCase):
             "a biographical drama",
             "movies based on a true story",
             "films based on real events",
+            "movies based on actual events",
+            "films inspired by actual events",
+            "movies based on real life",
+            "real story movies",
             "real-life story movies",
         ):
             with self.subTest(query=query):
@@ -446,7 +450,7 @@ class SearchIntentTests(unittest.TestCase):
         )
 
         excluded_true_story = parse_search_intent(
-            "not based on a true story",
+            "not based on actual events",
             MOVIES,
         )
         excluded_true_story_ranked = rank_movies(

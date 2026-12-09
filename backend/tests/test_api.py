@@ -1964,6 +1964,10 @@ class CineDNAAPITests(unittest.TestCase):
                         response.json()["results"][0]["movie"]["title"],
                         "Coco",
                     )
+                    self.assertTrue(all(
+                        "Family" in result["movie"]["genres"]
+                        for result in response.json()["results"]
+                    ))
                     self.assertIn(
                         "matches family friendly",
                         response.json()["results"][0]["why"],

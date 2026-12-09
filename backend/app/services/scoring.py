@@ -13,6 +13,10 @@ GENRE_ONLY_PREFERENCES = {
     "family friendly": "family",
 }
 
+# Audience-safety requests are constraints, not merely ranking hints. A weak
+# thematic match must never place an adult-oriented movie in a kids search.
+STRICT_INCLUDE_PREFERENCES = frozenset(GENRE_ONLY_PREFERENCES)
+
 
 def _normalize_term(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", value.casefold()).strip()
@@ -163,6 +167,12 @@ def rank_movies(
     limit: int = 6,
 ) -> List[Tuple[MovieDNA, float]]:
     catalog_movies = list(movies)
+    strict_includes = {
+        normalized
+        for preference in intent.include_themes
+        if (normalized := _normalize_term(preference))
+        in STRICT_INCLUDE_PREFERENCES
+    }
     blocked_titles = {
         normalized
         for title in [*intent.reference_titles, *intent.excluded_titles]
@@ -178,6 +188,12 @@ def rank_movies(
         )
         and not _matches_excluded_country(movie, intent)
         and not matching_preferences(movie, intent.exclude_themes)
+        and (
+            not strict_includes
+            or strict_includes.issubset(
+                matching_preferences(movie, strict_includes)
+            )
+        )
         and matches_year_range(movie, intent)
     ]
 

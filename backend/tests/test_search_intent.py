@@ -616,7 +616,9 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertEqual(intent.include_themes, ["family friendly"])
                 self.assertTrue(ranked)
                 self.assertEqual(ranked[0][0].title, "Coco")
-                self.assertIn("Family", ranked[0][0].genres)
+                self.assertTrue(all(
+                    "Family" in movie.genres for movie, _score in ranked
+                ))
                 self.assertIn(
                     "matches family friendly",
                     build_match_reason(ranked[0][0], intent),

@@ -1237,6 +1237,7 @@ class CineDNAAPITests(unittest.TestCase):
                         10,
                     )
                     self.assertTrue(body["results"])
+                    self.assertIn("low action", body["results"][0]["why"])
                     for result in body["results"]:
                         movie = result["movie"]
                         terms = {

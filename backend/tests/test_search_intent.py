@@ -1122,6 +1122,22 @@ class SearchIntentTests(unittest.TestCase):
         self.assertIn("released in 2015", reason)
         self.assertNotIn("from 2015 to 2015", reason)
 
+    def test_match_reason_preserves_low_dimension_preferences(self):
+        cases = (
+            ("no violence", "low action"),
+            ("not scary", "low darkness"),
+            ("without romance", "low romance"),
+            ("romantic but not a comedy", "low humor"),
+        )
+
+        for query, expected_label in cases:
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                movie = rank_movies(MOVIES, intent, limit=1)[0][0]
+                reason = build_match_reason(movie, intent)
+
+                self.assertIn(expected_label, reason)
+
     def test_negated_sci_fi_alias_excludes_science_fiction(self):
         intent = parse_search_intent("A fast movie with no sci-fi", MOVIES)
         ranked = rank_movies(MOVIES, intent, limit=20)

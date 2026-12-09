@@ -1534,7 +1534,14 @@ def build_match_reason(movie: MovieDNA, intent: SearchIntent) -> str:
             ),
         )[:2]
         if closest:
-            pretty = [name.replace("_", " ") for name in closest]
+            pretty = [
+                (
+                    f"low {name.replace('_', ' ')}"
+                    if intent.target_dimensions[name] <= 30
+                    else name.replace("_", " ")
+                )
+                for name in closest
+            ]
             reasons.append("strong fit for " + " and ".join(pretty))
 
     if intent.preferred_countries and movie.country in intent.preferred_countries:

@@ -1949,8 +1949,11 @@ class CineDNAAPITests(unittest.TestCase):
                     "films based on real events",
                 }:
                     self.assertEqual(
-                        response.json()["results"][0]["movie"]["title"],
-                        "Dangal",
+                        {
+                            result["movie"]["title"]
+                            for result in response.json()["results"][:2]
+                        },
+                        {"Oppenheimer", "Dangal"},
                     )
                 if query in {"kids movies", "movies for kids"}:
                     self.assertEqual(

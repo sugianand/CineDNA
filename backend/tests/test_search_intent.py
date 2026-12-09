@@ -410,10 +410,32 @@ class SearchIntentTests(unittest.TestCase):
         ):
             with self.subTest(query=query):
                 intent = parse_search_intent(query, MOVIES)
-                ranked = rank_movies(MOVIES, intent, limit=1)
+                ranked = rank_movies(MOVIES, intent, limit=2)
 
                 self.assertIn("biography", intent.include_themes)
-                self.assertEqual(ranked[0][0].title, "Dangal")
+                self.assertEqual(
+                    {movie.title for movie, _score in ranked},
+                    {"Oppenheimer", "Dangal"},
+                )
+
+        historical_biography = parse_search_intent(
+            "a historical biography",
+            MOVIES,
+        )
+        historical_biography_ranked = rank_movies(
+            MOVIES,
+            historical_biography,
+            limit=1,
+        )
+
+        self.assertEqual(
+            historical_biography.include_themes,
+            ["biography", "history"],
+        )
+        self.assertEqual(
+            historical_biography_ranked[0][0].title,
+            "Oppenheimer",
+        )
 
         excluded = parse_search_intent("no biopics", MOVIES)
         excluded_ranked = rank_movies(MOVIES, excluded, limit=20)

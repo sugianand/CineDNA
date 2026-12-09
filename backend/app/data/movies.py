@@ -197,7 +197,7 @@ MOVIES = [
     ),
     MovieDNA(
         title="Oppenheimer", year=2023, country="USA",
-        genres=["Drama", "History"],
+        genres=["Drama", "History", "Biography"],
         themes=["science", "power", "morality", "war", "guilt", "ambition"],
         dimensions={
             "emotional_intensity": 88, "narrative_complexity": 91, "visual_spectacle": 88,

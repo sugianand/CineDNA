@@ -573,6 +573,26 @@ class TMDBProfileTests(unittest.TestCase):
 
     @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
     @patch("app.services.tmdb.httpx.get")
+    def test_recent_discovery_requests_newest_releases_first(self, get):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"results": []}
+        get.return_value = response
+
+        discover_tmdb_movies(SearchIntent(
+            target_dimensions={},
+            min_year=2022,
+            max_year=2026,
+            prefer_recent=True,
+        ))
+
+        self.assertEqual(
+            get.call_args.kwargs["params"]["sort_by"],
+            "primary_release_date.desc",
+        )
+
+    @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
+    @patch("app.services.tmdb.httpx.get")
     def test_single_country_filter_labels_results_without_origin_metadata(self, get):
         response = Mock()
         response.raise_for_status.return_value = None

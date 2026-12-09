@@ -1617,6 +1617,27 @@ class CineDNAAPITests(unittest.TestCase):
                     )
                 )
 
+    def test_auto_mode_routes_bare_recency_requests_to_recent_results(self):
+        current_year = date.today().year
+
+        with patch("app.main.tmdb_is_configured", return_value=True), patch(
+            "app.main.search_tmdb_movies"
+        ) as search_tmdb:
+            response = self.client.post(
+                "/api/search",
+                json={"query": "latest movies", "limit": 20},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        search_tmdb.assert_not_called()
+        body = response.json()
+        years = [result["movie"]["year"] for result in body["results"]]
+        self.assertTrue(body["intent"]["prefer_recent"])
+        self.assertEqual(body["intent"]["min_year"], current_year - 4)
+        self.assertEqual(body["intent"]["max_year"], current_year)
+        self.assertTrue(years)
+        self.assertEqual(years, sorted(years, reverse=True))
+
     def test_auto_mode_routes_relative_year_boundaries_to_vibe_search(self):
         current_year = date.today().year
         cases = (

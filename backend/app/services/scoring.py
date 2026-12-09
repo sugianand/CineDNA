@@ -217,7 +217,11 @@ def rank_movies(
     # growing local catalog cannot crowd them out solely through insertion
     # order. Higher-scoring curated matches still rank ahead as usual.
     ranked.sort(
-        key=lambda item: (item[1], item[0].source == "tmdb"),
+        key=lambda item: (
+            item[1],
+            item[0].year if intent.prefer_recent else 0,
+            item[0].source == "tmdb",
+        ),
         reverse=True,
     )
     return ranked[:limit]

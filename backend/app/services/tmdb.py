@@ -589,7 +589,11 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
         "language": "en-US",
         "include_adult": "false",
         "include_video": "false",
-        "sort_by": "popularity.desc",
+        "sort_by": (
+            "primary_release_date.desc"
+            if intent.prefer_recent
+            else "popularity.desc"
+        ),
         "page": 1,
     }
     genres = [

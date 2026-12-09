@@ -63,6 +63,7 @@ class SearchIntent(BaseModel):
     excluded_titles: List[str] = []
     min_year: Optional[int] = None
     max_year: Optional[int] = None
+    prefer_recent: bool = False
 
 
 class SearchResult(BaseModel):

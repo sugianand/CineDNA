@@ -141,6 +141,7 @@ def search_movies(request: SearchRequest):
         intent.excluded_titles,
         intent.min_year is not None,
         intent.max_year is not None,
+        intent.prefer_recent,
     ))
     local_title_matches = search_local_movies(
         request.query,

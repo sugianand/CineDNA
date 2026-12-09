@@ -148,6 +148,12 @@ _ROLLING_WINDOW_KIND_PATTERN = (
     r"(?:this\s+past|last|past|previous|prior|latest|most\s+recent)"
 )
 
+_RECENT_RELEASE_PATTERNS = (
+    r"\b(?:latest|newest|most\s+recent|recent|new)\s+"
+    r"(?:movies?|films?|releases?)\b",
+    r"\b(?:movies?|films?)\s+(?:recently|newly|just)\s+released\b",
+)
+
 DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
     "emotional_intensity": (
         "emotional", "moving", "heartfelt", "sad", "cry", "intense", "powerful",
@@ -905,6 +911,10 @@ def _relative_age_value(value: str) -> int:
     return sum(_RELATIVE_AGE_WORD_VALUES[word] for word in value.split())
 
 
+def _requests_recent_releases(query: str) -> bool:
+    return any(re.search(pattern, query) for pattern in _RECENT_RELEASE_PATTERNS)
+
+
 def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     min_year = None
     max_year = None
@@ -1351,6 +1361,11 @@ def parse_search_intent(
     preferred_countries: List[str] = []
     excluded_countries: List[str] = []
     min_year, max_year = _extract_year_range(trait_query)
+    prefer_recent = _requests_recent_releases(trait_query)
+    if prefer_recent and min_year is None and max_year is None:
+        current_year = date.today().year
+        min_year = current_year - 4
+        max_year = current_year
 
     for country, aliases in COUNTRY_ALIASES.items():
         matches = [alias for alias in aliases if _contains_term(trait_query, alias)]
@@ -1511,6 +1526,7 @@ def parse_search_intent(
         excluded_titles=excluded_titles,
         min_year=min_year,
         max_year=max_year,
+        prefer_recent=prefer_recent,
         explanation=explanation,
     )
 

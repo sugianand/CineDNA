@@ -1794,6 +1794,33 @@ class CineDNAAPITests(unittest.TestCase):
                     )
                 )
 
+    def test_auto_mode_applies_decade_boundary_qualifiers(self):
+        for query, min_year, max_year in (
+            ("movies from before the 2000s", None, 1999),
+            ("movies after the 90s", 2000, None),
+            ("movies through the nineties", None, 1999),
+            ("movies since the 90s", 1990, None),
+        ):
+            with self.subTest(query=query), patch(
+                "app.main.tmdb_is_configured", return_value=True
+            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_not_called()
+                body = response.json()
+                self.assertEqual(body["intent"]["min_year"], min_year)
+                self.assertEqual(body["intent"]["max_year"], max_year)
+                self.assertTrue(body["results"])
+                self.assertTrue(all(
+                    (min_year is None or result["movie"]["year"] >= min_year)
+                    and (max_year is None or result["movie"]["year"] <= max_year)
+                    for result in body["results"]
+                ))
+
     def test_auto_mode_routes_century_searches_to_vibe_discovery(self):
         for query, min_year, max_year in (
             ("20th-century movies", 1901, 2000),

@@ -84,6 +84,13 @@ DECADE_WORDS = {
     "nineties": 1990,
 }
 
+_DECADE_REFERENCE_PATTERN = (
+    r"(?:(?:19|20)\d{2}\s*s|(?:the\s+)?[01]0\s*s|"
+    r"(?:the\s+)?[3-9]\d\s*s|"
+    + "|".join(DECADE_WORDS)
+    + r")"
+)
+
 DECADE_SEGMENTS = {
     "early": (0, 3),
     "mid": (4, 6),
@@ -1246,11 +1253,50 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
 
     # Apostrophes normalize to spaces, so accept both "1990s" and the
     # common (though nonstandard) spellings "1990's" and "1990’s".
+    decade_reference = re.search(rf"\b{_DECADE_REFERENCE_PATTERN}\b", query)
     decade_bounds = _extract_decade_bounds(query)
     if decade_bounds:
         decade_min, decade_max = decade_bounds
-        min_year = max(min_year if min_year is not None else decade_min, decade_min)
-        max_year = min(max_year if max_year is not None else decade_max, decade_max)
+        prefix = query[:decade_reference.start()].rstrip()
+        suffix = query[decade_reference.end():].lstrip()
+        inclusive_min = bool(re.search(
+            r"\b(?:since|on\s+or\s+after|no\s+earlier\s+than|"
+            r"not\s+before)(?:\s+the)?\s*$",
+            prefix,
+        ) or re.match(
+            r"^(?:(?:movies?|films?)\s+)?(?:(?:or|and)\s+)?"
+            r"(?:later|newer|onwards?)\b",
+            suffix,
+        ))
+        inclusive_max = bool(re.search(
+            r"\b(?:through|until|up\s+to|on\s+or\s+before|"
+            r"no\s+later\s+than|not\s+after)(?:\s+the)?\s*$",
+            prefix,
+        ) or re.match(
+            r"^(?:(?:movies?|films?)\s+)?(?:(?:or|and)\s+)?"
+            r"(?:earlier|older)\b",
+            suffix,
+        ))
+        strict_min = re.search(
+            r"\b(?:after|newer\s+than|post)(?:\s+the)?\s*$",
+            prefix,
+        )
+        strict_max = re.search(
+            r"\b(?:before|older\s+than|pre)(?:\s+the)?\s*$",
+            prefix,
+        )
+
+        if inclusive_min:
+            min_year = max(min_year or decade_min, decade_min)
+        elif inclusive_max:
+            max_year = min(max_year or decade_max, decade_max)
+        elif strict_min:
+            min_year = max(min_year or decade_max + 1, decade_max + 1)
+        elif strict_max:
+            max_year = min(max_year or decade_min - 1, decade_min - 1)
+        else:
+            min_year = max(min_year if min_year is not None else decade_min, decade_min)
+            max_year = min(max_year if max_year is not None else decade_max, decade_max)
 
     century_bounds = _extract_century_bounds(query)
     if century_bounds:

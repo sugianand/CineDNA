@@ -1069,6 +1069,30 @@ class SearchIntentTests(unittest.TestCase):
                     for movie, _score in ranked
                 ))
 
+    def test_decade_boundaries_apply_outside_the_named_decade(self):
+        for query, min_year, max_year in (
+            ("movies from before the 2000s", None, 1999),
+            ("movies after the 90s", 2000, None),
+            ("movies through the 90s", None, 1999),
+            ("movies since the nineties", 1990, None),
+            ("90s movies or later", 1990, None),
+            ("90s movies or earlier", None, 1999),
+            ("movies newer than the 2000s", 2010, None),
+            ("movies older than the 2010s", None, 2009),
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                ranked = rank_movies(MOVIES, intent, limit=20)
+
+                self.assertEqual(intent.min_year, min_year)
+                self.assertEqual(intent.max_year, max_year)
+                self.assertTrue(ranked)
+                self.assertTrue(all(
+                    (min_year is None or movie.year >= min_year)
+                    and (max_year is None or movie.year <= max_year)
+                    for movie, _score in ranked
+                ))
+
     def test_centuries_filter_ranked_movies_and_honor_year_boundaries(self):
         for query, min_year, max_year in (
             ("20th century movies", 1901, 2000),

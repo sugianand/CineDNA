@@ -1997,6 +1997,35 @@ class CineDNAAPITests(unittest.TestCase):
                     for result in body["results"]
                 ))
 
+    def test_auto_mode_applies_strict_release_boundary_synonyms(self):
+        for query, min_year, max_year in (
+            ("movies prior to 2010", None, 2009),
+            ("films later than 2020", 2021, None),
+            ("movies prior to the 1990s", None, 1989),
+            ("films subsequent to the eighties", 1990, None),
+            ("movies prior to the 21st century", None, 2000),
+            ("films subsequent to the twentieth century", 2001, None),
+        ):
+            with self.subTest(query=query), patch(
+                "app.main.tmdb_is_configured", return_value=True
+            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_not_called()
+                body = response.json()
+                self.assertEqual(body["intent"]["min_year"], min_year)
+                self.assertEqual(body["intent"]["max_year"], max_year)
+                self.assertTrue(body["results"])
+                self.assertTrue(all(
+                    (min_year is None or result["movie"]["year"] >= min_year)
+                    and (max_year is None or result["movie"]["year"] <= max_year)
+                    for result in body["results"]
+                ))
+
     def test_auto_mode_routes_natural_release_years_to_vibe_search(self):
         for query in (
             "films from 2015",

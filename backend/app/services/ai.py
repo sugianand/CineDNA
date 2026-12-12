@@ -106,6 +106,13 @@ CENTURY_BOUNDS = {
     "twenty first": (2001, 2100),
 }
 
+_STRICT_MIN_BOUNDARY_TERM_PATTERN = (
+    r"after|post|newer\s+than|later\s+than|subsequent\s+to"
+)
+_STRICT_MAX_BOUNDARY_TERM_PATTERN = (
+    r"before|pre|older\s+than|earlier\s+than|prior\s+to"
+)
+
 _RELATIVE_AGE_WORD_VALUES = {
     "one": 1,
     "two": 2,
@@ -1227,7 +1234,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     after_pattern = (
         r"(?<!not )(?<!no )(?<!or )(?<!not released )(?<!not made )"
         r"(?<!not produced )"
-        r"\b(?:after|post|newer\s+than)\s+"
+        rf"\b(?:{_STRICT_MIN_BOUNDARY_TERM_PATTERN})\s+"
         r"(?:(?:the\s+)?year\s+)?"
         r"((?:19|20)\d{2})\b"
     )
@@ -1251,7 +1258,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     before_pattern = (
         r"(?<!not )(?<!no )(?<!or )(?<!not released )(?<!not made )"
         r"(?<!not produced )"
-        r"\b(?:before|pre|older\s+than)\s+"
+        rf"\b(?:{_STRICT_MAX_BOUNDARY_TERM_PATTERN})\s+"
         r"(?:(?:the\s+)?year\s+)?"
         r"((?:19|20)\d{2})\b"
     )
@@ -1326,11 +1333,13 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             suffix,
         ))
         strict_min = re.search(
-            r"\b(?:after|newer\s+than|post)(?:\s+the)?\s*$",
+            rf"\b(?:{_STRICT_MIN_BOUNDARY_TERM_PATTERN})"
+            r"(?:\s+the)?\s*$",
             prefix,
         )
         strict_max = re.search(
-            r"\b(?:before|older\s+than|pre)(?:\s+the)?\s*$",
+            rf"\b(?:{_STRICT_MAX_BOUNDARY_TERM_PATTERN})"
+            r"(?:\s+the)?\s*$",
             prefix,
         )
 
@@ -1370,11 +1379,13 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             suffix,
         ))
         strict_min = re.search(
-            r"\b(?:after|newer\s+than|post)(?:\s+the)?\s*$",
+            rf"\b(?:{_STRICT_MIN_BOUNDARY_TERM_PATTERN})"
+            r"(?:\s+the)?\s*$",
             prefix,
         )
         strict_max = re.search(
-            r"\b(?:before|older\s+than|pre)(?:\s+the)?\s*$",
+            rf"\b(?:{_STRICT_MAX_BOUNDARY_TERM_PATTERN})"
+            r"(?:\s+the)?\s*$",
             prefix,
         )
 

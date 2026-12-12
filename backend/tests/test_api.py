@@ -1656,6 +1656,34 @@ class CineDNAAPITests(unittest.TestCase):
                 self.assertTrue(years)
                 self.assertEqual(years, sorted(years, reverse=True))
 
+    def test_auto_mode_honors_negated_recency_requests(self):
+        current_year = date.today().year
+
+        for query in (
+            "no recent movies",
+            "not recently released films",
+            "avoid new releases",
+            "anything but the latest movies",
+            "movies that are not recent",
+        ):
+            with self.subTest(query=query), patch(
+                "app.main.tmdb_is_configured", return_value=True
+            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_not_called()
+                body = response.json()
+                years = [result["movie"]["year"] for result in body["results"]]
+                self.assertFalse(body["intent"]["prefer_recent"])
+                self.assertIsNone(body["intent"]["min_year"])
+                self.assertEqual(body["intent"]["max_year"], current_year - 5)
+                self.assertTrue(years)
+                self.assertTrue(all(year <= current_year - 5 for year in years))
+
     def test_auto_mode_routes_relative_year_boundaries_to_vibe_search(self):
         current_year = date.today().year
         cases = (

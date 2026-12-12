@@ -914,7 +914,35 @@ def _relative_age_value(value: str) -> int:
 
 
 def _requests_recent_releases(query: str) -> bool:
-    return any(re.search(pattern, query) for pattern in _RECENT_RELEASE_PATTERNS)
+    return any(
+        not _recent_release_match_is_negated(query, match)
+        for pattern in _RECENT_RELEASE_PATTERNS
+        for match in re.finditer(pattern, query)
+    )
+
+
+def _recent_release_match_is_negated(query: str, match: re.Match[str]) -> bool:
+    prefix = query[:match.start()].rstrip()
+    return bool(re.search(
+        rf"\b{NEGATION_PREFIX}(?:\s+(?:a|an|any|the))?$",
+        prefix,
+    ))
+
+
+def _requests_non_recent_releases(query: str) -> bool:
+    if any(
+        _recent_release_match_is_negated(query, match)
+        for pattern in _RECENT_RELEASE_PATTERNS
+        for match in re.finditer(pattern, query)
+    ):
+        return True
+
+    return bool(re.search(
+        r"\b(?:movies?|films?)\s+"
+        r"(?:(?:(?:that|which)\s+)?are\s+)?"
+        r"(?:not|aren\s+t)\s+(?:recent|new)\b",
+        query,
+    ))
 
 
 def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
@@ -1364,10 +1392,13 @@ def parse_search_intent(
     excluded_countries: List[str] = []
     min_year, max_year = _extract_year_range(trait_query)
     prefer_recent = _requests_recent_releases(trait_query)
+    prefer_non_recent = _requests_non_recent_releases(trait_query)
     if prefer_recent and min_year is None and max_year is None:
         current_year = date.today().year
         min_year = current_year - 4
         max_year = current_year
+    elif prefer_non_recent and min_year is None and max_year is None:
+        max_year = date.today().year - 5
 
     for country, aliases in COUNTRY_ALIASES.items():
         matches = [alias for alias in aliases if _contains_term(trait_query, alias)]

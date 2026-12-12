@@ -887,6 +887,27 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertEqual(years, sorted(years, reverse=True))
                 self.assertTrue(all(current_year - 4 <= year <= current_year for year in years))
 
+    def test_negated_recency_requests_exclude_the_recent_release_window(self):
+        current_year = date.today().year
+
+        for query in (
+            "no recent movies",
+            "not recently released films",
+            "avoid new releases",
+            "anything but the latest movies",
+            "movies that are not recent",
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                ranked = rank_movies(MOVIES, intent, limit=20)
+                years = [movie.year for movie, _score in ranked]
+
+                self.assertFalse(intent.prefer_recent)
+                self.assertIsNone(intent.min_year)
+                self.assertEqual(intent.max_year, current_year - 5)
+                self.assertTrue(years)
+                self.assertTrue(all(year <= current_year - 5 for year in years))
+
     def test_relative_release_boundaries_follow_the_calendar_year(self):
         current_year = date.today().year
         cases = (

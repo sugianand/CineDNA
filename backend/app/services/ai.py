@@ -151,6 +151,8 @@ _ROLLING_WINDOW_KIND_PATTERN = (
 _RECENT_RELEASE_PATTERNS = (
     r"\b(?:latest|newest|most\s+recent|recent|new)\s+"
     r"(?:movies?|films?|releases?)\b",
+    r"\b(?:recently|newly|just)\s+released"
+    r"(?:\s+[a-z0-9]+){0,3}\s+(?:movies?|films?)\b",
     r"\b(?:movies?|films?)\s+(?:recently|newly|just)\s+released\b",
 )
 

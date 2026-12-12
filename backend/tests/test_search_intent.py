@@ -864,6 +864,10 @@ class SearchIntentTests(unittest.TestCase):
             "newest movies",
             "recent releases",
             "new releases",
+            "recently released movies",
+            "newly released films",
+            "just released movies",
+            "recently released Indian movies",
             "movies recently released",
         ):
             with self.subTest(query=query):
@@ -874,6 +878,11 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertTrue(intent.prefer_recent)
                 self.assertEqual(intent.min_year, current_year - 4)
                 self.assertEqual(intent.max_year, current_year)
+                if "Indian" in query:
+                    self.assertEqual(intent.preferred_countries, ["India"])
+                    self.assertTrue(
+                        all(movie.country == "India" for movie, _score in ranked)
+                    )
                 self.assertTrue(years)
                 self.assertEqual(years, sorted(years, reverse=True))
                 self.assertTrue(all(current_year - 4 <= year <= current_year for year in years))

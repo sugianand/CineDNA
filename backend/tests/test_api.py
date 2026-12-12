@@ -2117,6 +2117,31 @@ class CineDNAAPITests(unittest.TestCase):
                     )
                 )
 
+    def test_auto_mode_routes_adjacent_release_year_alternatives_to_vibe_search(self):
+        for query in (
+            "movies from 2021 or 2022",
+            "movies released in both 2022 and 2021",
+            "2021 and 2022 films",
+        ):
+            with self.subTest(query=query), patch(
+                "app.main.tmdb_is_configured", return_value=True
+            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_not_called()
+                body = response.json()
+                self.assertEqual(body["intent"]["min_year"], 2021)
+                self.assertEqual(body["intent"]["max_year"], 2022)
+                self.assertTrue(body["results"])
+                self.assertTrue(all(
+                    result["movie"]["year"] in {2021, 2022}
+                    for result in body["results"]
+                ))
+
     def test_auto_mode_routes_inclusive_year_boundaries_to_vibe_search(self):
         cases = (
             ("after 2018 movies", 2019, None),

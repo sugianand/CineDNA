@@ -1150,6 +1150,11 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             )
 
     range_patterns = (
+        r"\b(?:from|in|during)\s+(?:both\s+)?"
+        r"((?:19|20)\d{2})\s+(?:and|or)\s+"
+        r"((?:19|20)\d{2})\b",
+        r"\b(?:both\s+)?((?:19|20)\d{2})\s+(?:and|or)\s+"
+        r"((?:19|20)\d{2})\s+(?:movies?|films?)\b",
         r"\bbetween\s+(?:(?:the\s+)?year\s+)?"
         r"((?:19|20)\d{2})\s+(?:and\s+|to\s+)?"
         r"(?:(?:the\s+)?year\s+)?"
@@ -1180,8 +1185,17 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     if range_match:
         first_year = int(range_match.group(1))
         second_year = _expand_abbreviated_year(first_year, range_match.group(2))
-        min_year = min(first_year, second_year)
-        max_year = max(first_year, second_year)
+        # Coordinated years describe two exact releases, whereas the other
+        # forms above describe a continuous range. CineDNA's intent model can
+        # represent the former without adding unintended years only when the
+        # requested years are adjacent.
+        coordinated_years = bool(re.search(
+            r"\b(?:and|or)\b",
+            range_match.group(0),
+        ) and not re.search(r"\bbetween\b", range_match.group(0)))
+        if not coordinated_years or abs(first_year - second_year) == 1:
+            min_year = min(first_year, second_year)
+            max_year = max(first_year, second_year)
 
     previous_year_range = re.search(
         r"\b(?:between\s+(?:(?:the\s+)?year\s+)?(?P<between>(?:19|20)\d{2})\s+and|"

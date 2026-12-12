@@ -266,16 +266,27 @@ def _themes_for(overview: str, genres: List[str]) -> List[str]:
 def _country_label(
     origin_countries: object,
     language: object,
-    country_hint: str | None = None,
+    country_hints: Sequence[str] = (),
 ) -> str:
+    countries = []
     if isinstance(origin_countries, list):
         for country_code in origin_countries:
             if isinstance(country_code, str):
                 country = COUNTRY_NAMES.get(country_code.upper())
                 if country:
-                    return country
-    if country_hint:
-        return country_hint
+                    countries.append(country)
+
+    # A discovery origin filter can return co-productions whose first origin
+    # is not the requested country. Prefer an explicitly listed requested
+    # origin so final CineDNA country filtering does not discard that valid
+    # candidate. Never override contradictory metadata with a hint.
+    for country_hint in country_hints:
+        if country_hint in countries:
+            return country_hint
+    if countries:
+        return countries[0]
+    if len(country_hints) == 1:
+        return country_hints[0]
     language = language.strip().casefold() if isinstance(language, str) else ""
     if language in INDIAN_LANGUAGES:
         return "India"
@@ -330,7 +341,10 @@ def _poster_url(value: object) -> str | None:
     return f"{TMDB_IMAGE_BASE}{path}"
 
 
-def _from_tmdb(item: dict, country_hint: str | None = None) -> MovieDNA:
+def _from_tmdb(
+    item: dict,
+    country_hints: Sequence[str] = (),
+) -> MovieDNA:
     genres = [
         GENRES[genre_id]
         for genre_id in _genre_ids(item.get("genre_ids"))
@@ -351,7 +365,7 @@ def _from_tmdb(item: dict, country_hint: str | None = None) -> MovieDNA:
         country=_country_label(
             _origin_country_codes(item),
             item.get("original_language") or "",
-            country_hint,
+            country_hints,
         ),
         genres=genres or ["Movie"],
         themes=_themes_for(overview, genres),
@@ -648,7 +662,7 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
         return []
 
     movies = []
-    country_hint = country_filters[0][0] if len(country_filters) == 1 else None
+    country_hints = [country for country, _country_code in country_filters]
     for item in payload["results"]:
         if len(movies) >= limit:
             break
@@ -658,7 +672,7 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
             # TMDB applies with_origin_country to discovery but list results do
             # not consistently include origin_country. A single requested
             # country is therefore a safe fallback for the generated profile.
-            movie = _from_tmdb(item, country_hint=country_hint)
+            movie = _from_tmdb(item, country_hints=country_hints)
         except (TypeError, ValueError):
             continue
         if matches_year_range(movie, intent):

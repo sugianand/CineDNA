@@ -639,6 +639,38 @@ class TMDBProfileTests(unittest.TestCase):
 
     @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
     @patch("app.services.tmdb.httpx.get")
+    def test_country_filtered_coproductions_keep_a_requested_origin(self, get):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {
+            "results": [{
+                "id": 104,
+                "title": "European Co-production",
+                "release_date": "2024-05-01",
+                "genre_ids": [18],
+                "origin_country": ["DE", "IT", "FR"],
+            }]
+        }
+        get.return_value = response
+
+        for preferred_countries, expected_country in (
+            (["France"], "France"),
+            (["France", "Italy"], "France"),
+            (["Italy", "France"], "Italy"),
+        ):
+            with self.subTest(preferred_countries=preferred_countries):
+                movies = discover_tmdb_movies(SearchIntent(
+                    target_dimensions={},
+                    preferred_countries=preferred_countries,
+                ))
+
+                self.assertEqual(
+                    [movie.country for movie in movies],
+                    [expected_country],
+                )
+
+    @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
+    @patch("app.services.tmdb.httpx.get")
     def test_discovery_excludes_any_requested_genre(self, get):
         response = Mock()
         response.raise_for_status.return_value = None

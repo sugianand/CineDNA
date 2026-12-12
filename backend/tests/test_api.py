@@ -1665,6 +1665,8 @@ class CineDNAAPITests(unittest.TestCase):
             "avoid new releases",
             "anything but the latest movies",
             "movies that are not recent",
+            "movies that aren't recently released",
+            "films which are not newly released",
         ):
             with self.subTest(query=query), patch(
                 "app.main.tmdb_is_configured", return_value=True
@@ -1683,6 +1685,54 @@ class CineDNAAPITests(unittest.TestCase):
                 self.assertEqual(body["intent"]["max_year"], current_year - 5)
                 self.assertTrue(years)
                 self.assertTrue(all(year <= current_year - 5 for year in years))
+
+    def test_auto_mode_intersects_recency_with_explicit_year_boundaries(self):
+        current_year = date.today().year
+        cases = (
+            (
+                f"recent movies after {current_year - 6}",
+                current_year - 4,
+                current_year,
+                True,
+            ),
+            (
+                f"latest films before {current_year}",
+                current_year - 4,
+                current_year - 1,
+                True,
+            ),
+            (
+                f"no recent movies after {current_year - 16}",
+                current_year - 15,
+                current_year - 5,
+                False,
+            ),
+            (
+                f"avoid new releases from {current_year - 26} onwards",
+                current_year - 26,
+                current_year - 5,
+                False,
+            ),
+        )
+
+        for query, min_year, max_year, prefer_recent in cases:
+            with self.subTest(query=query), patch(
+                "app.main.tmdb_is_configured", return_value=True
+            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_not_called()
+                body = response.json()
+                years = [result["movie"]["year"] for result in body["results"]]
+                self.assertEqual(body["intent"]["prefer_recent"], prefer_recent)
+                self.assertEqual(body["intent"]["min_year"], min_year)
+                self.assertEqual(body["intent"]["max_year"], max_year)
+                self.assertTrue(years)
+                self.assertTrue(all(min_year <= year <= max_year for year in years))
 
     def test_auto_mode_routes_relative_year_boundaries_to_vibe_search(self):
         current_year = date.today().year

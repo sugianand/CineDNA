@@ -939,8 +939,9 @@ def _requests_non_recent_releases(query: str) -> bool:
 
     return bool(re.search(
         r"\b(?:movies?|films?)\s+"
-        r"(?:(?:(?:that|which)\s+)?are\s+)?"
-        r"(?:not|aren\s+t)\s+(?:recent|new)\b",
+        r"(?:(?:that|which)\s+)?"
+        r"(?:(?:are\s+)?not|aren\s+t)\s+"
+        r"(?:recent|new|(?:recently|newly|just)\s+released)\b",
         query,
     ))
 
@@ -1393,12 +1394,17 @@ def parse_search_intent(
     min_year, max_year = _extract_year_range(trait_query)
     prefer_recent = _requests_recent_releases(trait_query)
     prefer_non_recent = _requests_non_recent_releases(trait_query)
-    if prefer_recent and min_year is None and max_year is None:
-        current_year = date.today().year
-        min_year = current_year - 4
-        max_year = current_year
-    elif prefer_non_recent and min_year is None and max_year is None:
-        max_year = date.today().year - 5
+    current_year = date.today().year
+    if prefer_recent:
+        recent_min = current_year - 4
+        min_year = max(min_year if min_year is not None else recent_min, recent_min)
+        max_year = min(max_year if max_year is not None else current_year, current_year)
+    elif prefer_non_recent:
+        non_recent_max = current_year - 5
+        max_year = min(
+            max_year if max_year is not None else non_recent_max,
+            non_recent_max,
+        )
 
     for country, aliases in COUNTRY_ALIASES.items():
         matches = [alias for alias in aliases if _contains_term(trait_query, alias)]

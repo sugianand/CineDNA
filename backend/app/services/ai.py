@@ -112,6 +112,10 @@ _STRICT_MIN_BOUNDARY_TERM_PATTERN = (
 _STRICT_MAX_BOUNDARY_TERM_PATTERN = (
     r"before|pre|older\s+than|earlier\s+than|prior\s+to"
 )
+_INCLUSIVE_MIN_SUFFIX_TERM_PATTERN = (
+    r"later|newer|after|forwards?|onwards?"
+)
+_INCLUSIVE_MAX_SUFFIX_TERM_PATTERN = r"earlier|older|before"
 
 _RELATIVE_AGE_WORD_VALUES = {
     "one": 1,
@@ -1193,7 +1197,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
 
     inclusive_min_patterns = (
         r"\b(?:from\s+)?((?:19|20)\d{2})\s+"
-        r"(?:(?:or|and)\s+)?(?:later|newer|onwards?)\b",
+        rf"(?:(?:or|and)\s+)?(?:{_INCLUSIVE_MIN_SUFFIX_TERM_PATTERN})\b",
         r"\b(?:from\s+)?((?:19|20)\d{2})\s+"
         r"(?:(?:to|through|until)\s+)?(?:the\s+)?"
         r"(?:present|now|today|current|date|this(?:\s+year)?)\b",
@@ -1210,8 +1214,12 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
     if inclusive_min_years:
         min_year = max(min_year or 0, *inclusive_min_years)
 
+    inclusive_max_suffix_pattern = (
+        rf"\b((?:19|20)\d{{2}})\s+(?:or|and)\s+"
+        rf"(?:{_INCLUSIVE_MAX_SUFFIX_TERM_PATTERN})\b"
+    )
     inclusive_max_patterns = (
-        r"\b((?:19|20)\d{2})\s+(?:or|and)\s+(?:earlier|older)\b",
+        inclusive_max_suffix_pattern,
         r"\b(?:not\s+(?:(?:released|made|produced)\s+)?after|no\s+later\s+than|"
         r"on\s+or\s+before|at\s+most|"
         r"(?:no|not)\s+newer\s+than)\s+"
@@ -1224,6 +1232,10 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             r"(?:(?:the\s+)?year\s+)?((?:19|20)\d{2})\b",
         )
     inclusive_max_years = _matching_years(query, inclusive_max_patterns)
+    inclusive_max_suffix_years = _matching_years(
+        query,
+        (inclusive_max_suffix_pattern,),
+    )
     if inclusive_max_years:
         strictest_max = min(inclusive_max_years)
         max_year = min(
@@ -1278,7 +1290,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
                 r"((?:19|20)\d{2})\b",
             ),
         )
-        if from_years:
+        if from_years and not set(from_years) & set(inclusive_max_suffix_years):
             min_year = max(from_years)
 
     exact_patterns = (
@@ -1320,7 +1332,8 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             prefix,
         ) or re.match(
             r"^(?:(?:movies?|films?)\s+)?(?:(?:or|and)\s+)?"
-            r"(?:later|newer|onwards?)\b",
+            rf"(?:{_INCLUSIVE_MIN_SUFFIX_TERM_PATTERN})\b"
+            r"(?!\s+(?:(?:the\s+)?year\s+)?(?:19|20)\d{2}\b)",
             suffix,
         ))
         inclusive_max = bool(re.search(
@@ -1329,7 +1342,8 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             prefix,
         ) or re.match(
             r"^(?:(?:movies?|films?)\s+)?(?:(?:or|and)\s+)?"
-            r"(?:earlier|older)\b",
+            rf"(?:{_INCLUSIVE_MAX_SUFFIX_TERM_PATTERN})\b"
+            r"(?!\s+(?:(?:the\s+)?year\s+)?(?:19|20)\d{2}\b)",
             suffix,
         ))
         strict_min = re.search(
@@ -1366,7 +1380,8 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             prefix,
         ) or re.match(
             r"^(?:(?:movies?|films?)\s+)?(?:(?:or|and)\s+)?"
-            r"(?:later|newer|onwards?)\b",
+            rf"(?:{_INCLUSIVE_MIN_SUFFIX_TERM_PATTERN})\b"
+            r"(?!\s+(?:(?:the\s+)?year\s+)?(?:19|20)\d{2}\b)",
             suffix,
         ))
         inclusive_max = bool(re.search(
@@ -1375,7 +1390,8 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             prefix,
         ) or re.match(
             r"^(?:(?:movies?|films?)\s+)?(?:(?:or|and)\s+)?"
-            r"(?:earlier|older)\b",
+            rf"(?:{_INCLUSIVE_MAX_SUFFIX_TERM_PATTERN})\b"
+            r"(?!\s+(?:(?:the\s+)?year\s+)?(?:19|20)\d{2}\b)",
             suffix,
         ))
         strict_min = re.search(

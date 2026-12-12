@@ -869,6 +869,9 @@ class SearchIntentTests(unittest.TestCase):
             "just released movies",
             "recently released Indian movies",
             "movies recently released",
+            "movies released recently",
+            "films released lately",
+            "films which were released recently",
         ):
             with self.subTest(query=query):
                 intent = parse_search_intent(query, MOVIES)
@@ -898,6 +901,9 @@ class SearchIntentTests(unittest.TestCase):
             "movies that are not recent",
             "movies that aren't recently released",
             "films which are not newly released",
+            "no movies released recently",
+            "movies that were not released recently",
+            "films which weren't released lately",
         ):
             with self.subTest(query=query):
                 intent = parse_search_intent(query, MOVIES)

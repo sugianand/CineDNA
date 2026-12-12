@@ -1626,6 +1626,9 @@ class CineDNAAPITests(unittest.TestCase):
             "newly released films",
             "just released movies",
             "recently released Indian movies",
+            "movies released recently",
+            "films released lately",
+            "films which were released recently",
         ):
             with self.subTest(query=query), patch(
                 "app.main.tmdb_is_configured", return_value=True
@@ -1667,6 +1670,9 @@ class CineDNAAPITests(unittest.TestCase):
             "movies that are not recent",
             "movies that aren't recently released",
             "films which are not newly released",
+            "no movies released recently",
+            "movies that were not released recently",
+            "films which weren't released lately",
         ):
             with self.subTest(query=query), patch(
                 "app.main.tmdb_is_configured", return_value=True

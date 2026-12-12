@@ -154,6 +154,9 @@ _RECENT_RELEASE_PATTERNS = (
     r"\b(?:recently|newly|just)\s+released"
     r"(?:\s+[a-z0-9]+){0,3}\s+(?:movies?|films?)\b",
     r"\b(?:movies?|films?)\s+(?:recently|newly|just)\s+released\b",
+    r"\b(?:movies?|films?)\s+"
+    r"(?:(?:that|which)\s+)?(?:(?:are|were)\s+)?"
+    r"(?:released|made)\s+(?:recently|lately|just\s+now)\b",
 )
 
 DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
@@ -940,8 +943,9 @@ def _requests_non_recent_releases(query: str) -> bool:
     return bool(re.search(
         r"\b(?:movies?|films?)\s+"
         r"(?:(?:that|which)\s+)?"
-        r"(?:(?:are\s+)?not|aren\s+t)\s+"
-        r"(?:recent|new|(?:recently|newly|just)\s+released)\b",
+        r"(?:(?:(?:are|were)\s+)?not|aren\s+t|weren\s+t)\s+"
+        r"(?:recent|new|(?:recently|newly|just)\s+released|"
+        r"(?:released|made)\s+(?:recently|lately|just\s+now))\b",
         query,
     ))
 

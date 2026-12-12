@@ -1216,6 +1216,28 @@ class SearchIntentTests(unittest.TestCase):
                     for movie, _score in ranked
                 ))
 
+    def test_century_boundaries_apply_outside_the_named_century(self):
+        for query, min_year, max_year in (
+            ("movies after the 20th century", 2001, None),
+            ("films before the twenty-first century", None, 2000),
+            ("movies since the 21st century", 2001, None),
+            ("films through the twentieth century", None, 2000),
+            ("20th-century movies and earlier", None, 2000),
+            ("21st century films or later", 2001, None),
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                ranked = rank_movies(MOVIES, intent, limit=20)
+
+                self.assertEqual(intent.min_year, min_year)
+                self.assertEqual(intent.max_year, max_year)
+                self.assertTrue(ranked)
+                self.assertTrue(all(
+                    (min_year is None or movie.year >= min_year)
+                    and (max_year is None or movie.year <= max_year)
+                    for movie, _score in ranked
+                ))
+
     def test_exact_release_year_has_natural_match_reason(self):
         intent = parse_search_intent("movies released in 2015", MOVIES)
 

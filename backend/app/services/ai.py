@@ -882,14 +882,17 @@ def _extract_decade_bounds(query: str) -> Tuple[int, int] | None:
     return None
 
 
-def _extract_century_bounds(query: str) -> Tuple[int, int] | None:
+def _extract_century_reference(
+    query: str,
+) -> Tuple[re.Match[str], int, int] | None:
     century_match = re.search(
         r"\b(19th|20th|21st|nineteenth|twentieth|twenty\s+first)\s+century\b",
         query,
     )
     if century_match is None:
         return None
-    return CENTURY_BOUNDS[century_match.group(1)]
+    century_min, century_max = CENTURY_BOUNDS[century_match.group(1)]
+    return century_match, century_min, century_max
 
 
 def _matching_years(query: str, patterns: Tuple[str, ...]) -> List[int]:
@@ -1343,11 +1346,55 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             min_year = max(min_year if min_year is not None else decade_min, decade_min)
             max_year = min(max_year if max_year is not None else decade_max, decade_max)
 
-    century_bounds = _extract_century_bounds(query)
-    if century_bounds:
-        century_min, century_max = century_bounds
-        min_year = max(min_year if min_year is not None else century_min, century_min)
-        max_year = min(max_year if max_year is not None else century_max, century_max)
+    century_reference = _extract_century_reference(query)
+    if century_reference:
+        century_match, century_min, century_max = century_reference
+        prefix = query[:century_match.start()].rstrip()
+        suffix = query[century_match.end():].lstrip()
+        inclusive_min = bool(re.search(
+            r"\b(?:since|on\s+or\s+after|no\s+earlier\s+than|"
+            r"not\s+before)(?:\s+the)?\s*$",
+            prefix,
+        ) or re.match(
+            r"^(?:(?:movies?|films?)\s+)?(?:(?:or|and)\s+)?"
+            r"(?:later|newer|onwards?)\b",
+            suffix,
+        ))
+        inclusive_max = bool(re.search(
+            r"\b(?:through|until|up\s+to|on\s+or\s+before|"
+            r"no\s+later\s+than|not\s+after)(?:\s+the)?\s*$",
+            prefix,
+        ) or re.match(
+            r"^(?:(?:movies?|films?)\s+)?(?:(?:or|and)\s+)?"
+            r"(?:earlier|older)\b",
+            suffix,
+        ))
+        strict_min = re.search(
+            r"\b(?:after|newer\s+than|post)(?:\s+the)?\s*$",
+            prefix,
+        )
+        strict_max = re.search(
+            r"\b(?:before|older\s+than|pre)(?:\s+the)?\s*$",
+            prefix,
+        )
+
+        if inclusive_min:
+            min_year = max(min_year or century_min, century_min)
+        elif inclusive_max:
+            max_year = min(max_year or century_max, century_max)
+        elif strict_min:
+            min_year = max(min_year or century_max + 1, century_max + 1)
+        elif strict_max:
+            max_year = min(max_year or century_min - 1, century_min - 1)
+        else:
+            min_year = max(
+                min_year if min_year is not None else century_min,
+                century_min,
+            )
+            max_year = min(
+                max_year if max_year is not None else century_max,
+                century_max,
+            )
 
     return min_year, max_year
 

@@ -94,6 +94,36 @@ test('parseRecentSearches rejects malformed reference movie field types', () => 
   }
 })
 
+test('parseRecentSearches rejects incomplete reference movie profiles', () => {
+  const referenceMovie = {
+    title: 'Corrupt Movie',
+    year: 2026,
+    country: 'USA',
+    genres: ['Drama'],
+    themes: ['family'],
+    dimensions: { action: 42 },
+    summary: 'A malformed persisted reference movie.',
+  }
+  const incompleteFields = [
+    { title: '  ' },
+    { country: '\t' },
+    { genres: [] },
+    { genres: ['Drama', '\n'] },
+    { themes: ['family', ' '] },
+    { summary: '\n' },
+  ]
+
+  for (const incompleteField of incompleteFields) {
+    assert.deepEqual(parseRecentSearches(JSON.stringify([
+      {
+        query: 'Like Corrupt Movie',
+        mode: 'vibe',
+        referenceMovie: { ...referenceMovie, ...incompleteField },
+      },
+    ])), [])
+  }
+})
+
 test('parseRecentSearches rejects negative reference movie years', () => {
   const referenceMovie = {
     title: 'Corrupt Movie',

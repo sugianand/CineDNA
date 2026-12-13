@@ -469,6 +469,41 @@ class CineDNAAPITests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 422)
 
+    def test_reference_movie_rejects_incomplete_profile_fields(self):
+        reference_movie = {
+            "title": "Corrupt Movie",
+            "year": 2026,
+            "country": "USA",
+            "genres": ["Drama"],
+            "themes": ["family"],
+            "dimensions": {"action": 50},
+            "summary": "A malformed persisted reference movie.",
+        }
+        invalid_fields = (
+            {"title": "  "},
+            {"country": "\t"},
+            {"genres": []},
+            {"genres": ["Drama", "\n"]},
+            {"themes": ["family", " "]},
+            {"summary": "\n"},
+        )
+
+        for invalid_field in invalid_fields:
+            with self.subTest(invalid_field=invalid_field):
+                response = self.client.post(
+                    "/api/search",
+                    json={
+                        "query": "Like Corrupt Movie, but different",
+                        "mode": "vibe",
+                        "reference_movie": {
+                            **reference_movie,
+                            **invalid_field,
+                        },
+                    },
+                )
+
+                self.assertEqual(response.status_code, 422)
+
     def test_reference_movie_rejects_unsupported_dna_dimensions(self):
         for dimensions in (
             {"atmosphere": 95},

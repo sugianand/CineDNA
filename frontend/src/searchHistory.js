@@ -23,6 +23,10 @@ function isStringArray(value) {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
 
+function isNonBlankString(value) {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
 function isOptionalString(movie, key, nullable = true) {
   if (!(key in movie)) return true
   if (nullable && movie[key] === null) return true
@@ -33,12 +37,15 @@ function isValidReferenceMovie(movie) {
   return Boolean(
     movie
     && typeof movie === 'object'
-    && typeof movie.title === 'string'
+    && isNonBlankString(movie.title)
     && Number.isInteger(movie.year)
     && movie.year >= 0
-    && typeof movie.country === 'string'
+    && isNonBlankString(movie.country)
     && isStringArray(movie.genres)
+    && movie.genres.length > 0
+    && movie.genres.every(isNonBlankString)
     && isStringArray(movie.themes)
+    && movie.themes.every(isNonBlankString)
     && movie.dimensions
     && typeof movie.dimensions === 'object'
     && !Array.isArray(movie.dimensions)
@@ -47,7 +54,7 @@ function isValidReferenceMovie(movie) {
     && Object.values(movie.dimensions).every(
       (value) => Number.isInteger(value) && value >= 0 && value <= 100,
     )
-    && typeof movie.summary === 'string'
+    && isNonBlankString(movie.summary)
     && isOptionalString(movie, 'source', false)
     && isOptionalString(movie, 'source_id')
     && isOptionalString(movie, 'original_title')

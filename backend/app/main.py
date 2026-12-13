@@ -69,6 +69,23 @@ def _is_duplicate_catalog_movie(
     )
 
 
+def _is_same_movie_identity(movie: MovieDNA, reference: MovieDNA) -> bool:
+    """Match the exact referenced release without hiding same-title remakes."""
+    if (
+        movie.source == reference.source
+        and movie.source_id
+        and movie.source_id == reference.source_id
+    ):
+        return True
+    if movie.year != reference.year:
+        return False
+    return any(
+        matches_full_title(alias, movie)
+        for alias in (reference.title, reference.original_title or "")
+        if alias
+    )
+
+
 @app.get("/api/health")
 @app.get("/health")
 def health():
@@ -255,7 +272,35 @@ def search_movies(request: SearchRequest):
     for movie in external_movies:
         if not _is_duplicate_catalog_movie(movie, candidates):
             candidates.append(movie)
-    ranked = rank_movies(candidates, intent, request.limit)
+
+    ranking_intent = intent
+    if request.reference_movie is not None:
+        # Explicit references carry a release identity, unlike title-only
+        # references inferred from free text. Remove that exact release from
+        # the pool, then stop the generic title blocker from also hiding
+        # distinct remakes with the same display title.
+        candidates = [
+            movie
+            for movie in candidates
+            if not _is_same_movie_identity(movie, request.reference_movie)
+        ]
+        reference_aliases = {
+            alias.casefold()
+            for alias in (
+                request.reference_movie.title,
+                request.reference_movie.original_title or "",
+            )
+            if alias
+        }
+        ranking_intent = intent.model_copy(update={
+            "reference_titles": [
+                title
+                for title in intent.reference_titles
+                if title.casefold() not in reference_aliases
+            ],
+        })
+
+    ranked = rank_movies(candidates, ranking_intent, request.limit)
 
     results = [
         SearchResult(

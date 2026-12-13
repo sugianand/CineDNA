@@ -2465,6 +2465,55 @@ class CineDNAAPITests(unittest.TestCase):
             [result["movie"]["title"] for result in body["results"]],
         )
 
+    @patch("app.main.discover_tmdb_movies")
+    @patch("app.main.tmdb_is_configured", return_value=True)
+    def test_explicit_reference_keeps_same_title_remakes(
+        self,
+        _configured,
+        discover_tmdb,
+    ):
+        reference_movie = MovieDNA(
+            title="Echo",
+            year=2000,
+            country="USA",
+            genres=["Drama"],
+            themes=["identity"],
+            dimensions={"character_depth": 92},
+            summary="The original film.",
+            source="tmdb",
+            source_id="100",
+        )
+        discover_tmdb.return_value = [
+            reference_movie.model_copy(update={"source_id": "101"}),
+            reference_movie.model_copy(update={
+                "year": 2020,
+                "summary": "A distinct remake.",
+                "source_id": "200",
+            }),
+        ]
+
+        response = self.client.post(
+            "/api/search",
+            json={
+                "query": "Find a different movie with similar DNA",
+                "mode": "vibe",
+                "limit": 20,
+                "reference_movie": reference_movie.model_dump(mode="json"),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["intent"]["reference_titles"], ["Echo"])
+        self.assertEqual(
+            [
+                (result["movie"]["year"], result["movie"]["source_id"])
+                for result in body["results"]
+                if result["movie"]["title"] == "Echo"
+            ],
+            [(2020, "200")],
+        )
+
     @patch("app.main.search_tmdb_movies", return_value=[])
     @patch("app.main.tmdb_is_configured", return_value=True)
     def test_title_mode_falls_back_to_local_catalog(self, _configured, _search_tmdb):

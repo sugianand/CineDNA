@@ -129,6 +129,49 @@ class TMDBProfileTests(unittest.TestCase):
         self.assertEqual(movie.country, "France")
 
     @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
+    @patch("app.services.tmdb.httpx.get")
+    def test_movie_detail_preserves_unmapped_production_country_name(self, get):
+        from app.services.tmdb import get_tmdb_movie
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {
+            "id": 42,
+            "title": "Dutch Profile",
+            "genres": [{"id": 18, "name": "Drama"}],
+            "production_countries": [
+                {"iso_3166_1": "NL", "name": "Netherlands"},
+            ],
+            "original_language": "nl",
+            "release_date": "2024-05-10",
+        }
+        get.return_value = response
+
+        movie = get_tmdb_movie("42")
+
+        self.assertEqual(movie.country, "Netherlands")
+
+    def test_generated_profiles_reject_untrusted_country_name_fallbacks(self):
+        item = {
+            "id": 42,
+            "title": "Country Test",
+            "release_date": "2024-05-10",
+        }
+
+        for production_country in (
+            {"iso_3166_1": "NLD", "name": "Netherlands"},
+            {"iso_3166_1": "NL", "name": ["Netherlands"]},
+            {"iso_3166_1": "NL", "name": " "},
+            {"name": "Netherlands"},
+        ):
+            with self.subTest(production_country=production_country):
+                movie = _from_tmdb({
+                    **item,
+                    "production_countries": [production_country],
+                })
+
+                self.assertEqual(movie.country, "International")
+
+    @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
     def test_invalid_movie_id_does_not_trigger_network(self):
         from app.services.tmdb import get_tmdb_movie
         with patch("app.services.tmdb.httpx.get") as get:

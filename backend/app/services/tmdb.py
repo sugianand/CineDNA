@@ -267,6 +267,7 @@ def _country_label(
     origin_countries: object,
     language: object,
     country_hints: Sequence[str] = (),
+    country_name_fallbacks: Sequence[str] = (),
 ) -> str:
     countries = []
     if isinstance(origin_countries, list):
@@ -275,6 +276,11 @@ def _country_label(
                 country = COUNTRY_NAMES.get(country_code.upper())
                 if country:
                     countries.append(country)
+    countries.extend(
+        country
+        for country in country_name_fallbacks
+        if country not in countries
+    )
 
     # A discovery origin filter can return co-productions whose first origin
     # is not the requested country. Prefer an explicitly listed requested
@@ -317,6 +323,27 @@ def _origin_country_codes(item: dict) -> List[str]:
         )
 
     return list(dict.fromkeys(codes))
+
+
+def _unmapped_production_country_names(item: dict) -> List[str]:
+    """Preserve TMDB country names when CineDNA has no code mapping yet."""
+    production_countries = item.get("production_countries")
+    if not isinstance(production_countries, list):
+        return []
+
+    names = []
+    for country in production_countries:
+        if not isinstance(country, dict):
+            continue
+        code = country.get("iso_3166_1")
+        if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z]{2}", code):
+            continue
+        if code.upper() in COUNTRY_NAMES:
+            continue
+        name = _clean_title(country.get("name"))
+        if name and len(name) <= 100:
+            names.append(name)
+    return list(dict.fromkeys(names))
 
 
 def _clean_title(value: object) -> str | None:
@@ -366,6 +393,7 @@ def _from_tmdb(
             _origin_country_codes(item),
             item.get("original_language") or "",
             country_hints,
+            _unmapped_production_country_names(item),
         ),
         genres=genres or ["Movie"],
         themes=_themes_for(overview, genres),

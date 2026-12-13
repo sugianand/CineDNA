@@ -264,13 +264,30 @@ def rank_movies(
         n for t in intent.include_themes if (n := _normalize_term(t))
     }
     if includes and not intent.reference_titles:
+        catalog_genres = {
+            normalized
+            for movie in eligible_movies
+            for genre in movie.genres
+            if (normalized := _normalize_term(genre))
+        }
+        requested_genres = includes & catalog_genres
+        combined_genre_matches = [
+            movie
+            for movie in eligible_movies
+            if requested_genres
+            and requested_genres.issubset(
+                matching_preferences(movie, requested_genres)
+            )
+        ]
         on_topic = [
             movie for movie in eligible_movies
             if matching_preferences(movie, includes)
         ]
-        # A "90s action" search should never pad results with dramas just
-        # because they share a decade. Only fall back when nothing matches.
-        if on_topic:
+        # Prefer films that cover every explicitly requested catalog genre.
+        # If none do, retain partial matches rather than returning nothing.
+        if combined_genre_matches:
+            eligible_movies = combined_genre_matches
+        elif on_topic:
             eligible_movies = on_topic
 
     ranked = [

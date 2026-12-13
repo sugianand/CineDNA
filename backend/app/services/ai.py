@@ -1313,7 +1313,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         r"(?:(?:the\s+)?year\s+)?((?:19|20)\d{2})\b",
         r"\b(?:movies?|films?)\s+"
         r"(?:(?:released|made|produced)\s+)?"
-        r"(?:(?:from|in|during)\s+|(?:from\s+)?back\s+in\s+)?"
+        r"(?:(?:from|in|during|of)\s+|(?:from\s+)?back\s+in\s+)?"
         r"(?:(?:the\s+)?year\s+)?"
         r"((?:19|20)\d{2})\b",
         r"\b(?:released|made|produced)\s+"

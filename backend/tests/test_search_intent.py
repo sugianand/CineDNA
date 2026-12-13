@@ -1641,7 +1641,6 @@ class SearchIntentTests(unittest.TestCase):
             "a heartwarming story",
             "a wholesome film",
             "something warm-hearted",
-            "Like The Dark Knight but lighter",
         ):
             with self.subTest(query=query):
                 intent = parse_search_intent(query, MOVIES)
@@ -1649,6 +1648,12 @@ class SearchIntentTests(unittest.TestCase):
 
                 self.assertEqual(intent.target_dimensions["darkness"], 20)
                 self.assertEqual(ranked[0][0].title, "Bright Day")
+
+        lighter_reference = parse_search_intent(
+            "Like The Dark Knight but lighter",
+            MOVIES,
+        )
+        self.assertEqual(lighter_reference.target_dimensions["darkness"], 64)
 
     def test_relaxed_tone_terms_request_a_light_slow_movie(self):
         for query in (
@@ -1887,7 +1892,7 @@ class SearchIntentTests(unittest.TestCase):
             MOVIES,
         )
         self.assertEqual(article_intent.reference_titles, ["The Dark Knight"])
-        self.assertEqual(article_intent.target_dimensions["darkness"], 20)
+        self.assertEqual(article_intent.target_dimensions["darkness"], 64)
 
     def test_fuzzy_reference_matching_requires_an_explicit_cue(self):
         intent = parse_search_intent(
@@ -2114,6 +2119,29 @@ class SearchIntentTests(unittest.TestCase):
         self.assertEqual(funny_intent.target_dimensions["humor"], 75)
         self.assertEqual(funnier_intent.target_dimensions["humor"], 85)
         self.assertEqual(ranked[0][0].title, "Funny Story")
+
+    def test_comparatives_adjust_reference_movie_dna_relatively(self):
+        reference = MovieDNA(
+            title="Reference Story",
+            year=2026,
+            country="USA",
+            genres=["Drama"],
+            themes=[],
+            dimensions={"darkness": 90, "pacing": 50},
+            summary="A dark, moderately paced reference movie.",
+        )
+
+        cases = (
+            ("Like Reference Story but lighter", "darkness", 65),
+            ("Like Reference Story but slower", "pacing", 25),
+            ("Like Reference Story but faster", "pacing", 75),
+        )
+        for query, dimension, expected in cases:
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, [reference])
+
+                self.assertEqual(intent.reference_titles, ["Reference Story"])
+                self.assertEqual(intent.target_dimensions[dimension], expected)
 
     def test_complexity_synonyms_apply_one_consistent_reduction(self):
         reference = MovieDNA(

@@ -1483,6 +1483,7 @@ def parse_search_intent(
         }
     else:
         target = {}
+    reference_target = dict(target)
 
     include_themes: List[str] = []
     exclude_themes: List[str] = []
@@ -1626,11 +1627,26 @@ def parse_search_intent(
 
         target[dimension] = current
 
-    if "darker" in trait_query:
-        target["darkness"] = min(100, target.get("darkness", 65) + 25)
+    for term, dimension, adjustment, default in (
+        ("darker", "darkness", 25, 65),
+        ("lighter", "darkness", -25, 35),
+        ("funnier", "humor", 25, 55),
+        ("slower", "pacing", -25, 65),
+        ("faster", "pacing", 25, 35),
+    ):
+        if not _contains_term(trait_query, term) or _is_negated(trait_query, term):
+            continue
 
-    if "funnier" in trait_query:
-        target["humor"] = min(100, target.get("humor", 55) + 25)
+        if references and dimension in reference_target:
+            baseline = reference_target[dimension]
+        elif term in {"darker", "funnier"}:
+            # These comparatives are not aliases in the base dimension rules,
+            # so retain their standalone defaults when no reference provides
+            # a baseline. Lighter/slower/faster were already handled above.
+            baseline = target.get(dimension, default)
+        else:
+            continue
+        target[dimension] = max(0, min(100, baseline + adjustment))
 
     reference_titles = [movie.title for movie in references]
     excluded_titles = [movie.title for movie in excluded_movies]

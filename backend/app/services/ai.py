@@ -1311,7 +1311,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         r"\b(?:something|anything|one)\s+"
         r"(?:(?:from|in|during)\s+|(?:from\s+)?back\s+in\s+)"
         r"(?:(?:the\s+)?year\s+)?((?:19|20)\d{2})\b",
-        r"\b(?:movies?|films?|releases?)\s+"
+        r"\b(?:movies?|films?|releases?|titles?)\s+"
         r"(?:(?:released|made|produced)\s+)?"
         r"(?:(?:from|in|during|of)\s+|(?:from\s+)?back\s+in\s+)?"
         r"(?:(?:the\s+)?year\s+)?"
@@ -1322,7 +1322,7 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
         r"((?:19|20)\d{2})\b",
         r"\bcame\s+out\s+(?:(?:in|during)\s+|back\s+in\s+)?"
         r"(?:(?:the\s+)?year\s+)?((?:19|20)\d{2})\b",
-        r"\b((?:19|20)\d{2})\s+(?:movies?|films?|releases?)\b",
+        r"\b((?:19|20)\d{2})\s+(?:movies?|films?|releases?|titles?)\b",
     )
     if min_year is None and max_year is None:
         exact_match = next(

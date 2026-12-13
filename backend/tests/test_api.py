@@ -2514,6 +2514,69 @@ class CineDNAAPITests(unittest.TestCase):
             [(2020, "200")],
         )
 
+    def test_explicit_reference_uses_symmetric_dna_similarity(self):
+        reference_movie = MovieDNA(
+            title="Reference",
+            year=2000,
+            country="USA",
+            genres=["Drama"],
+            themes=[],
+            dimensions={"darkness": 70},
+            summary="Reference profile.",
+            source="tmdb",
+            source_id="100",
+        )
+        candidates = [
+            MovieDNA(
+                title="Darker",
+                year=2020,
+                country="USA",
+                genres=["Drama"],
+                themes=[],
+                dimensions={"darkness": 90},
+                summary="Darker candidate.",
+                source="tmdb",
+                source_id="200",
+            ),
+            MovieDNA(
+                title="Lighter",
+                year=2021,
+                country="USA",
+                genres=["Drama"],
+                themes=[],
+                dimensions={"darkness": 50},
+                summary="Lighter candidate.",
+                source="tmdb",
+                source_id="201",
+            ),
+        ]
+
+        with patch("app.main.MOVIES", []), patch(
+            "app.main.tmdb_is_configured", return_value=True
+        ), patch(
+            "app.main.discover_tmdb_movies", return_value=candidates
+        ):
+            response = self.client.post(
+                "/api/search",
+                json={
+                    "query": "Find a different movie with similar DNA",
+                    "mode": "vibe",
+                    "limit": 20,
+                    "reference_movie": reference_movie.model_dump(mode="json"),
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["intent"]["reference_titles"], ["Reference"])
+        self.assertEqual(
+            {
+                result["movie"]["title"]: result["score"]
+                for result in body["results"]
+            },
+            {"Darker": 50.0, "Lighter": 50.0},
+        )
+
     @patch("app.main.search_tmdb_movies", return_value=[])
     @patch("app.main.tmdb_is_configured", return_value=True)
     def test_title_mode_falls_back_to_local_catalog(self, _configured, _search_tmdb):

@@ -205,6 +205,7 @@ def rank_movies(
     movies: Iterable[MovieDNA],
     intent: SearchIntent,
     limit: int = 6,
+    allowed_reference_titles: Iterable[str] = (),
 ) -> List[Tuple[MovieDNA, float]]:
     catalog_movies = list(movies)
     strict_includes = {
@@ -213,9 +214,19 @@ def rank_movies(
         if (normalized := _normalize_term(preference))
         in STRICT_INCLUDE_PREFERENCES
     }
+    allowed_references = {
+        normalized
+        for title in allowed_reference_titles
+        if (normalized := _normalize_title(title))
+    }
+    blocked_reference_titles = [
+        title
+        for title in intent.reference_titles
+        if _normalize_title(title) not in allowed_references
+    ]
     blocked_titles = {
         normalized
-        for title in [*intent.reference_titles, *intent.excluded_titles]
+        for title in [*blocked_reference_titles, *intent.excluded_titles]
         if (normalized := _normalize_title(title))
     }
     eligible_movies = [

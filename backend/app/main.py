@@ -273,7 +273,7 @@ def search_movies(request: SearchRequest):
         if not _is_duplicate_catalog_movie(movie, candidates):
             candidates.append(movie)
 
-    ranking_intent = intent
+    allowed_reference_titles: tuple[str, ...] = ()
     if request.reference_movie is not None:
         # Explicit references carry a release identity, unlike title-only
         # references inferred from free text. Remove that exact release from
@@ -284,23 +284,21 @@ def search_movies(request: SearchRequest):
             for movie in candidates
             if not _is_same_movie_identity(movie, request.reference_movie)
         ]
-        reference_aliases = {
-            alias.casefold()
+        allowed_reference_titles = tuple(
+            alias
             for alias in (
                 request.reference_movie.title,
                 request.reference_movie.original_title or "",
             )
             if alias
-        }
-        ranking_intent = intent.model_copy(update={
-            "reference_titles": [
-                title
-                for title in intent.reference_titles
-                if title.casefold() not in reference_aliases
-            ],
-        })
+        )
 
-    ranked = rank_movies(candidates, ranking_intent, request.limit)
+    ranked = rank_movies(
+        candidates,
+        intent,
+        request.limit,
+        allowed_reference_titles=allowed_reference_titles,
+    )
 
     results = [
         SearchResult(

@@ -1308,6 +1308,8 @@ def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
             min_year = max(from_years)
 
     exact_patterns = (
+        r"\b(?:something|anything|one)\s+(?:from|in|during)\s+"
+        r"(?:(?:the\s+)?year\s+)?((?:19|20)\d{2})\b",
         r"\b(?:movies?|films?)\s+"
         r"(?:(?:released|made|produced)\s+)?(?:(?:from|in|during)\s+)?"
         r"(?:(?:the\s+)?year\s+)?"

@@ -35,6 +35,7 @@ function isValidReferenceMovie(movie) {
     && typeof movie === 'object'
     && typeof movie.title === 'string'
     && Number.isInteger(movie.year)
+    && movie.year >= 0
     && typeof movie.country === 'string'
     && isStringArray(movie.genres)
     && isStringArray(movie.themes)

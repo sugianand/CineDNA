@@ -6,7 +6,7 @@ from app.dimensions import MOVIE_DNA_DIMENSIONS
 
 class MovieDNA(BaseModel):
     title: str
-    year: int
+    year: StrictInt = Field(ge=0)
     country: str
     genres: List[str]
     themes: List[str]

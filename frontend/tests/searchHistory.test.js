@@ -94,6 +94,22 @@ test('parseRecentSearches rejects malformed reference movie field types', () => 
   }
 })
 
+test('parseRecentSearches rejects negative reference movie years', () => {
+  const referenceMovie = {
+    title: 'Corrupt Movie',
+    year: -1,
+    country: 'USA',
+    genres: ['Drama'],
+    themes: ['family'],
+    dimensions: { action: 42 },
+    summary: 'A malformed persisted reference movie.',
+  }
+
+  assert.deepEqual(parseRecentSearches(JSON.stringify([
+    { query: 'Like Corrupt Movie', mode: 'vibe', referenceMovie },
+  ])), [])
+})
+
 test('parseRecentSearches discards queries that exceed the API limit', () => {
   const overlongQuery = 'x'.repeat(MAX_SEARCH_QUERY_LENGTH + 1)
 

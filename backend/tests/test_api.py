@@ -2061,11 +2061,14 @@ class CineDNAAPITests(unittest.TestCase):
             "something from 2015",
             "anything from the year 2015",
             "one during 2015",
+            "something released back in 2015",
+            "something from back in 2015",
             "movies 2015",
             "2015 films",
             "movies released 2015",
             "movies that came out in 2015",
             "films that came out during the year 2015",
+            "films that came out back in 2015",
         ):
             with self.subTest(query=query), patch(
                 "app.main.tmdb_is_configured", return_value=True

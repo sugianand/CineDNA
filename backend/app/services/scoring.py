@@ -58,9 +58,16 @@ def matching_preferences(movie: MovieDNA, preferences: Iterable[str]) -> set[str
     return matches
 
 
-def _dimension_similarity(movie: MovieDNA, target: Dict[str, int]) -> float:
+def _dimension_similarity(movie: MovieDNA, target: Dict[str, int], directional: bool = True) -> float:
+    """How well a movie satisfies the requested Movie DNA traits.
+
+    Free-text requests are directional: "dark" means *at least* fairly dark,
+    so a darker film must not be penalised for overshooting, and "light"
+    means *at most* a little dark. Reference searches ("like Inception")
+    pass ``directional=False`` and compare the full profile symmetrically.
+    """
     if not target:
-        return 0.5
+        return 0.0
 
     weighted_error = 0.0
     total_weight = 0.0
@@ -71,14 +78,20 @@ def _dimension_similarity(movie: MovieDNA, target: Dict[str, int]) -> float:
 
         weight = DIMENSION_WEIGHTS.get(name, 1.0)
         actual = movie.dimensions[name]
-        weighted_error += weight * ((actual - desired) / 100.0) ** 2
+        gap = actual - desired
+        if directional and desired >= 60 and gap > 0:
+            gap = 0
+        elif directional and desired <= 40 and gap < 0:
+            gap = 0
+        weighted_error += weight * (gap / 100.0) ** 2
         total_weight += weight
 
     if total_weight == 0:
-        return 0.5
+        return 0.0
 
     rmse = sqrt(weighted_error / total_weight)
-    return max(0.0, 1.0 - rmse)
+    # Scale so a 40-point average miss already counts as a poor fit.
+    return max(0.0, 1.0 - rmse * 2.5)
 
 
 def _theme_similarity(movie: MovieDNA, intent: SearchIntent) -> float:
@@ -140,10 +153,37 @@ def _country_bonus(movie: MovieDNA, intent: SearchIntent) -> float:
 
 
 def score_movie(movie: MovieDNA, intent: SearchIntent) -> float:
-    dimension_score = _dimension_similarity(movie, intent.target_dimensions)
-    theme_score = _theme_similarity(movie, intent)
+    include = {_normalize_term(t) for t in intent.include_themes if _normalize_term(t)}
+    has_dims = bool(intent.target_dimensions)
+    is_reference = bool(intent.reference_titles)
 
-    score = dimension_score * 0.72 + theme_score * 0.28
+    if is_reference:
+        dimension_score = _dimension_similarity(movie, intent.target_dimensions, False)
+    else:
+        # Mostly directional, with a little symmetric closeness so that equally
+        # qualifying films are still ordered by how near they sit to the ask.
+        dimension_score = (
+            _dimension_similarity(movie, intent.target_dimensions, True) * 0.85
+            + _dimension_similarity(movie, intent.target_dimensions, False) * 0.15
+        )
+    theme_score = (
+        len(matching_preferences(movie, include)) / len(include) if include else 0.0
+    )
+
+    if include and has_dims:
+        score = dimension_score * 0.5 + theme_score * 0.5
+    elif include:
+        score = theme_score
+    elif has_dims:
+        score = dimension_score
+    else:
+        # Nothing specific asked for: keep curated order / recency tie-breaks.
+        score = 0.6
+
+    exclude = {_normalize_term(t) for t in intent.exclude_themes if _normalize_term(t)}
+    if exclude and matching_preferences(movie, exclude):
+        score -= 0.5
+
     score += _country_bonus(movie, intent)
 
     return round(max(0.0, min(1.0, score)) * 100, 1)
@@ -208,6 +248,19 @@ def rank_movies(
     )
     if has_preferred_country_coverage:
         eligible_movies = preferred_movies
+
+    includes = {
+        n for t in intent.include_themes if (n := _normalize_term(t))
+    }
+    if includes and not intent.reference_titles:
+        on_topic = [
+            movie for movie in eligible_movies
+            if matching_preferences(movie, includes)
+        ]
+        # A "90s action" search should never pad results with dramas just
+        # because they share a decade. Only fall back when nothing matches.
+        if on_topic:
+            eligible_movies = on_topic
 
     ranked = [
         (movie, score_movie(movie, intent))

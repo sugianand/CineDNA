@@ -791,6 +791,11 @@ def _is_reduced(query: str, term: str) -> bool:
     return bool(re.search(rf"\bless\s+{escaped}\b", query))
 
 
+def _is_increased(query: str, term: str) -> bool:
+    escaped = re.escape(_normalize_text(term)).replace(r"\ ", r"\s+")
+    return bool(re.search(rf"\bmore\s+{escaped}\b", query))
+
+
 def _positive_dimension_term(query: str, terms: Tuple[str, ...]) -> str | None:
     """Prefer an explicit positive trait over a separate negated alias."""
     modified_spans = []
@@ -1617,7 +1622,22 @@ def parse_search_intent(
                 else soft_target
             )
         elif dimension == "darkness" and matched in LIGHT_TONE_TERMS:
-            current = 80 if negated or _is_reduced(trait_query, matched) else 20
+            if references and dimension in reference_target and _is_reduced(
+                trait_query,
+                matched,
+            ):
+                current = min(100, reference_target[dimension] + 25)
+            elif references and dimension in reference_target and _is_increased(
+                trait_query,
+                matched,
+            ):
+                current = max(0, reference_target[dimension] - 25)
+            else:
+                current = (
+                    80
+                    if negated or _is_reduced(trait_query, matched)
+                    else 20
+                )
         elif negated:
             current = 10
             if excluded_theme := NEGATED_THEME_ALIASES.get(matched):
@@ -1634,7 +1654,11 @@ def parse_search_intent(
         ("slower", "pacing", -25, 65),
         ("faster", "pacing", 25, 35),
     ):
-        if not _contains_term(trait_query, term) or _is_negated(trait_query, term):
+        if (
+            not _contains_term(trait_query, term)
+            or _is_negated(trait_query, term)
+            or _is_reduced(trait_query, term)
+        ):
             continue
 
         if references and dimension in reference_target:

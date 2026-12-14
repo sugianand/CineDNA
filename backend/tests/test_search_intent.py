@@ -1709,6 +1709,29 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertEqual(intent.target_dimensions["darkness"], 80)
                 self.assertEqual(ranked[0][0].title, "Bleak Night")
 
+    def test_light_tone_modifiers_adjust_reference_dna_relatively(self):
+        reference = MovieDNA(
+            title="Balanced Story",
+            year=2026,
+            country="USA",
+            genres=["Drama"],
+            themes=[],
+            dimensions={"darkness": 30},
+            summary="A moderately light reference movie.",
+        )
+
+        cases = (
+            ("Like Balanced Story but more lighthearted", 5),
+            ("Like Balanced Story but less lighthearted", 55),
+            ("Like Balanced Story but less uplifting", 55),
+        )
+        for query, expected in cases:
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, [reference])
+
+                self.assertEqual(intent.reference_titles, ["Balanced Story"])
+                self.assertEqual(intent.target_dimensions["darkness"], expected)
+
     def test_reference_movie_prefers_exact_title_over_subtitle(self):
         for query, expected_title in (
             ("Something like Dune but funnier", "Dune"),

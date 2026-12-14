@@ -2140,8 +2140,43 @@ class SearchIntentTests(unittest.TestCase):
         )
 
         self.assertEqual(funny_intent.target_dimensions["humor"], 75)
-        self.assertEqual(funnier_intent.target_dimensions["humor"], 85)
+        self.assertEqual(funnier_intent.target_dimensions["humor"], 45)
         self.assertEqual(ranked[0][0].title, "Funny Story")
+
+    def test_more_and_less_modifiers_adjust_all_reference_dimensions_relatively(self):
+        reference = MovieDNA(
+            title="Balanced Story",
+            year=2026,
+            country="USA",
+            genres=["Drama"],
+            themes=[],
+            dimensions={
+                "emotional_intensity": 50,
+                "pacing": 50,
+                "world_building": 50,
+            },
+            summary="A balanced test reference movie.",
+        )
+
+        cases = (
+            ("more emotional", "emotional_intensity", 75),
+            ("less emotional", "emotional_intensity", 25),
+            ("more fast", "pacing", 75),
+            ("less fast", "pacing", 25),
+            ("more slow", "pacing", 25),
+            ("less slow", "pacing", 75),
+            ("more world building", "world_building", 75),
+            ("less world building", "world_building", 25),
+        )
+        for modifier, dimension, expected in cases:
+            with self.subTest(modifier=modifier):
+                intent = parse_search_intent(
+                    f"Like Balanced Story but {modifier}",
+                    [reference],
+                )
+
+                self.assertEqual(intent.reference_titles, ["Balanced Story"])
+                self.assertEqual(intent.target_dimensions[dimension], expected)
 
     def test_comparatives_adjust_reference_movie_dna_relatively(self):
         reference = MovieDNA(

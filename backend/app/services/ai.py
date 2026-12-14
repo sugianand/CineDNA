@@ -796,6 +796,25 @@ def _is_increased(query: str, term: str) -> bool:
     return bool(re.search(rf"\bmore\s+{escaped}\b", query))
 
 
+def _relative_reference_target(
+    query: str,
+    term: str,
+    dimension: str,
+    baseline: int,
+) -> int | None:
+    """Apply explicit more/less modifiers relative to a reference profile."""
+    if not (_is_increased(query, term) or _is_reduced(query, term)):
+        return None
+
+    direction = -1 if (
+        dimension == "darkness" and term in LIGHT_TONE_TERMS
+        or dimension == "pacing" and term in SLOW_PACING_TERMS
+    ) else 1
+    if _is_reduced(query, term):
+        direction *= -1
+    return max(0, min(100, baseline + direction * 25))
+
+
 def _positive_dimension_term(query: str, terms: Tuple[str, ...]) -> str | None:
     """Prefer an explicit positive trait over a separate negated alias."""
     modified_spans = []
@@ -1589,7 +1608,19 @@ def parse_search_intent(
         current = target.get(dimension, 75)
         soft_target = _soft_preference_target(trait_query, matched)
         negated = _is_negated(trait_query, matched)
-        if dimension == "pacing":
+        relative_target = (
+            _relative_reference_target(
+                trait_query,
+                matched,
+                dimension,
+                reference_target[dimension],
+            )
+            if references and dimension in reference_target
+            else None
+        )
+        if relative_target is not None:
+            current = relative_target
+        elif dimension == "pacing":
             negated_pacing = next(
                 (
                     keyword
@@ -1622,22 +1653,11 @@ def parse_search_intent(
                 else soft_target
             )
         elif dimension == "darkness" and matched in LIGHT_TONE_TERMS:
-            if references and dimension in reference_target and _is_reduced(
-                trait_query,
-                matched,
-            ):
-                current = min(100, reference_target[dimension] + 25)
-            elif references and dimension in reference_target and _is_increased(
-                trait_query,
-                matched,
-            ):
-                current = max(0, reference_target[dimension] - 25)
-            else:
-                current = (
-                    80
-                    if negated or _is_reduced(trait_query, matched)
-                    else 20
-                )
+            current = (
+                80
+                if negated or _is_reduced(trait_query, matched)
+                else 20
+            )
         elif negated:
             current = 10
             if excluded_theme := NEGATED_THEME_ALIASES.get(matched):

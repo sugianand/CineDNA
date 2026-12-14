@@ -487,7 +487,10 @@ def search_tmdb_movies(query: str, limit: int = 6) -> List[MovieDNA]:
 def get_tmdb_movie(movie_id: str) -> MovieDNA | None:
     """Load an exact TMDB movie for a shareable details link."""
     token = os.getenv("TMDB_READ_TOKEN", "").strip()
-    if not token or not movie_id.isdecimal() or len(movie_id) > 12:
+    # TMDB IDs are ASCII decimal path components. ``str.isdecimal`` also
+    # accepts Unicode digits, which can be converted by ``int`` but produce a
+    # different, non-canonical URL when interpolated below.
+    if not token or not re.fullmatch(r"[0-9]{1,12}", movie_id):
         return None
     requested_id = int(movie_id)
     if requested_id <= 0:

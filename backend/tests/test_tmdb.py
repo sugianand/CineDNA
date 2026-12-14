@@ -177,6 +177,7 @@ class TMDBProfileTests(unittest.TestCase):
         with patch("app.services.tmdb.httpx.get") as get:
             self.assertIsNone(get_tmdb_movie("../search"))
             self.assertIsNone(get_tmdb_movie("bad"))
+            self.assertIsNone(get_tmdb_movie("\u0662\u0665\u0666\u0660\u0664\u0660"))
             self.assertIsNone(get_tmdb_movie("0"))
             get.assert_not_called()
 

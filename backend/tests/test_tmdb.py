@@ -325,6 +325,8 @@ class TMDBProfileTests(unittest.TestCase):
             "Dark City",
             "Scary Movie",
             "Something Borrowed",
+            "No More Bets",
+            "Less Than Zero",
             "The Fast and the Furious",
             "The Assassination of Jesse James by the Coward Robert Ford",
         ):

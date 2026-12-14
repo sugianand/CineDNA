@@ -3107,6 +3107,42 @@ class CineDNAAPITests(unittest.TestCase):
 
     @patch("app.main.search_tmdb_movies")
     @patch("app.main.tmdb_is_configured", return_value=True)
+    def test_auto_mode_recognizes_title_cased_more_or_less_titles(
+        self,
+        _configured,
+        search_tmdb,
+    ):
+        for title in ("No More Bets", "Less Than Zero"):
+            with self.subTest(title=title):
+                search_tmdb.reset_mock()
+                search_tmdb.return_value = [
+                    MovieDNA(
+                        title=title,
+                        year=2023,
+                        country="International",
+                        genres=["Drama"],
+                        themes=[],
+                        dimensions={"character_depth": 70},
+                        summary="A fictional TMDB-backed test movie.",
+                        source="tmdb",
+                        source_id="12345",
+                    )
+                ]
+
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": title},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                search_tmdb.assert_called_once_with(title, 6)
+                self.assertEqual(
+                    response.json()["results"][0]["movie"]["title"],
+                    title,
+                )
+
+    @patch("app.main.search_tmdb_movies")
+    @patch("app.main.tmdb_is_configured", return_value=True)
     def test_auto_mode_recognizes_lowercase_title_containing_vibe_word(
         self,
         _configured,

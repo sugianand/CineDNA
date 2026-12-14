@@ -106,9 +106,8 @@ TITLE_BLOCKERS = {
     "indian movie", "american movie", "something",
     "movie with", "film with", "less ", "more ",
 }
-TITLE_QUERY_STRUCTURE = {
-    "like ", "movie with", "film with", "less ", "more ",
-}
+TITLE_QUERY_PREFIXES = ("like ", "movie with ", "film with ")
+TITLE_QUERY_MODIFIERS = ("less", "more")
 TITLE_CONNECTORS = {
     "a", "an", "and", "as", "at", "but", "by", "for", "from",
     "in", "nor", "of", "on", "or", "the", "to", "with", "yet",
@@ -138,10 +137,12 @@ def looks_like_title_query(
     cleaned = " ".join(query.casefold().split())
     if not cleaned:
         return False
-    if any(term in cleaned for term in TITLE_QUERY_STRUCTURE):
+    if any(cleaned.startswith(prefix) for prefix in TITLE_QUERY_PREFIXES):
         return False
     if _looks_title_cased(query):
         return True
+    if any(_contains_term(cleaned, term) for term in TITLE_QUERY_MODIFIERS):
+        return False
     if len(cleaned.split()) > 7:
         return False
     if has_vibe_preferences:

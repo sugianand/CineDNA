@@ -13,12 +13,15 @@ import {
   Rocket,
   Search,
   Sparkles,
+  Bookmark,
+  BookmarkCheck,
   ThumbsDown,
   ThumbsUp,
   Wand2,
   X,
 } from 'lucide-react'
 import { clearTaste, loadTaste, rateMovie, ratingFor } from './taste.js'
+import { isSaved, loadWatchlist, toggleSaved } from './watchlist.js'
 import { getRecentSearchKey, parseRecentSearches, updateRecentSearches } from './searchHistory.js'
 import {
   getAppHomeHref,
@@ -106,6 +109,27 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [response, setResponse] = useState(null)
   const [taste, setTaste] = useState(loadTaste)
+
+  const [watchlist, setWatchlist] = useState(loadWatchlist)
+
+  function toggleWatchlist(movie) {
+    setWatchlist((current) => toggleSaved(current, movie))
+  }
+
+  function showWatchlist() {
+    searchRequests.current?.cancel?.()
+    setLoading(false)
+    setError('')
+    setVisibleVibeResults(MAX_VIBE_RESULTS)
+    setResponseMode('vibe')
+    setResponse({
+      query: 'Watchlist',
+      kind: 'watchlist',
+      intent: { explanation: 'Movies you saved to watch later. Tap the bookmark again to remove one.' },
+      results: watchlist.map((movie) => ({ movie, score: null, why: '' })),
+    })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   function rate(movie, rating) {
     setTaste((current) => rateMovie(current, movie, rating))
@@ -457,10 +481,13 @@ function App() {
     : response?.results
   const remainingResults = (response?.results.length ?? 0) - (visibleResults?.length ?? 0)
 
-  const emptyResultsCopy = response
+  const emptyResultsCopy = response?.kind === 'watchlist'
+    ? { heading: 'Your watchlist is empty', description: 'Tap the bookmark on any movie to save it here for later.', action: 'Find something to watch' }
+    : response
     ? getEmptyResultsCopy(responseMode, response.intent)
     : null
-  const intentHighlights = responseMode === 'vibe' && response
+  const isWatchlist = response?.kind === 'watchlist'
+  const intentHighlights = responseMode === 'vibe' && response && !isWatchlist
     ? getIntentHighlights(response.intent)
     : []
 
@@ -479,6 +506,9 @@ function App() {
           <a href="#discover">Discover</a>
           <a href="#how-it-works">How it works</a>
         </nav>
+        <button type="button" className="watchlist-link" onClick={showWatchlist}>
+          <Bookmark size={16} /> Watchlist{watchlist.length > 0 ? ` (${watchlist.length})` : ''}
+        </button>
         <span className="catalog-pill">
           <span className={`catalog-dot ${expandedCatalog ? 'catalog-dot-live' : ''}`} />
           {expandedCatalog ? 'Expanded catalog live' : 'CineDNA catalog'}
@@ -636,7 +666,9 @@ function App() {
                 {responseMode === 'title' ? 'TITLE RESULTS' : 'DNA MATCHES'}
               </span>
               <h2>
-                {response.results.length > 0
+                {isWatchlist
+                  ? `Your watchlist${response.results.length ? ` (${response.results.length})` : ''}`
+                  : response.results.length > 0
                   ? responseMode === 'title'
                     ? `${response.results.length} title ${response.results.length === 1 ? 'match' : 'matches'}`
                     : `${response.results.length} movies ranked for your vibe`
@@ -644,7 +676,7 @@ function App() {
                     ? 'No matching title found'
                     : 'No strong matches yet'}
               </h2>
-              {responseMode === 'vibe' && response.results.length > INITIAL_VIBE_RESULTS && (
+              {!isWatchlist && responseMode === 'vibe' && response.results.length > INITIAL_VIBE_RESULTS && (
                 <p role="status">Showing {visibleResults.length} of {response.results.length} ranked movies</p>
               )}
             </div>
@@ -662,9 +694,11 @@ function App() {
                   <div className="poster-shell">
                     <MoviePoster movie={movie} />
                     <div className="poster-rank">#{index + 1}</div>
-                    <div className="poster-score">
-                      {score}% {responseMode === 'title' ? 'title match' : 'match'}
-                    </div>
+                    {score != null && (
+                      <div className="poster-score">
+                        {score}% {responseMode === 'title' ? 'title match' : 'match'}
+                      </div>
+                    )}
                   </div>
 
                   <div className="movie-card-body">
@@ -686,14 +720,17 @@ function App() {
                         </h2>
                         <div className="meta">{movie.year || 'Year unknown'} · {movie.country} · {movie.genres.join(' / ')}</div>
                       </div>
-                      <RateButtons movie={movie} rating={ratingFor(taste, movie)} onRate={rate} />
+                      <div className="card-actions">
+                        <SaveButton saved={isSaved(watchlist, movie)} movie={movie} onToggle={toggleWatchlist} />
+                        <RateButtons movie={movie} rating={ratingFor(taste, movie)} onRate={rate} />
+                      </div>
                     </div>
 
                     {movie.original_title && movie.original_title !== movie.title && (
                       <p className="original-title">Original title: {movie.original_title}</p>
                     )}
 
-                                        <p className="why">{why}</p>
+                                        {why && <p className="why">{why}</p>}
 
                   </div>
                 </article>
@@ -838,6 +875,7 @@ function App() {
             </div>
 
             <div className="profile-rate">
+              <SaveButton saved={isSaved(watchlist, selected.movie)} movie={selected.movie} onToggle={toggleWatchlist} labelled />
               <span>Seen it? Rate it to tune your picks</span>
               <RateButtons movie={selected.movie} rating={ratingFor(taste, selected.movie)} onRate={rate} />
             </div>
@@ -913,5 +951,22 @@ function RateButtons({ movie, rating, onRate }) {
         <ThumbsDown size={16} />
       </button>
     </div>
+  )
+}
+
+
+function SaveButton({ movie, saved, onToggle, labelled = false }) {
+  const Icon = saved ? BookmarkCheck : Bookmark
+  return (
+    <button
+      type="button"
+      className={`save-button${saved ? ' is-saved' : ''}${labelled ? ' save-button-labelled' : ''}`}
+      aria-pressed={saved}
+      aria-label={saved ? `Remove ${movie.title} from watchlist` : `Save ${movie.title} to watchlist`}
+      onClick={(event) => { event.stopPropagation(); onToggle(movie) }}
+    >
+      <Icon size={16} />
+      {labelled && <span>{saved ? 'On your watchlist' : 'Save to watchlist'}</span>}
+    </button>
   )
 }

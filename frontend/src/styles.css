@@ -409,3 +409,24 @@ h1, h2, h3 { margin: 0; }
 /* Keep the header poster at its natural 2:3 shape. */
 .profile-hero > .movie-poster-large { align-self: end; height: auto; }
 .movie-poster-large img { height: auto; aspect-ratio: 2 / 3; }
+
+/* Watchlist */
+.watchlist-link {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-control); background: none; font-weight: 600; font-size: 14px;
+}
+.watchlist-link:hover { border-color: var(--bulb); color: var(--bulb); }
+.card-actions { display: inline-flex; gap: 4px; flex: none; }
+.save-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 30px; height: 30px;
+  border-radius: var(--radius-control); border: 1px solid var(--line); background: none; color: var(--muted);
+}
+.save-button:hover { color: var(--screen); border-color: var(--screen); }
+.save-button.is-saved { background: var(--bulb); border-color: var(--bulb); color: var(--plum-950); }
+.save-button-labelled { padding: 0 14px; height: 36px; font-weight: 600; font-size: 14px; }
+.profile-rate { flex-wrap: wrap; }
+.profile-rate > span { margin-left: auto; color: var(--muted); font-size: 14px; }
+@media (max-width: 760px) {
+  .watchlist-link { margin-left: auto; }
+  .profile-rate > span { margin-left: 0; }
+}

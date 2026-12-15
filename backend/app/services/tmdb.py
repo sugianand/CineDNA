@@ -962,3 +962,28 @@ def trending_movies(limit: int = 12) -> List[MovieDNA]:
         except (TypeError, ValueError):
             continue
     return movies
+
+
+@lru_cache(maxsize=1024)
+def lookup_movie(title: str, year: int | None = None) -> MovieDNA | None:
+    """Find one specific movie on TMDB by title (and year) as a CineDNA profile."""
+    params = {"query": title, "include_adult": "false", "language": "en-US"}
+    if year:
+        params["year"] = year
+    data = _tmdb_get("/search/movie", params)
+    results = [r for r in (data or {}).get("results") or [] if isinstance(r, dict)]
+    if not results and year:
+        return lookup_movie(title, None)
+    wanted = _normalize_title(title)
+    exact = [
+        r for r in results
+        if wanted in {_normalize_title(str(r.get("title") or "")), _normalize_title(str(r.get("original_title") or ""))}
+    ]
+    for item in exact or results[:1]:
+        if not _is_usable_catalog_item(item):
+            continue
+        try:
+            return _from_tmdb(item)
+        except (TypeError, ValueError):
+            return None
+    return None

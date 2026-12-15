@@ -1,0 +1,74 @@
+import os
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.models import MovieDNA
+from app.services import ai_search
+
+
+def _movie(title, year, genres=("Comedy",), summary="A plot."):
+    return MovieDNA(title=title, year=year, country="USA", genres=list(genres), themes=[],
+                    dimensions={"humor": 70}, summary=summary, source="tmdb", source_id=str(abs(hash(title)) % 10**6))
+
+
+UNDERSTANDING = {
+    "summary": "A light, funny heist with a charming crew.",
+    "genres": ["Comedy", "Crime"], "exclude_genres": ["Horror"], "keywords": ["heist"],
+    "min_year": None, "max_year": None,
+    "traits": [{"name": "humor", "value": 80}, {"name": "darkness", "value": 25}, {"name": "bogus", "value": 5}],
+    "mentioned_movies": [],
+    "suggestions": [{"title": "Ocean's Eleven", "year": 2001}, {"title": "Logan Lucky", "year": 2017}],
+}
+
+
+class AiSearchTests(unittest.TestCase):
+    def _run(self, rerank_rows):
+        responses = iter([UNDERSTANDING, rerank_rows])
+        lookups = {"Ocean's Eleven": _movie("Ocean's Eleven", 2001), "Logan Lucky": _movie("Logan Lucky", 2017)}
+        with patch("app.services.ai_search.generate_json", side_effect=lambda *a, **k: next(responses)), \
+             patch("app.services.tmdb.lookup_movie", side_effect=lambda t, y=None: lookups.get(t)), \
+             patch("app.services.tmdb.discover_tmdb_movies", return_value=[_movie("Horror Heist", 2020, ("Horror",))]), \
+             patch("app.services.tmdb.with_tmdb_artwork", side_effect=lambda m: list(m)):
+            return ai_search.ai_search("funny heist with a fun crew", 5, [])
+
+    def test_reranks_by_model_fit_and_drops_poor_fits(self):
+        intent, results = self._run([
+            {"id": 0, "fit": 93, "why": "Charming crew pulls off a slick casino job."},
+            {"id": 1, "fit": 85, "why": "Goofy small-town heist."},
+            {"id": 2, "fit": 20, "why": "Horror, not funny."},
+        ])
+        self.assertEqual([r.movie.title for r in results], ["Ocean's Eleven", "Logan Lucky"])
+        self.assertEqual(results[0].why, "Charming crew pulls off a slick casino job.")
+        self.assertEqual(intent.target_dimensions, {"humor": 80, "darkness": 25})
+        self.assertIn("heist", intent.include_themes)
+
+    def test_returns_none_when_rerank_fails(self):
+        self.assertIsNone(self._run(None))
+
+    def test_search_endpoint_uses_ai_when_enabled_and_falls_back(self):
+        client = TestClient(app)
+        fake = (ai_search._intent_from(UNDERSTANDING), [])
+        with patch("app.main.llm_enabled", return_value=True), \
+             patch("app.main.tmdb_is_configured", return_value=True), \
+             patch("app.main.ai_search", return_value=fake):
+            body = client.post("/api/search", json={"query": "a funny heist movie", "mode": "vibe"}).json()
+        self.assertEqual(body["ai_provider"], "gemini+tmdb")
+        with patch("app.main.llm_enabled", return_value=True), \
+             patch("app.main.tmdb_is_configured", return_value=False):
+            body = client.post("/api/search", json={"query": "a funny heist movie", "mode": "vibe"}).json()
+        self.assertNotEqual(body["ai_provider"], "gemini+tmdb")
+
+
+class LlmClientTests(unittest.TestCase):
+    def test_disabled_without_key(self):
+        from app.services import llm
+        with patch.dict(os.environ, {"GEMINI_API_KEY": ""}):
+            self.assertFalse(llm.llm_enabled())
+            self.assertIsNone(llm.generate_json("x", {"type": "OBJECT"}))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from app.data.movies import MOVIES
 from app.models import MovieDNA, SearchIntent, SearchRequest, SearchResponse, SearchResult, TasteRequest
 from app.services.taste import build_taste_intent
+from app.services.ai_search import ai_search
+from app.services.llm import llm_enabled
 from app.services.ai import (
     build_match_reason,
     is_reference_recommendation,
@@ -315,6 +317,17 @@ def search_movies(request: SearchRequest):
             results=[],
             ai_provider="cinedna-title-catalog",
         )
+
+    if llm_enabled() and tmdb_is_configured() and request.reference_movie is None:
+        ai_result = ai_search(request.query, request.limit, MOVIES)
+        if ai_result is not None:
+            ai_intent, ai_results = ai_result
+            return SearchResponse(
+                query=request.query,
+                intent=ai_intent,
+                results=ai_results,
+                ai_provider="gemini+tmdb",
+            )
 
     # Discover a larger candidate pool instead of limiting vibe results to
     # the small hand-curated catalog. Keep the offline catalog on API failures.

@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import Intro from './Intro'
 import Landing from './Landing'
 import './styles.css'
 
@@ -17,7 +18,8 @@ function shouldShowLanding() {
 }
 
 function Root() {
-  const [landing, setLanding] = useState(shouldShowLanding)
+  // landing -> intro (app loads underneath) -> app
+  const [stage, setStage] = useState(shouldShowLanding() ? 'landing' : 'app')
 
   function start() {
     try {
@@ -25,11 +27,19 @@ function Root() {
     } catch {
       // Fine: the landing page will just show again next visit.
     }
-    setLanding(false)
     window.scrollTo(0, 0)
+    setStage('intro')
   }
 
-  return landing ? <Landing onStart={start} /> : <App />
+  const finishIntro = useCallback(() => setStage('app'), [])
+
+  if (stage === 'landing') return <Landing onStart={start} />
+  return (
+    <>
+      <App />
+      {stage === 'intro' && <Intro onDone={finishIntro} />}
+    </>
+  )
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

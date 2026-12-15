@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import Logo from './Logo.jsx'
+import { STRAND_A, STRAND_B } from './Intro.jsx'
 
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
@@ -26,6 +27,10 @@ export default function Landing({ onStart }) {
           {posters.map((src) => <img key={src} src={src} alt="" />)}
         </div>
       )}
+      <svg className="landing-helix" viewBox="0 0 1600 400" preserveAspectRatio="none" aria-hidden="true">
+        <path d={STRAND_B} className="landing-helix-b" />
+        <path d={STRAND_A} className="landing-helix-a" />
+      </svg>
       <div className="landing-content">
         <span className="landing-brand"><Logo size={56} /> CineDNA</span>
         <h1>Find a movie by how it feels.</h1>

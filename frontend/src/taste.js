@@ -1,3 +1,5 @@
+import { storedMovieList } from './storedMovies.js'
+
 const KEY = 'cinedna-taste-v1'
 const MAX = 60
 
@@ -8,7 +10,7 @@ export function movieKey(movie) {
 export function loadTaste() {
   try {
     const raw = JSON.parse(window.localStorage.getItem(KEY) || '{}')
-    return { liked: Array.isArray(raw.liked) ? raw.liked : [], disliked: Array.isArray(raw.disliked) ? raw.disliked : [] }
+    return { liked: storedMovieList(raw.liked), disliked: storedMovieList(raw.disliked) }
   } catch {
     return { liked: [], disliked: [] }
   }

@@ -1,64 +1,23 @@
 import { MAX_SEARCH_QUERY_LENGTH } from './searchRouting.js'
+import { isStoredMovie } from './storedMovies.js'
 
 const VALID_SEARCH_MODES = new Set(['vibe', 'title'])
-const MOVIE_DNA_DIMENSIONS = new Set([
-  'emotional_intensity',
-  'narrative_complexity',
-  'visual_spectacle',
-  'pacing',
-  'mystery',
-  'romance',
-  'darkness',
-  'humor',
-  'plot_twists',
-  'action',
-  'character_depth',
-  'world_building',
-  'dialogue_density',
-  'rewatchability',
-])
 const MAX_RECENT_SEARCHES = 5
-
-function isStringArray(value) {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
-}
 
 function isNonBlankString(value) {
   return typeof value === 'string' && value.trim().length > 0
 }
 
-function isOptionalString(movie, key, nullable = true) {
-  if (!(key in movie)) return true
-  if (nullable && movie[key] === null) return true
-  return typeof movie[key] === 'string'
-}
-
+// A reference movie drives a search, so it also needs real content to match on.
 function isValidReferenceMovie(movie) {
   return Boolean(
-    movie
-    && typeof movie === 'object'
-    && isNonBlankString(movie.title)
-    && Number.isInteger(movie.year)
-    && movie.year >= 0
+    isStoredMovie(movie)
     && isNonBlankString(movie.country)
-    && isStringArray(movie.genres)
     && movie.genres.length > 0
     && movie.genres.every(isNonBlankString)
-    && isStringArray(movie.themes)
     && movie.themes.every(isNonBlankString)
-    && movie.dimensions
-    && typeof movie.dimensions === 'object'
-    && !Array.isArray(movie.dimensions)
     && Object.keys(movie.dimensions).length > 0
-    && Object.keys(movie.dimensions).every((name) => MOVIE_DNA_DIMENSIONS.has(name))
-    && Object.values(movie.dimensions).every(
-      (value) => Number.isInteger(value) && value >= 0 && value <= 100,
-    )
     && isNonBlankString(movie.summary)
-    && isOptionalString(movie, 'source', false)
-    && isOptionalString(movie, 'source_id')
-    && isOptionalString(movie, 'original_title')
-    && isOptionalString(movie, 'poster_url')
   )
 }
 

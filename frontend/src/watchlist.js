@@ -1,3 +1,4 @@
+import { storedMovieList } from './storedMovies.js'
 import { movieKey } from './taste.js'
 
 const KEY = 'cinedna-watchlist-v1'
@@ -5,8 +6,7 @@ const MAX = 200
 
 export function loadWatchlist() {
   try {
-    const raw = JSON.parse(window.localStorage.getItem(KEY) || '[]')
-    return Array.isArray(raw) ? raw : []
+    return storedMovieList(JSON.parse(window.localStorage.getItem(KEY) || '[]'))
   } catch {
     return []
   }

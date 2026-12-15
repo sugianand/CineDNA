@@ -727,9 +727,6 @@ function App() {
                       </div>
                     </div>
 
-                    {movie.original_title && movie.original_title !== movie.title && (
-                      <p className="original-title">Original title: {movie.original_title}</p>
-                    )}
 
                                         {why && <p className="why">{why}</p>}
 
@@ -860,9 +857,6 @@ function App() {
                   <p className="meta">
                     {selected.movie.year || 'Year unknown'} · {selected.movie.country} · {selected.movie.genres.join(' / ')}
                   </p>
-                  {selected.movie.original_title && selected.movie.original_title !== selected.movie.title && (
-                    <p className="original-title">Original title: {selected.movie.original_title}</p>
-                  )}
                 </div>
 
                 <DetailsFacts details={selectedDetails} />

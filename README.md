@@ -34,6 +34,7 @@ Production and Preview as appropriate, then deploy or redeploy:
 | Variable | Required? | Purpose / Vercel value |
 | --- | --- | --- |
 | `TMDB_READ_TOKEN` | For the live catalog | TMDB **API Read Access Token** (bearer token). Server-side secret. Without it, the bundled offline catalog still works. |
+| `GEMINI_API_KEY` | For AI search | Free Google AI Studio key. Gemini reads the request, suggests candidates and reranks them against the person's words. Without it, search uses the rule-based Movie DNA matcher. |
 | `VITE_API_URL` | No | Leave **unset** for this deployment so requests use the same origin. For a separate API only, use its origin without a trailing slash or `/api`. Vite embeds this public value at build time. Remove any old Render URL and rebuild. |
 | `CORS_ORIGINS` | No | Only for a separately hosted frontend: comma-separated allowed origins. Same-origin Vercel and preview URLs need no setting. Defaults to `http://localhost:5173` for local development. |
 | `VERCEL_GIT_COMMIT_SHA` | Automatic | Vercel Git deployment metadata, used by `/api/health` as `revision`; do not enter manually. Non-Git deployments can report `local`. |

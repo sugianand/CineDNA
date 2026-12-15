@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import WhereToWatch from './WhereToWatch.jsx'
 import TrendingRow from './TrendingRow.jsx'
+import FeaturePick from './FeaturePick.jsx'
+import LoadingSteps from './LoadingSteps.jsx'
 import { DetailsBackdrop, DetailsBody, DetailsFacts, useMovieDetails } from './MovieDetails.jsx'
 import {
   ArrowRight,
@@ -477,10 +479,11 @@ function App() {
     })
   }
 
+  const showFeature = responseMode === 'vibe' && !isWatchlistResponse(response) && (response?.results.length ?? 0) > 1
   const visibleResults = responseMode === 'vibe'
-    ? response?.results.slice(0, visibleVibeResults)
+    ? response?.results.slice(showFeature ? 1 : 0, visibleVibeResults)
     : response?.results
-  const remainingResults = (response?.results.length ?? 0) - (visibleResults?.length ?? 0)
+  const remainingResults = (response?.results.length ?? 0) - (visibleResults?.length ?? 0) - (showFeature ? 1 : 0)
 
   const emptyResultsCopy = response?.kind === 'watchlist'
     ? { heading: 'Your watchlist is empty', description: 'Tap the bookmark on any movie to save it here for later.', action: 'Find something to watch' }
@@ -622,13 +625,7 @@ function App() {
 
       {loading && (
         <section className="results" aria-live="polite" aria-busy="true">
-          <div className="loading-banner">
-            <Sparkles size={18} />
-            <div>
-              <strong>Decoding your Movie DNA…</strong>
-              <span>Comparing tone, pacing, emotion, mystery, spectacle and more.</span>
-            </div>
-          </div>
+          <LoadingSteps />
           <div className="movie-grid">
             {[0, 1, 2].map((item) => (
               <div className="movie-card skeleton-card" key={item} aria-hidden="true">
@@ -684,6 +681,16 @@ function App() {
             <button className="start-over" onClick={() => setResponse(null)}>Start a new search</button>
           </div>
 
+          {showFeature && (
+            <FeaturePick
+              api={API}
+              result={response.results[0]}
+              saved={isSaved(watchlist, response.results[0].movie)}
+              onOpen={() => openMovie(response.results[0].movie, response.results[0].score, response.results[0].why)}
+              onToggleSave={toggleWatchlist}
+            />
+          )}
+
           {response.results.length > 0 ? (
             <div className="movie-grid">
               {visibleResults.map(({ movie, score, why }, index) => (
@@ -694,6 +701,7 @@ function App() {
                 >
                   <div className="poster-shell">
                     <MoviePoster movie={movie} />
+                    {why && <div className="poster-why" aria-hidden="true"><p>{why}</p></div>}
                     <div className="poster-rank">#{index + 1}</div>
                     {score != null && (
                       <div className="poster-score">
@@ -925,6 +933,10 @@ function App() {
 
 export default App
 
+
+function isWatchlistResponse(response) {
+  return response?.kind === 'watchlist'
+}
 
 function RateButtons({ movie, rating, onRate }) {
   return (

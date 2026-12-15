@@ -777,3 +777,138 @@ def get_watch_providers(movie_id: str, region: str = "US") -> dict:
                 "logo_url": f"{TMDB_LOGO_BASE}{logo}" if isinstance(logo, str) and logo.startswith("/") else None,
             })
     return {"region": region, "link": info.get("link"), "providers": providers}
+
+
+# ---------------------------------------------------------------------------
+# Posters for curated movies and full movie details
+# ---------------------------------------------------------------------------
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+from functools import lru_cache  # noqa: E402
+
+TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
+TMDB_PROFILE_BASE = "https://image.tmdb.org/t/p/w185"
+
+
+@lru_cache(maxsize=512)
+def _cached_lookup(title: str, year: int) -> tuple[str | None, str | None]:
+    """(tmdb_id, poster_url) for a curated title, cached for the process."""
+    params = {"query": title, "include_adult": "false", "language": "en-US"}
+    if year:
+        params["year"] = year
+    data = _tmdb_get("/search/movie", params)
+    results = [r for r in (data or {}).get("results") or [] if isinstance(r, dict) and r.get("id")]
+    if not results:
+        return None, None
+    wanted = _normalize_title(title)
+    best = next(
+        (
+            r for r in results
+            if wanted in {
+                _normalize_title(str(r.get("title") or "")),
+                _normalize_title(str(r.get("original_title") or "")),
+            }
+        ),
+        results[0],
+    )
+    return str(best["id"]), _poster_url(best.get("poster_path"))
+
+
+def with_tmdb_artwork(movies: Sequence[MovieDNA]) -> List[MovieDNA]:
+    """Fill in TMDB ids and posters for curated movies that lack them."""
+    if not tmdb_is_configured():
+        return list(movies)
+
+    def enrich(movie: MovieDNA) -> MovieDNA:
+        if movie.source != "cinedna" or movie.poster_url:
+            return movie
+        try:
+            _, poster = _cached_lookup(movie.title, movie.year or 0)
+        except Exception:  # artwork is optional; never break a search
+            return movie
+        return movie.model_copy(update={"poster_url": poster}) if poster else movie
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return list(pool.map(enrich, movies))
+
+
+def _image(base: str, path: object) -> str | None:
+    if isinstance(path, str) and re.fullmatch(r"/[A-Za-z0-9._-]+", path):
+        return f"{base}{path}"
+    return None
+
+
+@lru_cache(maxsize=256)
+def get_movie_details(movie_id: str) -> dict | None:
+    """Everything a movie page needs: cast, crew, runtime, trailer, rating."""
+    if not re.fullmatch(r"[0-9]{1,12}", movie_id or ""):
+        return None
+    item = _tmdb_get(
+        f"/movie/{movie_id}",
+        {"language": "en-US", "append_to_response": "credits,videos,release_dates"},
+    )
+    if not item:
+        return None
+
+    credits = item.get("credits") or {}
+    cast = [
+        {
+            "name": c.get("name"),
+            "character": c.get("character") or "",
+            "profile_url": _image(TMDB_PROFILE_BASE, c.get("profile_path")),
+        }
+        for c in (credits.get("cast") or [])[:12]
+        if isinstance(c, dict) and c.get("name")
+    ]
+    crew = [c for c in credits.get("crew") or [] if isinstance(c, dict)]
+    directors = [c["name"] for c in crew if c.get("job") == "Director" and c.get("name")]
+    writers = list(dict.fromkeys(
+        c["name"] for c in crew
+        if c.get("department") == "Writing" and c.get("name")
+    ))[:3]
+    composer = next((c["name"] for c in crew if c.get("job") == "Original Music Composer"), None)
+    cinematographer = next((c["name"] for c in crew if c.get("job") == "Director of Photography"), None)
+
+    videos = [v for v in (item.get("videos") or {}).get("results") or [] if isinstance(v, dict)]
+    trailer = next(
+        (
+            v for v in sorted(videos, key=lambda v: (not v.get("official"), v.get("type") != "Trailer"))
+            if v.get("site") == "YouTube" and v.get("type") in ("Trailer", "Teaser")
+            and re.fullmatch(r"[A-Za-z0-9_-]{6,20}", str(v.get("key") or ""))
+        ),
+        None,
+    )
+
+    certification = None
+    for entry in (item.get("release_dates") or {}).get("results") or []:
+        if entry.get("iso_3166_1") == "US":
+            certification = next(
+                (d.get("certification") for d in entry.get("release_dates") or [] if d.get("certification")),
+                None,
+            )
+            break
+
+    return {
+        "tmdb_id": str(item.get("id")),
+        "title": item.get("title"),
+        "tagline": item.get("tagline") or None,
+        "overview": item.get("overview") or None,
+        "release_date": item.get("release_date") or None,
+        "runtime": item.get("runtime") or None,
+        "rating": round(float(item.get("vote_average") or 0), 1) or None,
+        "vote_count": item.get("vote_count") or 0,
+        "certification": certification,
+        "genres": [g.get("name") for g in item.get("genres") or [] if g.get("name")],
+        "languages": [l.get("english_name") for l in item.get("spoken_languages") or [] if l.get("english_name")][:3],
+        "budget": item.get("budget") or None,
+        "revenue": item.get("revenue") or None,
+        "poster_url": _image(TMDB_IMAGE_BASE, item.get("poster_path")),
+        "backdrop_url": _image(TMDB_BACKDROP_BASE, item.get("backdrop_path")),
+        "directors": directors,
+        "writers": writers,
+        "composer": composer,
+        "cinematographer": cinematographer,
+        "cast": cast,
+        "trailer_youtube_key": trailer.get("key") if trailer else None,
+        "homepage": item.get("homepage") or None,
+        "imdb_id": item.get("imdb_id") or None,
+    }

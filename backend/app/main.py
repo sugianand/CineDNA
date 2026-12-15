@@ -16,6 +16,8 @@ from app.services.ai import (
 )
 from app.services.scoring import rank_movies
 from app.services.tmdb import (
+    get_movie_details,
+    with_tmdb_artwork,
     get_watch_providers,
     resolve_tmdb_id,
     discover_tmdb_movies,
@@ -138,6 +140,24 @@ def get_movie_profile(
     raise HTTPException(status_code=404, detail="Movie profile not found")
 
 
+@app.get("/api/details")
+def movie_details(
+    title: str = Query(default="", max_length=200),
+    year: int | None = Query(default=None, ge=1870, le=2100),
+    source_id: str | None = Query(default=None, max_length=12),
+):
+    """Cast, crew, runtime, trailer and artwork for one movie."""
+    if not tmdb_is_configured():
+        return {"available": False}
+    movie_id = source_id if source_id and source_id.isdigit() else None
+    if movie_id is None and title.strip():
+        movie_id = resolve_tmdb_id(title.strip(), year)
+    details = get_movie_details(movie_id) if movie_id else None
+    if not details:
+        return {"available": True, "found": False}
+    return {"available": True, "found": True, **details}
+
+
 @app.get("/api/providers")
 def watch_providers(
     title: str = Query(default="", max_length=200),
@@ -242,7 +262,7 @@ def search_movies(request: SearchRequest):
                         "movie to inspect its generated CineDNA profile."
                     ),
                 )
-                for movie in title_movies
+                for movie in with_tmdb_artwork(title_movies)
             ]
             results.sort(
                 key=lambda item: (
@@ -272,7 +292,7 @@ def search_movies(request: SearchRequest):
                         score=title_match_score(request.query, movie),
                         why="Title match from CineDNA's curated catalog. Open the movie to inspect its DNA profile.",
                     )
-                    for movie in local_title_matches
+                    for movie in with_tmdb_artwork(local_title_matches)
                 ],
                 ai_provider="cinedna-title-catalog",
             )
@@ -322,13 +342,14 @@ def search_movies(request: SearchRequest):
         allowed_reference_titles=allowed_reference_titles,
     )
 
+    artwork = with_tmdb_artwork([movie for movie, _ in ranked])
     results = [
         SearchResult(
             movie=movie,
             score=score,
             why=build_match_reason(movie, intent),
         )
-        for movie, score in ranked
+        for movie, (_, score) in zip(artwork, ranked)
     ]
 
     return SearchResponse(
@@ -351,12 +372,13 @@ def for_you(request: TasteRequest):
         if not _is_duplicate_catalog_movie(movie, candidates):
             candidates.append(movie)
     ranked = rank_movies(candidates, intent, request.limit)
+    artwork = with_tmdb_artwork([movie for movie, _ in ranked])
     return SearchResponse(
         query="For you",
         intent=intent,
         results=[
             SearchResult(movie=movie, score=score, why=build_match_reason(movie, intent))
-            for movie, score in ranked
+            for movie, (_, score) in zip(artwork, ranked)
         ],
         ai_provider="taste-profile",
     )

@@ -141,6 +141,9 @@ h1, h2, h3 { margin: 0; }
 
 /* Results ------------------------------------------------------------ */
 .results { padding-top: 12px; }
+/* The loading text changes height as it steps; don't let the browser scroll to compensate. */
+.results[aria-busy="true"] { overflow-anchor: none; }
+.error { scroll-margin: 16px; }
 .intent-card {
   padding: 16px 20px; border-left: 3px solid var(--bulb); background: var(--bulb-soft);
   border-radius: 0 12px 12px 0; margin-bottom: 28px;

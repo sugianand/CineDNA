@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import WhereToWatch from './WhereToWatch.jsx'
 import TrendingRow from './TrendingRow.jsx'
 import Logo from './Logo.jsx'
@@ -43,6 +44,11 @@ import {
   validateSearchQuery,
 } from './searchRouting.js'
 import { createRequestTracker } from './requestTracker.js'
+import {
+  canStepBackFromProfile,
+  needsScrollToResults,
+  profileHistoryState,
+} from './viewNavigation.js'
 import {
   TMDB_ATTRIBUTION_NOTICE,
   TMDB_HOME_URL,
@@ -145,7 +151,6 @@ function App() {
       kind: 'watchlist',
       intent: { explanation: 'Movies you saved to watch later. Tap the bookmark again to remove one.' },
     })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function rate(movie, rating) {
@@ -195,7 +200,9 @@ function App() {
   const searchRequests = useRef(null)
   const profileRequests = useRef(null)
   const searchInput = useRef(null)
+  const resultsSection = useRef(null)
   const resultsHeading = useRef(null)
+  const errorMessage = useRef(null)
   const modeButtons = useRef({})
   const profilePanel = useRef(null)
   const profileReturnFocus = useRef(null)
@@ -271,6 +278,20 @@ function App() {
   }, [])
 
   useEffect(() => () => searchRequests.current.cancel(), [])
+
+  // Bring the loading state, then the results, into view: they sit below the
+  // search form, so on most screens a search would otherwise look ignored.
+  useEffect(() => {
+    if (!loading && !storedResponse) return
+    const section = resultsSection.current
+    if (section && needsScrollToResults(section.getBoundingClientRect().top, window.innerHeight)) {
+      section.scrollIntoView({ block: 'start' })
+    }
+  }, [loading, storedResponse])
+
+  useEffect(() => {
+    if (error) errorMessage.current?.scrollIntoView({ block: 'nearest' })
+  }, [error])
 
   const profileOpen = Boolean(selected || profileLoading || profileError)
   const profileState = selected
@@ -356,7 +377,7 @@ function App() {
     rememberProfileFocus()
     profileRequests.current.cancel()
     const target = getMovieProfileHref(movie, window.location.search)
-    window.history.pushState(null, '', target)
+    window.history.pushState(profileHistoryState(), '', target)
     setProfileError('')
     setProfileLoading(false)
     setSelected({ movie, score, why })
@@ -364,7 +385,12 @@ function App() {
 
   function closeMovie() {
     profileRequests.current.cancel()
-    window.history.replaceState(null, '', getMovieProfileExitHref(window.location.href))
+    if (canStepBackFromProfile(window.history.state)) {
+      // Leave no extra entry behind, so the next Back press does something.
+      window.history.back()
+    } else {
+      window.history.replaceState(null, '', getMovieProfileExitHref(window.location.href))
+    }
     setSelected(null)
     setProfileError('')
     setProfileLoading(false)
@@ -446,6 +472,8 @@ function App() {
 
   async function searchMovies(event) {
     event?.preventDefault()
+    // Put the on-screen keyboard away so it does not cover the results.
+    if (window.matchMedia('(pointer: coarse)').matches) searchInput.current?.blur()
     await runSearch(query)
   }
 
@@ -454,13 +482,17 @@ function App() {
     setMode('vibe')
     window.history.replaceState(null, '', getMovieProfileExitHref(window.location.href))
     setSelected(null)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
     await runSearch(nextQuery, 'vibe', movie)
   }
 
   function replaySearch(item) {
     setMode(item.mode)
     runSearch(item.query, item.mode, item.referenceMovie || null)
+  }
+
+  function selectMode(nextMode) {
+    // Tapping the tab that is already open should not erase what was typed.
+    if (nextMode !== mode) chooseMode(nextMode)
   }
 
   function chooseMode(nextMode) {
@@ -481,7 +513,7 @@ function App() {
     if (!nextMode) return
 
     event.preventDefault()
-    if (nextMode !== mode) chooseMode(nextMode)
+    selectMode(nextMode)
     requestAnimationFrame(() => modeButtons.current[nextMode]?.focus())
   }
 
@@ -491,6 +523,17 @@ function App() {
     requestAnimationFrame(() => {
       searchInput.current?.focus()
       searchInput.current?.select()
+    })
+  }
+
+  function showHomeSections() {
+    // These links point at sections that results replace. Put the sections back
+    // before the browser follows the link.
+    searchRequests.current.cancel()
+    flushSync(() => {
+      setLoading(false)
+      setResponse(null)
+      setError('')
     })
   }
 
@@ -521,8 +564,8 @@ function App() {
           <span>CineDNA</span>
         </a>
         <nav className="top-nav" aria-label="Primary navigation">
-          <a href="#discover">Discover</a>
-          <a href="#how-it-works">How it works</a>
+          <a href="#discover" onClick={showHomeSections}>Discover</a>
+          <a href="#how-it-works" onClick={showHomeSections}>How it works</a>
         </nav>
         <button type="button" className="watchlist-link" onClick={showWatchlist}>
           <Bookmark size={16} /> Watchlist{watchlist.length > 0 ? ` (${watchlist.length})` : ''}
@@ -547,7 +590,7 @@ function App() {
             aria-controls="search-panel"
             tabIndex={mode === 'vibe' ? 0 : -1}
             className={mode === 'vibe' ? 'active' : ''}
-            onClick={() => chooseMode('vibe')}
+            onClick={() => selectMode('vibe')}
             onKeyDown={handleModeKeyDown}
           >
             <Sparkles size={15} /> Describe a vibe
@@ -561,7 +604,7 @@ function App() {
             aria-controls="search-panel"
             tabIndex={mode === 'title' ? 0 : -1}
             className={mode === 'title' ? 'active' : ''}
-            onClick={() => chooseMode('title')}
+            onClick={() => selectMode('title')}
             onKeyDown={handleModeKeyDown}
           >
             <Film size={15} /> Find a movie
@@ -634,11 +677,11 @@ function App() {
           )}
         </div>
 
-        {error && <p className="error">{error}</p>}
+        {error && <p ref={errorMessage} className="error" role="alert">{error}</p>}
       </section>
 
       {loading && (
-        <section className="results" aria-live="polite" aria-busy="true">
+        <section ref={resultsSection} className="results" aria-live="polite" aria-busy="true">
           <LoadingSteps />
           <div className="movie-grid">
             {[0, 1, 2].map((item) => (
@@ -657,7 +700,7 @@ function App() {
       )}
 
       {response && !loading && (
-        <section className="results">
+        <section ref={resultsSection} className="results">
           <div className="intent-card">
             <span>{responseMode === 'title' ? 'Title search summary' : 'How we interpreted your search'}</span>
             <p>{response.intent.explanation}</p>
@@ -692,7 +735,7 @@ function App() {
                 <p role="status">Showing {visibleResults.length + (showFeature ? 1 : 0)} of {response.results.length} ranked movies</p>
               )}
             </div>
-            <button className="start-over" onClick={() => setResponse(null)}>Start a new search</button>
+            <button className="start-over" onClick={editSearch}>Start a new search</button>
           </div>
 
           {showFeature && (

@@ -111,26 +111,39 @@ function App() {
   const [query, setQuery] = useState('Like Interstellar, but darker and less complicated')
   const [mode, setMode] = useState('vibe')
   const [loading, setLoading] = useState(false)
-  const [response, setResponse] = useState(null)
+  const [storedResponse, setResponse] = useState(null)
   const [taste, setTaste] = useState(loadTaste)
 
   const [watchlist, setWatchlist] = useState(loadWatchlist)
+  // The watchlist view reads the live list, so removing a movie drops its card.
+  const isWatchlist = storedResponse?.kind === 'watchlist'
+  const response = useMemo(() => (
+    isWatchlist
+      ? { ...storedResponse, results: watchlist.map((movie) => ({ movie, score: null, why: '' })) }
+      : storedResponse
+  ), [isWatchlist, storedResponse, watchlist])
 
   function toggleWatchlist(movie) {
     setWatchlist((current) => toggleSaved(current, movie))
+    if (isWatchlist) {
+      // Removing a card also removes the focused button; keep keyboard focus nearby.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) {
+          resultsHeading.current?.focus({ preventScroll: true })
+        }
+      })
+    }
   }
 
   function showWatchlist() {
     searchRequests.current?.cancel?.()
     setLoading(false)
     setError('')
-    setVisibleVibeResults(MAX_VIBE_RESULTS)
     setResponseMode('vibe')
     setResponse({
       query: 'Watchlist',
       kind: 'watchlist',
       intent: { explanation: 'Movies you saved to watch later. Tap the bookmark again to remove one.' },
-      results: watchlist.map((movie) => ({ movie, score: null, why: '' })),
     })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -182,6 +195,7 @@ function App() {
   const searchRequests = useRef(null)
   const profileRequests = useRef(null)
   const searchInput = useRef(null)
+  const resultsHeading = useRef(null)
   const modeButtons = useRef({})
   const profilePanel = useRef(null)
   const profileReturnFocus = useRef(null)
@@ -480,18 +494,17 @@ function App() {
     })
   }
 
-  const showFeature = responseMode === 'vibe' && !isWatchlistResponse(response) && (response?.results.length ?? 0) > 1
-  const visibleResults = responseMode === 'vibe'
+  const showFeature = responseMode === 'vibe' && !isWatchlist && (response?.results.length ?? 0) > 1
+  const visibleResults = responseMode === 'vibe' && !isWatchlist
     ? response?.results.slice(showFeature ? 1 : 0, visibleVibeResults)
     : response?.results
   const remainingResults = (response?.results.length ?? 0) - (visibleResults?.length ?? 0) - (showFeature ? 1 : 0)
 
-  const emptyResultsCopy = response?.kind === 'watchlist'
+  const emptyResultsCopy = isWatchlist
     ? { heading: 'Your watchlist is empty', description: 'Tap the bookmark on any movie to save it here for later.', action: 'Find something to watch' }
     : response
     ? getEmptyResultsCopy(responseMode, response.intent)
     : null
-  const isWatchlist = response?.kind === 'watchlist'
   const intentHighlights = responseMode === 'vibe' && response && !isWatchlist
     ? getIntentHighlights(response.intent)
     : []
@@ -664,7 +677,7 @@ function App() {
               <span className="section-kicker">
                 {responseMode === 'title' ? 'TITLE RESULTS' : 'DNA MATCHES'}
               </span>
-              <h2>
+              <h2 ref={resultsHeading} tabIndex={-1}>
                 {isWatchlist
                   ? `Your watchlist${response.results.length ? ` (${response.results.length})` : ''}`
                   : response.results.length > 0
@@ -676,7 +689,7 @@ function App() {
                     : 'No strong matches yet'}
               </h2>
               {!isWatchlist && responseMode === 'vibe' && response.results.length > INITIAL_VIBE_RESULTS && (
-                <p role="status">Showing {visibleResults.length} of {response.results.length} ranked movies</p>
+                <p role="status">Showing {visibleResults.length + (showFeature ? 1 : 0)} of {response.results.length} ranked movies</p>
               )}
             </div>
             <button className="start-over" onClick={() => setResponse(null)}>Start a new search</button>
@@ -703,7 +716,7 @@ function App() {
                   <div className="poster-shell">
                     <MoviePoster movie={movie} />
                     {why && <div className="poster-why" aria-hidden="true"><p>{why}</p></div>}
-                    <div className="poster-rank">#{index + 1}</div>
+                    <div className="poster-rank">#{index + (showFeature ? 2 : 1)}</div>
                     {score != null && (
                       <div className="poster-score">
                         {score}% {responseMode === 'title' ? 'title match' : 'match'}
@@ -933,11 +946,6 @@ function App() {
 }
 
 export default App
-
-
-function isWatchlistResponse(response) {
-  return response?.kind === 'watchlist'
-}
 
 function RateButtons({ movie, rating, onRate }) {
   return (

@@ -32,6 +32,43 @@ class ForYouTests(unittest.TestCase):
             self.assertNotIn(rated, titles)
         self.assertIn("Thriller", body["results"][0]["movie"]["genres"])
 
+    def _titles_and_years(self, liked, discovered, disliked=()):
+        with patch("app.main.tmdb_is_configured", return_value=True), \
+             patch("app.main.discover_tmdb_movies", return_value=discovered), \
+             patch("app.main.with_tmdb_artwork", side_effect=lambda movies: list(movies)):
+            response = self.client.post("/api/for-you", json={
+                "liked": [movie.model_dump() for movie in liked],
+                "disliked": [movie.model_dump() for movie in disliked],
+                "limit": 20,
+            })
+        self.assertEqual(response.status_code, 200)
+        return [(r["movie"]["title"], r["movie"]["year"]) for r in response.json()["results"]]
+
+    def _tmdb_copy(self, movie, year, source_id):
+        return movie.model_copy(update={"source": "tmdb", "source_id": source_id, "year": year})
+
+    def test_remake_of_a_rated_movie_is_still_recommended(self):
+        rated = BY_TITLE["Parasite"]
+        remake = self._tmdb_copy(rated, 1982, "1")
+        self.assertIn(("Parasite", 1982), self._titles_and_years([rated], [remake]))
+        self.assertIn(
+            ("Parasite", 1982),
+            self._titles_and_years([BY_TITLE["Prisoners"]], [remake], disliked=[rated]),
+        )
+
+    def test_other_copies_of_a_rated_movie_stay_hidden(self):
+        rated = BY_TITLE["Parasite"]
+        copies = [
+            self._tmdb_copy(rated, rated.year, "2"),
+            self._tmdb_copy(rated, rated.year + 1, "3"),
+            self._tmdb_copy(rated, 0, "4"),
+        ]
+        titles = [title for title, _ in self._titles_and_years([rated], copies)]
+        self.assertNotIn("Parasite", titles)
+        # The same holds when the rated copy is the TMDB one.
+        titles = [title for title, _ in self._titles_and_years([copies[1]], [copies[1]])]
+        self.assertNotIn("Parasite", titles)
+
 
 if __name__ == "__main__":
     unittest.main()

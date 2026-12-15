@@ -94,6 +94,26 @@ def _is_same_movie_identity(movie: MovieDNA, reference: MovieDNA) -> bool:
     )
 
 
+def _is_rated_movie(movie: MovieDNA, rated: MovieDNA) -> bool:
+    """Match a movie the viewer already rated, without hiding its remakes.
+
+    The curated catalog and TMDB can date one release a year apart, and either
+    copy can lack a year, so those count as the same movie across sources.
+    """
+    if _is_same_movie_identity(movie, rated):
+        return True
+    years_known = movie.year > 0 and rated.year > 0
+    if years_known and (
+        movie.source == rated.source or abs(movie.year - rated.year) > 1
+    ):
+        return False
+    return any(
+        matches_full_title(alias, movie)
+        for alias in (rated.title, rated.original_title or "")
+        if alias
+    )
+
+
 @app.get("/api/health")
 @app.get("/health")
 def health():
@@ -393,7 +413,20 @@ def for_you(request: TasteRequest):
     for movie in external_movies:
         if not _is_duplicate_catalog_movie(movie, candidates):
             candidates.append(movie)
-    ranked = rank_movies(candidates, intent, request.limit)
+    # Ratings identify one release each, so drop exactly those and stop the
+    # title blocker from also hiding remakes the viewer has not rated.
+    rated_movies = [*request.liked, *request.disliked]
+    candidates = [
+        movie
+        for movie in candidates
+        if not any(_is_rated_movie(movie, rated) for rated in rated_movies)
+    ]
+    ranked = rank_movies(
+        candidates,
+        intent,
+        request.limit,
+        allowed_reference_titles=intent.reference_titles,
+    )
     artwork = with_tmdb_artwork([movie for movie, _ in ranked])
     return SearchResponse(
         query="For you",

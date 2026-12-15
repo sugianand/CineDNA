@@ -107,6 +107,29 @@ class AiSearchTests(unittest.TestCase):
 
         self.assertEqual([movie.title for movie in candidates], ["Valid Drama"])
 
+    def test_ai_search_preserves_explicit_year_range_when_model_omits_it(self):
+        candidate = _movie("Valid Drama", 2015, ("Drama",))
+        with patch("app.services.ai_search.understand", return_value=UNDERSTANDING), patch(
+            "app.services.ai_search.gather", return_value=[candidate]
+        ) as gather, patch(
+            "app.services.ai_search.rerank",
+            return_value={0: (91, "Matches the requested era.")},
+        ), patch(
+            "app.services.tmdb.with_tmdb_artwork", side_effect=lambda movies: list(movies)
+        ):
+            intent, _ = ai_search._ai_search(
+                "no horror movies from 2000 to 2020",
+                1,
+                [],
+            )
+
+        self.assertEqual((intent.min_year, intent.max_year), (2000, 2020))
+        gathered_intent = gather.call_args.args[1]
+        self.assertEqual(
+            (gathered_intent.min_year, gathered_intent.max_year),
+            (2000, 2020),
+        )
+
     def test_search_endpoint_uses_ai_when_enabled_and_falls_back(self):
         client = TestClient(app)
         fake = (ai_search._intent_from(UNDERSTANDING), [])

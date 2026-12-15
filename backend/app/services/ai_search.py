@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Sequence
 from app.dimensions import MOVIE_DNA_DIMENSIONS
 from app.models import MovieDNA, SearchIntent, SearchResult
 from app.services import tmdb
+from app.services.ai import parse_search_intent
 from app.services.llm import generate_json
 from app.services.scoring import matching_preferences, matches_year_range, rank_movies
 
@@ -112,7 +113,10 @@ def _is_score(value: object) -> bool:
     )
 
 
-def _intent_from(understanding: dict) -> SearchIntent:
+def _intent_from(
+    understanding: dict,
+    explicit_intent: SearchIntent | None = None,
+) -> SearchIntent:
     traits = {
         t["name"]: max(0, min(100, round(t["value"])))
         for t in understanding.get("traits") or []
@@ -128,14 +132,28 @@ def _intent_from(understanding: dict) -> SearchIntent:
     def year(value):
         return value if isinstance(value, int) and 1870 <= value <= 2100 else None
 
+    model_min_year = year(understanding.get("min_year"))
+    model_max_year = year(understanding.get("max_year"))
+
     return SearchIntent(
         target_dimensions=traits,
         include_themes=include[:6],
         exclude_themes=exclude[:4],
         explanation=str(understanding.get("summary") or "")[:300],
         reference_titles=[t for t in understanding.get("mentioned_movies") or [] if isinstance(t, str)][:3],
-        min_year=year(understanding.get("min_year")),
-        max_year=year(understanding.get("max_year")),
+        # Explicit calendar constraints are deterministic. Prefer those over
+        # the model's interpretation so a valid range cannot disappear when
+        # Gemini omits the optional fields from an otherwise usable response.
+        min_year=(
+            explicit_intent.min_year
+            if explicit_intent and explicit_intent.min_year is not None
+            else model_min_year
+        ),
+        max_year=(
+            explicit_intent.max_year
+            if explicit_intent and explicit_intent.max_year is not None
+            else model_max_year
+        ),
     )
 
 
@@ -236,7 +254,8 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
     understanding = understand(query)
     if not understanding:
         return None
-    intent = _intent_from(understanding)
+    explicit_intent = parse_search_intent(query, list(catalog))
+    intent = _intent_from(understanding, explicit_intent)
     candidates = gather(understanding, intent, catalog)
     if not candidates:
         return None

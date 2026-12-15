@@ -234,6 +234,10 @@ THEME_VOCAB = {
     "trauma", "truth", "dreams", "language", "grief", "communication", "action", "animation",
     "comedy", "documentary", "fantasy", "history", "horror", "music", "mystery",
     "romance", "thriller", "science fiction", "western", "family friendly",
+    # Story hooks people search for that are TMDB keywords rather than genres.
+    "time travel", "time loop", "revenge", "zombie", "dystopia", "artificial intelligence",
+    "serial killer", "road trip", "heist", "con artist", "survival horror", "alien invasion",
+    "post apocalyptic", "high school", "underdog", "sports", "boxing", "spy", "vampire",
 }
 
 THEME_ALIASES = {
@@ -1714,7 +1718,14 @@ def parse_search_intent(
 
     return SearchIntent(
         target_dimensions=target,
-        include_themes=sorted(set(include_themes)),
+        include_themes=sorted(
+            theme for theme in set(include_themes)
+            # "time travel" already covers "time"; keep only the most specific.
+            if not any(
+                other != theme and f" {theme} " in f" {other} "
+                for other in include_themes
+            )
+        ),
         exclude_themes=sorted(set(exclude_themes)),
         preferred_countries=preferred_countries,
         excluded_countries=excluded_countries,

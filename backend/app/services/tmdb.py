@@ -9,6 +9,7 @@ from math import isfinite
 from typing import Dict, List, Sequence
 
 import httpx
+from functools import lru_cache
 
 from app.models import MovieDNA, SearchIntent
 from app.services.scoring import matches_year_range
@@ -670,6 +671,22 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
         params["with_origin_country"] = "|".join(
             country_code for _country, country_code in country_filters
         )
+    keyword_themes = [
+        theme for theme in intent.include_themes
+        if theme.casefold() not in GENRE_IDS
+    ]
+    keyword_ids: Dict[str, str] = {}
+    for theme in keyword_themes[:3]:
+        keyword_id = _keyword_id(theme)
+        if keyword_id:
+            keyword_ids[theme] = keyword_id
+    if keyword_ids:
+        params["with_keywords"] = "|".join(keyword_ids.values())
+    if not intent.prefer_recent:
+        # Popularity alone surfaces brand-new, barely rated releases. Require
+        # a real audience so vibe results are films people actually rate well.
+        params["sort_by"] = "vote_count.desc" if keyword_ids else "popularity.desc"
+        params["vote_count.gte"] = 150
     if intent.min_year is not None:
         params["primary_release_date.gte"] = f"{intent.min_year:04d}-01-01"
     if intent.max_year is not None:
@@ -707,9 +724,26 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
             movie = _from_tmdb(item, country_hints=country_hints)
         except (TypeError, ValueError):
             continue
+        if keyword_ids:
+            # TMDB matched these via keyword tags the overview may not mention;
+            # record them so ranking treats the movie as on-topic.
+            movie = movie.model_copy(update={
+                "themes": list(dict.fromkeys([*movie.themes, *keyword_ids]))
+            })
         if matches_year_range(movie, intent):
             movies.append(movie)
     return movies
+
+
+@lru_cache(maxsize=256)
+def _keyword_id(term: str) -> str | None:
+    """TMDB keyword id for a theme like "heist" or "time travel"."""
+    data = _tmdb_get("/search/keyword", {"query": term})
+    wanted = term.casefold().strip()
+    for item in (data or {}).get("results") or []:
+        if isinstance(item, dict) and str(item.get("name", "")).casefold().strip() == wanted:
+            return str(item["id"])
+    return None
 
 
 TMDB_LOGO_BASE = "https://image.tmdb.org/t/p/w92"
@@ -783,7 +817,6 @@ def get_watch_providers(movie_id: str, region: str = "US") -> dict:
 # Posters for curated movies and full movie details
 # ---------------------------------------------------------------------------
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
-from functools import lru_cache  # noqa: E402
 
 TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
 TMDB_PROFILE_BASE = "https://image.tmdb.org/t/p/w185"

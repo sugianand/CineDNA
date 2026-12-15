@@ -1,0 +1,29 @@
+import os
+import unittest
+from unittest.mock import MagicMock, patch
+
+from app.models import SearchIntent
+from app.services import tmdb
+
+
+class KeywordDiscoveryTests(unittest.TestCase):
+    def test_non_genre_themes_become_tmdb_keywords_and_tag_results(self):
+        tmdb._keyword_id.cache_clear()
+        response = MagicMock()
+        response.json.return_value = {"results": [{
+            "id": 161, "title": "Ocean's Eleven", "release_date": "2001-12-07",
+            "genre_ids": [80, 53], "overview": "A crew robs three casinos.", "vote_average": 7.4,
+        }]}
+        intent = SearchIntent(target_dimensions={"humor": 75}, include_themes=["heist"])
+        with patch.dict(os.environ, {"TMDB_READ_TOKEN": "t"}), \
+             patch("app.services.tmdb._tmdb_get", return_value={"results": [{"id": 10051, "name": "heist"}]}), \
+             patch("app.services.tmdb.httpx.get", return_value=response) as get:
+            movies = tmdb.discover_tmdb_movies(intent)
+        params = get.call_args.kwargs["params"]
+        self.assertEqual(params["with_keywords"], "10051")
+        self.assertGreaterEqual(params["vote_count.gte"], 100)
+        self.assertIn("heist", movies[0].themes)
+
+
+if __name__ == "__main__":
+    unittest.main()

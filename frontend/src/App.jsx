@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import WhereToWatch from './WhereToWatch.jsx'
 import {
   ArrowRight,
   Brain,
@@ -794,6 +795,8 @@ function App() {
                 </div>
               </div>
             </div>
+
+            <WhereToWatch api={API} movie={selected.movie} />
 
             <div className="dna-section-heading">
               <span>FULL DNA</span>

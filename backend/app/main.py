@@ -15,6 +15,8 @@ from app.services.ai import (
 )
 from app.services.scoring import rank_movies
 from app.services.tmdb import (
+    get_watch_providers,
+    resolve_tmdb_id,
     discover_tmdb_movies,
     get_tmdb_movie,
     has_exact_local_title,
@@ -133,6 +135,25 @@ def get_movie_profile(
     # identifies one external record. Do not silently replace a removed,
     # renamed, or misspelled local profile with a different external movie.
     raise HTTPException(status_code=404, detail="Movie profile not found")
+
+
+@app.get("/api/providers")
+def watch_providers(
+    title: str = Query(default="", max_length=200),
+    year: int | None = Query(default=None, ge=1870, le=2100),
+    source_id: str | None = Query(default=None, max_length=12),
+    region: str = Query(default="US", min_length=2, max_length=2),
+):
+    """Streaming / rent / buy options for a movie in one country."""
+    region = region.upper()
+    if not tmdb_is_configured():
+        return {"region": region, "link": None, "providers": [], "available": False}
+    movie_id = source_id if source_id and source_id.isdigit() else None
+    if movie_id is None and title.strip():
+        movie_id = resolve_tmdb_id(title.strip(), year)
+    if movie_id is None:
+        return {"region": region, "link": None, "providers": [], "available": True}
+    return {**get_watch_providers(movie_id, region), "available": True}
 
 
 @app.post("/api/search", response_model=SearchResponse)

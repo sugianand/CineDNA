@@ -710,3 +710,70 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
         if matches_year_range(movie, intent):
             movies.append(movie)
     return movies
+
+
+TMDB_LOGO_BASE = "https://image.tmdb.org/t/p/w92"
+_PROVIDER_KINDS = (("flatrate", "stream"), ("free", "free"), ("ads", "free"), ("rent", "rent"), ("buy", "buy"))
+
+
+def _tmdb_get(path: str, params: dict | None = None) -> dict | None:
+    token = os.getenv("TMDB_READ_TOKEN", "").strip()
+    if not token:
+        return None
+    try:
+        response = httpx.get(
+            f"{TMDB_API_URL}{path}",
+            params=params or {},
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+            timeout=6.0,
+        )
+        response.raise_for_status()
+        data = response.json()
+        return data if isinstance(data, dict) else None
+    except (httpx.HTTPError, ValueError, TypeError):
+        return None
+
+
+def resolve_tmdb_id(title: str, year: int | None = None) -> str | None:
+    """Find the TMDB id for a curated catalog movie by title and year."""
+    params = {"query": title, "include_adult": "false", "language": "en-US"}
+    if year:
+        params["year"] = year
+    data = _tmdb_get("/search/movie", params)
+    results = (data or {}).get("results") or []
+    wanted = _normalize_title(title)
+    for item in results:
+        if isinstance(item, dict) and wanted in {
+            _normalize_title(str(item.get("title") or "")),
+            _normalize_title(str(item.get("original_title") or "")),
+        }:
+            return str(item.get("id"))
+    if results and isinstance(results[0], dict) and results[0].get("id"):
+        return str(results[0]["id"])
+    return None
+
+
+def get_watch_providers(movie_id: str, region: str = "US") -> dict:
+    """Where a movie can be streamed, rented or bought (JustWatch data via TMDB)."""
+    empty = {"region": region, "link": None, "providers": []}
+    if not re.fullmatch(r"[0-9]{1,12}", movie_id or "") or not re.fullmatch(r"[A-Z]{2}", region):
+        return empty
+    data = _tmdb_get(f"/movie/{movie_id}/watch/providers")
+    info = ((data or {}).get("results") or {}).get(region)
+    if not isinstance(info, dict):
+        return empty
+    seen: set[str] = set()
+    providers = []
+    for key, kind in _PROVIDER_KINDS:
+        for item in info.get(key) or []:
+            name = str(item.get("provider_name") or "").strip()
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            logo = item.get("logo_path")
+            providers.append({
+                "name": name,
+                "kind": kind,
+                "logo_url": f"{TMDB_LOGO_BASE}{logo}" if isinstance(logo, str) and logo.startswith("/") else None,
+            })
+    return {"region": region, "link": info.get("link"), "providers": providers}

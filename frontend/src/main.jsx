@@ -1,10 +1,39 @@
-import React from 'react'
+import React, { useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import Landing from './Landing'
 import './styles.css'
+
+const SEEN_KEY = 'cinedna-started'
+
+function shouldShowLanding() {
+  // Deep links (a shared movie or search) skip straight into the app.
+  if (window.location.search) return false
+  try {
+    return window.sessionStorage.getItem(SEEN_KEY) !== '1'
+  } catch {
+    return true
+  }
+}
+
+function Root() {
+  const [landing, setLanding] = useState(shouldShowLanding)
+
+  function start() {
+    try {
+      window.sessionStorage.setItem(SEEN_KEY, '1')
+    } catch {
+      // Fine: the landing page will just show again next visit.
+    }
+    setLanding(false)
+    window.scrollTo(0, 0)
+  }
+
+  return landing ? <Landing onStart={start} /> : <App />
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <Root />
   </React.StrictMode>,
 )

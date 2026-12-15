@@ -201,13 +201,12 @@ def matches_year_range(movie: MovieDNA, intent: SearchIntent) -> bool:
     return True
 
 
-def rank_movies(
-    movies: Iterable[MovieDNA],
+def matches_hard_constraints(
+    movie: MovieDNA,
     intent: SearchIntent,
-    limit: int = 6,
     allowed_reference_titles: Iterable[str] = (),
-) -> List[Tuple[MovieDNA, float]]:
-    catalog_movies = list(movies)
+) -> bool:
+    """Return whether a movie satisfies every non-negotiable search filter."""
     strict_includes = {
         normalized
         for preference in intent.include_themes
@@ -229,10 +228,9 @@ def rank_movies(
         for title in [*blocked_reference_titles, *intent.excluded_titles]
         if (normalized := _normalize_title(title))
     }
-    eligible_movies = [
-        movie
-        for movie in catalog_movies
-        if not any(
+
+    return (
+        not any(
             _normalize_title(candidate) in blocked_titles
             for candidate in (movie.title, movie.original_title or "")
             if candidate
@@ -246,6 +244,21 @@ def rank_movies(
             )
         )
         and matches_year_range(movie, intent)
+    )
+
+
+def rank_movies(
+    movies: Iterable[MovieDNA],
+    intent: SearchIntent,
+    limit: int = 6,
+    allowed_reference_titles: Iterable[str] = (),
+) -> List[Tuple[MovieDNA, float]]:
+    catalog_movies = list(movies)
+    allowed_reference_titles = tuple(allowed_reference_titles)
+    eligible_movies = [
+        movie
+        for movie in catalog_movies
+        if matches_hard_constraints(movie, intent, allowed_reference_titles)
     ]
 
     preferred_movies = [

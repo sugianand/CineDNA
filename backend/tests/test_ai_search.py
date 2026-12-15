@@ -130,6 +130,60 @@ class AiSearchTests(unittest.TestCase):
             (2000, 2020),
         )
 
+    def test_ai_search_preserves_deterministic_exclusions(self):
+        understanding = {
+            **UNDERSTANDING,
+            "exclude_genres": [],
+            "mentioned_movies": [],
+        }
+        catalog = [_movie("Blocked Title", 2015, ("Drama",))]
+        explicit = ai_search.parse_search_intent(
+            "no Indian horror movies and not Blocked Title",
+            catalog,
+        )
+
+        intent = ai_search._intent_from(understanding, explicit)
+
+        self.assertIn("horror", intent.exclude_themes)
+        self.assertEqual(intent.excluded_countries, ["India"])
+        self.assertEqual(intent.excluded_titles, ["Blocked Title"])
+
+    def test_gather_enforces_country_and_title_exclusions(self):
+        understanding = {
+            **UNDERSTANDING,
+            "genres": [],
+            "exclude_genres": [],
+            "keywords": [],
+            "traits": [],
+            "suggestions": [
+                {"title": "Excluded Country", "year": 2015},
+                {"title": "Blocked Title", "year": 2015},
+                {"title": "Allowed Drama", "year": 2015},
+            ],
+        }
+        movies = {
+            "Excluded Country": _movie("Excluded Country", 2015, ("Drama",)),
+            "Blocked Title": _movie("Blocked Title", 2015, ("Drama",)),
+            "Allowed Drama": _movie("Allowed Drama", 2015, ("Drama",)),
+        }
+        movies["Excluded Country"] = movies["Excluded Country"].model_copy(
+            update={"country": "India"}
+        )
+        intent = ai_search._intent_from(understanding).model_copy(
+            update={
+                "excluded_countries": ["India"],
+                "excluded_titles": ["Blocked Title"],
+            }
+        )
+
+        with patch(
+            "app.services.tmdb.lookup_movie",
+            side_effect=lambda title, year=None: movies[title],
+        ), patch("app.services.tmdb.discover_tmdb_movies", return_value=[]):
+            candidates = ai_search.gather(understanding, intent, [])
+
+        self.assertEqual([movie.title for movie in candidates], ["Allowed Drama"])
+
     def test_search_endpoint_uses_ai_when_enabled_and_falls_back(self):
         client = TestClient(app)
         fake = (ai_search._intent_from(UNDERSTANDING), [])

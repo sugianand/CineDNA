@@ -24,7 +24,7 @@ from app.models import MovieDNA, SearchIntent, SearchResult
 from app.services import tmdb
 from app.services.ai import parse_search_intent
 from app.services.llm import generate_json
-from app.services.scoring import matching_preferences, matches_year_range, rank_movies
+from app.services.scoring import matches_hard_constraints, rank_movies
 
 MAX_CANDIDATES = 30
 MIN_FIT = 45
@@ -113,6 +113,19 @@ def _is_score(value: object) -> bool:
     )
 
 
+def _unique_strings(*groups: Sequence[str], limit: int) -> List[str]:
+    values: List[str] = []
+    seen = set()
+    for value in (item for group in groups for item in group):
+        normalized = value.casefold().strip()
+        if normalized and normalized not in seen:
+            seen.add(normalized)
+            values.append(value.strip())
+            if len(values) >= limit:
+                break
+    return values
+
+
 def _intent_from(
     understanding: dict,
     explicit_intent: SearchIntent | None = None,
@@ -128,6 +141,12 @@ def _intent_from(
     include = [g.casefold() for g in understanding.get("genres") or [] if isinstance(g, str)]
     include += [k.casefold() for k in understanding.get("keywords") or [] if isinstance(k, str)]
     exclude = [g.casefold() for g in understanding.get("exclude_genres") or [] if isinstance(g, str)]
+    explicit_excludes = explicit_intent.exclude_themes if explicit_intent else []
+    model_references = [
+        title
+        for title in understanding.get("mentioned_movies") or []
+        if isinstance(title, str)
+    ]
 
     def year(value):
         return value if isinstance(value, int) and 1870 <= value <= 2100 else None
@@ -138,9 +157,22 @@ def _intent_from(
     return SearchIntent(
         target_dimensions=traits,
         include_themes=include[:6],
-        exclude_themes=exclude[:4],
+        exclude_themes=_unique_strings(exclude, explicit_excludes, limit=8),
         explanation=str(understanding.get("summary") or "")[:300],
-        reference_titles=[t for t in understanding.get("mentioned_movies") or [] if isinstance(t, str)][:3],
+        preferred_countries=(
+            list(explicit_intent.preferred_countries) if explicit_intent else []
+        ),
+        excluded_countries=(
+            list(explicit_intent.excluded_countries) if explicit_intent else []
+        ),
+        reference_titles=_unique_strings(
+            model_references,
+            explicit_intent.reference_titles if explicit_intent else [],
+            limit=6,
+        ),
+        excluded_titles=(
+            list(explicit_intent.excluded_titles) if explicit_intent else []
+        ),
         # Explicit calendar constraints are deterministic. Prefer those over
         # the model's interpretation so a valid range cannot disappear when
         # Gemini omits the optional fields from an otherwise usable response.
@@ -166,8 +198,6 @@ def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA
         s for s in understanding.get("suggestions") or []
         if isinstance(s, dict) and isinstance(s.get("title"), str)
     ][:20]
-    blocked = {tmdb._normalize_title(t) for t in intent.reference_titles}
-
     with ThreadPoolExecutor(max_workers=10) as pool:
         looked_up = list(pool.map(
             lambda s: tmdb.lookup_movie(s["title"], s.get("year") if isinstance(s.get("year"), int) else None),
@@ -183,14 +213,11 @@ def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA
     # Order matters only for ties: AI suggestions first, then discovery.
     for movie in [*[m for m in looked_up if m], *discovered, *rule_ranked]:
         key = _key(movie)
-        if key in seen or key[0] in blocked:
+        if key in seen:
             continue
-        # Explicit exclusions and release bounds are hard constraints. Apply
-        # them before reranking so the model cannot restore a suggestion that
-        # the viewer ruled out, and unknown years cannot bypass a date filter.
-        if matching_preferences(movie, intent.exclude_themes):
-            continue
-        if not matches_year_range(movie, intent):
+        # Apply every explicit hard constraint before reranking so the model
+        # cannot restore a suggestion that the viewer ruled out.
+        if not matches_hard_constraints(movie, intent):
             continue
         seen.add(key)
         pool_movies.append(movie)

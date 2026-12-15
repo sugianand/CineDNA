@@ -181,7 +181,7 @@ exact words, tone, audience and any constraints; 90+ only for near-perfect
 fits, under 40 if it clearly misses or breaks a constraint), and why: one
 short sentence (max 18 words) telling the viewer why it fits their request,
 specific to the movie. No spoilers."""
-    data = generate_json(prompt, _RERANK_SCHEMA, timeout=20.0, temperature=0.1)
+    data = generate_json(prompt, _RERANK_SCHEMA, timeout=18.0, temperature=0.1)
     if not isinstance(data, list):
         return None
     scores: Dict[int, tuple[int, str]] = {}

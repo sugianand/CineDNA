@@ -1,5 +1,6 @@
 import os
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -72,3 +73,25 @@ class LlmClientTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LlmFallbackTests(unittest.TestCase):
+    def test_moves_to_next_model_on_404_and_timeout(self):
+        import httpx
+        from app.services import llm
+
+        ok = unittest.mock.MagicMock(status_code=200, text="")
+        ok.json.return_value = {"candidates": [{"content": {"parts": [{"text": '{"a": 1}'}]}}]}
+        missing = unittest.mock.MagicMock(status_code=404, text="not found")
+        calls = iter([missing, httpx.ReadTimeout("slow"), ok])
+
+        def fake_post(*args, **kwargs):
+            result = next(calls)
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "k", "GEMINI_MODEL": ""}), \
+             patch("app.services.llm.httpx.post", side_effect=fake_post) as post:
+            self.assertEqual(llm.generate_json("x", {"type": "OBJECT"}), {"a": 1})
+        self.assertEqual(post.call_count, 3)

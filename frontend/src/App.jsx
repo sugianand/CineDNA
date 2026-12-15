@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import WhereToWatch from './WhereToWatch.jsx'
+import { DetailsBackdrop, DetailsBody, DetailsFacts, useMovieDetails } from './MovieDetails.jsx'
 import {
   ArrowRight,
   Brain,
@@ -144,6 +145,7 @@ function App() {
   const [visibleVibeResults, setVisibleVibeResults] = useState(INITIAL_VIBE_RESULTS)
   const [responseMode, setResponseMode] = useState('vibe')
   const [selected, setSelected] = useState(null)
+  const selectedDetails = useMovieDetails(API, selected?.movie ?? null)
   const [profileLoading, setProfileLoading] = useState(false)
   const [profileError, setProfileError] = useState('')
   const [error, setError] = useState('')
@@ -484,9 +486,8 @@ function App() {
       </header>
 
       <section className="hero">
-        <div className="eyebrow"><Sparkles size={16} /> MOVIE GENOME ENGINE</div>
-        <h1>CineDNA</h1>
-        <p>Tell us what you want to feel. We turn your words into Movie DNA and rank the closest matches.</p>
+        <h1>What do you feel like watching?</h1>
+        <p>Describe a mood, a vibe or a movie you loved. CineDNA reads what you’re after and finds films that feel the same.</p>
 
         <div className="search-mode-switch" role="tablist" aria-label="Search type">
           <button
@@ -692,30 +693,8 @@ function App() {
                       <p className="original-title">Original title: {movie.original_title}</p>
                     )}
 
-                    <p className="summary">{movie.summary}</p>
-                    <p className="why">{why}</p>
+                                        <p className="why">{why}</p>
 
-                    <div className="traits">
-                      {Object.entries(movie.dimensions)
-                        .sort((a, b) => b[1] - a[1])
-                        .slice(0, 4)
-                        .map(([name, value]) => (
-                          <span key={name}>{prettyTrait(name)} {value}</span>
-                        ))}
-                    </div>
-
-                    <div className="card-footer">
-                      <span className="source-pill">{movie.source === 'tmdb' ? 'TMDB catalog' : 'CineDNA catalog'}</span>
-                      <button
-                        className="profile-button"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          openMovie(movie, score, why)
-                        }}
-                      >
-                        View full DNA <ArrowRight size={16} />
-                      </button>
-                    </div>
                   </div>
                 </article>
               ))}
@@ -823,16 +802,18 @@ function App() {
               <X size={20} />
             </button>
 
+            <DetailsBackdrop details={selectedDetails} />
+
             <div className="profile-hero">
-              <MoviePoster key={selected.movie.source_id || selected.movie.title} movie={selected.movie} large />
+              <MoviePoster
+                key={selected.movie.source_id || selected.movie.title}
+                movie={selected.movie.poster_url || !selectedDetails?.poster_url ? selected.movie : { ...selected.movie, poster_url: selectedDetails.poster_url }}
+                large
+              />
               <div className="profile-copy">
-                <div className="profile-topline">
-                  <div className="profile-icon"><Dna size={24} /></div>
-                  <div>
-                    <span>MOVIE DNA PROFILE</span>
-                    <strong>{selected.score == null ? "Explore this movie’s DNA" : `${selected.score}% match to your search`}</strong>
-                  </div>
-                </div>
+                {selected.score != null && (
+                  <p className="profile-match"><strong>{Math.round(selected.score)}%</strong> match for your search</p>
+                )}
 
                 <div className="profile-title-row">
                   <h2 id="movie-dna-title">{selected.movie.title}</h2>
@@ -844,7 +825,8 @@ function App() {
                   )}
                 </div>
 
-                <p className="profile-summary">{selected.movie.summary}</p>
+                <DetailsFacts details={selectedDetails} />
+                <p className="profile-summary">{selectedDetails?.overview || selected.movie.summary}</p>
                 <p className="profile-why">{selected.why}</p>
 
                 <div className="theme-row">
@@ -862,9 +844,11 @@ function App() {
 
             <WhereToWatch api={API} movie={selected.movie} />
 
+            <DetailsBody details={selectedDetails} title={selected.movie.title} />
+
             <div className="dna-section-heading">
-              <span>FULL DNA</span>
-              <p>Every trait is scored from 0 to 100.</p>
+              <h3>Movie DNA</h3>
+              <p>How strongly each trait shows up, from 0 to 100.</p>
             </div>
 
             <div className="dna-grid">

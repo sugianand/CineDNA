@@ -26,8 +26,8 @@ export default function WhereToWatch({ api, movie }) {
   return (
     <section className="watch-section" aria-label="Where to watch">
       <div className="dna-section-heading">
-        <span>WHERE TO WATCH</span>
-        <p>United States · data from JustWatch via TMDB</p>
+        <h3>Where to watch</h3>
+        <p>In the US, from JustWatch via TMDB</p>
       </div>
       {status === 'loading' && <p className="watch-note">Checking streaming services…</p>}
       {status === 'error' && <p className="watch-note">Couldn’t load streaming info right now.</p>}

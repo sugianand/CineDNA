@@ -12,6 +12,7 @@ Any failure returns None so the caller can fall back to rule-based search.
 """
 from __future__ import annotations
 
+import math
 import re
 import time
 from collections import OrderedDict
@@ -102,11 +103,23 @@ Return JSON:
     return data if isinstance(data, dict) else None
 
 
+def _is_score(value: object) -> bool:
+    """The model can leave a number blank or send NaN; skip those entries."""
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
 def _intent_from(understanding: dict) -> SearchIntent:
     traits = {
-        str(t.get("name")): max(0, min(100, int(t.get("value", 50))))
+        t["name"]: max(0, min(100, round(t["value"])))
         for t in understanding.get("traits") or []
-        if isinstance(t, dict) and t.get("name") in MOVIE_DNA_DIMENSIONS
+        if isinstance(t, dict)
+        and isinstance(t.get("name"), str)
+        and t["name"] in MOVIE_DNA_DIMENSIONS
+        and _is_score(t.get("value"))
     }
     include = [g.casefold() for g in understanding.get("genres") or [] if isinstance(g, str)]
     include += [k.casefold() for k in understanding.get("keywords") or [] if isinstance(k, str)]
@@ -191,7 +204,7 @@ specific to the movie. No spoilers."""
         if not isinstance(row, dict):
             continue
         idx, fit = row.get("id"), row.get("fit")
-        if isinstance(idx, int) and 0 <= idx < len(movies) and isinstance(fit, (int, float)):
+        if isinstance(idx, int) and 0 <= idx < len(movies) and _is_score(fit):
             scores[idx] = (max(0, min(100, int(fit))), str(row.get("why") or "")[:200])
     return scores or None
 

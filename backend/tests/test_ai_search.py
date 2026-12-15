@@ -50,6 +50,23 @@ class AiSearchTests(unittest.TestCase):
     def test_returns_none_when_rerank_fails(self):
         self.assertIsNone(self._run(None))
 
+    def test_blank_or_invalid_numbers_are_skipped_instead_of_crashing(self):
+        understanding = {**UNDERSTANDING, "traits": [
+            {"name": "humor", "value": 80},
+            {"name": "darkness", "value": None},
+            {"name": "mystery"},
+            {"name": "action", "value": "high"},
+            {"name": "pacing", "value": float("nan")},
+            {"name": ["romance"], "value": 50},
+        ]}
+        self.assertEqual(ai_search._intent_from(understanding).target_dimensions, {"humor": 80})
+
+        _, results = self._run([
+            {"id": 0, "fit": float("nan"), "why": "Broken."},
+            {"id": 1, "fit": 85, "why": "Goofy small-town heist."},
+        ])
+        self.assertEqual([r.movie.title for r in results], ["Logan Lucky"])
+
     def test_search_endpoint_uses_ai_when_enabled_and_falls_back(self):
         client = TestClient(app)
         fake = (ai_search._intent_from(UNDERSTANDING), [])

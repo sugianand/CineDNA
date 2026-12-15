@@ -946,3 +946,19 @@ def get_movie_details(movie_id: str) -> dict | None:
         "homepage": item.get("homepage") or None,
         "imdb_id": item.get("imdb_id") or None,
     }
+
+
+def trending_movies(limit: int = 12) -> List[MovieDNA]:
+    """This week's trending movies on TMDB, as CineDNA profiles."""
+    data = _tmdb_get("/trending/movie/week", {"language": "en-US"})
+    movies: List[MovieDNA] = []
+    for item in (data or {}).get("results") or []:
+        if len(movies) >= limit:
+            break
+        if not isinstance(item, dict) or not _is_usable_catalog_item(item):
+            continue
+        try:
+            movies.append(_from_tmdb(item))
+        except (TypeError, ValueError):
+            continue
+    return movies

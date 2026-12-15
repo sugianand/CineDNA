@@ -49,3 +49,19 @@ class DetailsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TrendingTests(unittest.TestCase):
+    def test_trending_empty_without_token(self):
+        with patch("app.main.tmdb_is_configured", return_value=False):
+            self.assertEqual(TestClient(app).get("/api/trending").json(), [])
+
+    def test_trending_maps_tmdb_results(self):
+        payload = {"results": [{"id": 1, "title": "Wildwood", "release_date": "2026-10-01",
+                                "genre_ids": [16], "overview": "A robot.", "vote_average": 8.3,
+                                "poster_path": "/w.jpg"}]}
+        with patch("app.main.tmdb_is_configured", return_value=True), \
+             patch("app.services.tmdb._tmdb_get", return_value=payload):
+            body = TestClient(app).get("/api/trending").json()
+        self.assertEqual(body[0]["title"], "Wildwood")
+        self.assertTrue(body[0]["poster_url"].endswith("/w.jpg"))

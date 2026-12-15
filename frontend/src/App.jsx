@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import WhereToWatch from './WhereToWatch.jsx'
+import TrendingRow from './TrendingRow.jsx'
 import { DetailsBackdrop, DetailsBody, DetailsFacts, useMovieDetails } from './MovieDetails.jsx'
 import {
   ArrowRight,
@@ -764,6 +765,8 @@ function App() {
 
       {!response && !loading && (
         <>
+          <TrendingRow api={API} onOpen={(movie) => openMovie(movie, null, 'Trending on TMDB this week.')} />
+
           <section className="discover-section" id="discover">
             <div className="section-heading">
               <div>

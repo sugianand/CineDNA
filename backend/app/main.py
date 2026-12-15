@@ -16,6 +16,7 @@ from app.services.ai import (
 )
 from app.services.scoring import rank_movies
 from app.services.tmdb import (
+    trending_movies,
     get_movie_details,
     with_tmdb_artwork,
     get_watch_providers,
@@ -138,6 +139,14 @@ def get_movie_profile(
     # identifies one external record. Do not silently replace a removed,
     # renamed, or misspelled local profile with a different external movie.
     raise HTTPException(status_code=404, detail="Movie profile not found")
+
+
+@app.get("/api/trending", response_model=list[MovieDNA])
+def trending(limit: int = Query(default=12, ge=1, le=20)):
+    """Movies trending on TMDB this week (empty without a TMDB token)."""
+    if not tmdb_is_configured():
+        return []
+    return trending_movies(limit)
 
 
 @app.get("/api/details")

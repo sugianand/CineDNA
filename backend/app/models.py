@@ -97,3 +97,11 @@ class SearchResponse(BaseModel):
     intent: SearchIntent
     results: List[SearchResult]
     ai_provider: str
+
+
+class TasteRequest(BaseModel):
+    """Movies a viewer rated, used to build a personal "For you" list."""
+
+    liked: List[MovieDNA] = Field(default_factory=list, max_length=60)
+    disliked: List[MovieDNA] = Field(default_factory=list, max_length=60)
+    limit: StrictInt = Field(default=12, ge=1, le=20)

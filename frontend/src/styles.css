@@ -646,3 +646,19 @@ h1 { font-family: 'Playfair Display', serif; font-size: clamp(66px, 12vw, 130px)
 .watch-chip img { border-radius: 8px; }
 .watch-kind { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
 .watch-stream .watch-kind, .watch-free .watch-kind { color: #7ee2a8; opacity: 1; }
+
+/* Taste profile */
+.taste-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1rem; }
+.taste-count { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; opacity: 0.75; }
+.for-you-button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.2); background: linear-gradient(135deg, #7c5cff, #ff5ca8); color: #fff; font-weight: 600; cursor: pointer; }
+.for-you-button:disabled { background: rgba(255,255,255,0.06); color: inherit; opacity: 0.7; cursor: default; }
+.taste-reset { background: none; border: none; color: inherit; opacity: 0.6; text-decoration: underline; cursor: pointer; }
+.rate-buttons { display: inline-flex; gap: 0.3rem; }
+.rate-buttons button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.04); color: inherit; cursor: pointer; }
+.rate-buttons button:hover, .rate-buttons button:focus-visible { background: rgba(255,255,255,0.12); }
+.rate-buttons .rated-up { background: #2f9e62; border-color: #2f9e62; color: #fff; }
+.rate-buttons .rated-down { background: #b9404f; border-color: #b9404f; color: #fff; }
+.profile-rate { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.25rem 0 0;
+  padding: 0.75rem 1rem; border-radius: 14px; background: rgba(255,255,255,0.05); font-size: 0.95rem; }

@@ -12,8 +12,12 @@ import {
   Rocket,
   Search,
   Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+  Wand2,
   X,
 } from 'lucide-react'
+import { clearTaste, loadTaste, rateMovie, ratingFor } from './taste.js'
 import { getRecentSearchKey, parseRecentSearches, updateRecentSearches } from './searchHistory.js'
 import {
   getAppHomeHref,
@@ -100,6 +104,43 @@ function App() {
   const [mode, setMode] = useState('vibe')
   const [loading, setLoading] = useState(false)
   const [response, setResponse] = useState(null)
+  const [taste, setTaste] = useState(loadTaste)
+
+  function rate(movie, rating) {
+    setTaste((current) => rateMovie(current, movie, rating))
+  }
+
+  async function runForYou() {
+    if (taste.liked.length === 0) return
+    const requestTracker = searchRequests.current
+    const controller = requestTracker.start()
+    setLoading(true)
+    setError('')
+    setResponse(null)
+    try {
+      const res = await fetch(`${API}/api/for-you`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ liked: taste.liked, disliked: taste.disliked, limit: MAX_VIBE_RESULTS }),
+        signal: controller.signal,
+      })
+      if (!res.ok) throw new Error('For you failed')
+      const body = await res.json()
+      if (!requestTracker.isActive(controller)) return
+      setVisibleVibeResults(INITIAL_VIBE_RESULTS)
+      setResponse(body)
+      setResponseMode('vibe')
+    } catch (forYouError) {
+      if (forYouError.name !== 'AbortError' && requestTracker.isActive(controller)) {
+        setError('We could not build your picks right now. Try again in a moment.')
+      }
+    } finally {
+      if (requestTracker.isActive(controller)) {
+        requestTracker.finish(controller)
+        setLoading(false)
+      }
+    }
+  }
   const [visibleVibeResults, setVisibleVibeResults] = useState(INITIAL_VIBE_RESULTS)
   const [responseMode, setResponseMode] = useState('vibe')
   const [selected, setSelected] = useState(null)
@@ -526,6 +567,24 @@ function App() {
           </div>
         )}
 
+        <div className="taste-bar">
+          <span className="taste-count">
+            <ThumbsUp size={14} /> {taste.liked.length} liked · <ThumbsDown size={14} /> {taste.disliked.length} passed
+          </span>
+          <button
+            type="button"
+            className="for-you-button"
+            disabled={loading || taste.liked.length === 0}
+            onClick={runForYou}
+            title={taste.liked.length === 0 ? 'Thumbs-up a few movies to unlock picks for you' : 'Recommendations from your ratings'}
+          >
+            <Wand2 size={15} /> {taste.liked.length === 0 ? 'Like movies to unlock For you' : 'For you'}
+          </button>
+          {(taste.liked.length > 0 || taste.disliked.length > 0) && (
+            <button type="button" className="taste-reset" onClick={() => setTaste(clearTaste())}>Reset</button>
+          )}
+        </div>
+
         {error && <p className="error">{error}</p>}
       </section>
 
@@ -626,7 +685,7 @@ function App() {
                         </h2>
                         <div className="meta">{movie.year || 'Year unknown'} · {movie.country} · {movie.genres.join(' / ')}</div>
                       </div>
-                      <div className="movie-card-mark"><Dna size={17} /></div>
+                      <RateButtons movie={movie} rating={ratingFor(taste, movie)} onRate={rate} />
                     </div>
 
                     {movie.original_title && movie.original_title !== movie.title && (
@@ -796,6 +855,11 @@ function App() {
               </div>
             </div>
 
+            <div className="profile-rate">
+              <span>Seen it? Rate it to tune your picks</span>
+              <RateButtons movie={selected.movie} rating={ratingFor(taste, selected.movie)} onRate={rate} />
+            </div>
+
             <WhereToWatch api={API} movie={selected.movie} />
 
             <div className="dna-section-heading">
@@ -841,3 +905,29 @@ function App() {
 }
 
 export default App
+
+
+function RateButtons({ movie, rating, onRate }) {
+  return (
+    <div className="rate-buttons" role="group" aria-label={`Rate ${movie.title}`}>
+      <button
+        type="button"
+        className={rating === 'up' ? 'rated-up' : ''}
+        aria-pressed={rating === 'up'}
+        aria-label={`Like ${movie.title}`}
+        onClick={(event) => { event.stopPropagation(); onRate(movie, 'up') }}
+      >
+        <ThumbsUp size={16} />
+      </button>
+      <button
+        type="button"
+        className={rating === 'down' ? 'rated-down' : ''}
+        aria-pressed={rating === 'down'}
+        aria-label={`Not for me: ${movie.title}`}
+        onClick={(event) => { event.stopPropagation(); onRate(movie, 'down') }}
+      >
+        <ThumbsDown size={16} />
+      </button>
+    </div>
+  )
+}

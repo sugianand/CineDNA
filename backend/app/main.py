@@ -7,7 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.data.movies import MOVIES
-from app.models import MovieDNA, SearchIntent, SearchRequest, SearchResponse, SearchResult
+from app.models import MovieDNA, SearchIntent, SearchRequest, SearchResponse, SearchResult, TasteRequest
+from app.services.taste import build_taste_intent
 from app.services.ai import (
     build_match_reason,
     is_reference_recommendation,
@@ -335,6 +336,29 @@ def search_movies(request: SearchRequest):
         intent=intent,
         results=results,
         ai_provider="tmdb-discover+rule-based-dna" if external_movies else "rule-based-v0.1",
+    )
+
+
+@app.post("/api/for-you", response_model=SearchResponse)
+def for_you(request: TasteRequest):
+    """Personal picks from the viewer's thumbs-up / thumbs-down ratings."""
+    if not request.liked:
+        raise HTTPException(status_code=422, detail="Like at least one movie first.")
+    intent = build_taste_intent(request.liked, request.disliked)
+    candidates = list(MOVIES)
+    external_movies = discover_tmdb_movies(intent) if tmdb_is_configured() else []
+    for movie in external_movies:
+        if not _is_duplicate_catalog_movie(movie, candidates):
+            candidates.append(movie)
+    ranked = rank_movies(candidates, intent, request.limit)
+    return SearchResponse(
+        query="For you",
+        intent=intent,
+        results=[
+            SearchResult(movie=movie, score=score, why=build_match_reason(movie, intent))
+            for movie, score in ranked
+        ],
+        ai_provider="taste-profile",
     )
 
 

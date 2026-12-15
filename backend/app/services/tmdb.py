@@ -100,6 +100,11 @@ COUNTRY_NAMES = {
     "ZA": "South Africa",
 }
 
+SURVIVAL_TERMS = (
+    "survival", "survive", "survives", "survived", "surviving",
+    "survivor", "survivors",
+)
+
 TITLE_BLOCKERS = {
     "like ", "dark", "funny", "comedy", "mystery", "romance", "romantic",
     "action", "emotional", "sad", "thriller", "horror", "sci-fi", "science fiction",
@@ -243,12 +248,12 @@ def _dimensions_for(genres: List[str], overview: str, rating: float) -> Dict[str
         "war": ("action", 10),
         "love": ("romance", 12),
         "revenge": ("darkness", 10),
-        "survive": ("pacing", 10),
-        "survival": ("pacing", 10),
     }
     for word, (trait, delta) in text_boosts.items():
         if _contains_term(overview, word):
             dimensions[trait] = _clamp(dimensions[trait] + delta)
+    if any(_contains_term(overview, term) for term in SURVIVAL_TERMS):
+        dimensions["pacing"] = _clamp(dimensions["pacing"] + 10)
 
     return dimensions
 
@@ -259,7 +264,15 @@ def _themes_for(overview: str, genres: List[str]) -> List[str]:
         "friendship", "survival", "power", "justice", "greed", "destiny",
         "history", "memory", "truth",
     )
-    themes = [theme for theme in vocabulary if _contains_term(overview, theme)]
+    themes = [
+        theme
+        for theme in vocabulary
+        if (
+            any(_contains_term(overview, term) for term in SURVIVAL_TERMS)
+            if theme == "survival"
+            else _contains_term(overview, theme)
+        )
+    ]
     if len(themes) < 3:
         themes.extend(genre.lower() for genre in genres[:3])
     return list(dict.fromkeys(themes))[:6]

@@ -927,6 +927,32 @@ class TMDBProfileTests(unittest.TestCase):
         self.assertEqual(movie.dimensions["darkness"], 54)
         self.assertTrue({"family", "survival", "war", "murder", "love"} <= set(movie.themes))
 
+    def test_survival_inflections_shape_generated_movie_dna_once(self):
+        overviews = (
+            "They struggle to survive against impossible odds.",
+            "She survives alone in the wilderness.",
+            "He survived a dangerous expedition.",
+            "A family is surviving after the disaster.",
+            "A survivor searches for safety.",
+            "The survivors rebuild their community.",
+            "A survival story in an unforgiving landscape.",
+            "Survivors fight for survival and struggle to survive.",
+        )
+
+        for overview in overviews:
+            with self.subTest(overview=overview):
+                movie = _from_tmdb({
+                    "id": 3,
+                    "title": "Survival Test",
+                    "genre_ids": [],
+                    "overview": overview,
+                    "vote_average": 7.0,
+                    "release_date": "2026-01-01",
+                })
+
+                self.assertEqual(movie.dimensions["pacing"], 60)
+                self.assertIn("survival", movie.themes)
+
     def test_origin_country_is_preserved_in_generated_profiles(self):
         cases = (
             ({"origin_country": ["US"], "original_language": "en"}, "USA"),

@@ -405,3 +405,7 @@ h1, h2, h3 { margin: 0; }
   .profile-title-row h2 { font-size: 34px; }
   .dna-grid { grid-template-columns: 1fr; }
 }
+
+/* Keep the header poster at its natural 2:3 shape. */
+.profile-hero > .movie-poster-large { align-self: end; height: auto; }
+.movie-poster-large img { height: auto; aspect-ratio: 2 / 3; }

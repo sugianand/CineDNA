@@ -67,6 +67,46 @@ class AiSearchTests(unittest.TestCase):
         ])
         self.assertEqual([r.movie.title for r in results], ["Logan Lucky"])
 
+    def test_gather_enforces_exclusions_and_release_bounds_before_reranking(self):
+        understanding = {
+            **UNDERSTANDING,
+            "genres": [],
+            "exclude_genres": ["Horror"],
+            "keywords": [],
+            "traits": [],
+            "min_year": 2000,
+            "max_year": 2020,
+            "suggestions": [
+                {"title": "Excluded Horror", "year": 2010},
+                {"title": "Unknown Year", "year": 0},
+                {"title": "Too Old", "year": 1999},
+                {"title": "Too New", "year": 2021},
+                {"title": "Valid Drama", "year": 2015},
+            ],
+        }
+        movies = {
+            "Excluded Horror": _movie("Excluded Horror", 2010, ("Horror",)),
+            "Unknown Year": _movie("Unknown Year", 0, ("Drama",)),
+            "Too Old": _movie("Too Old", 1999, ("Drama",)),
+            "Too New": _movie("Too New", 2021, ("Drama",)),
+            "Valid Drama": _movie("Valid Drama", 2015, ("Drama",)),
+        }
+
+        with patch(
+            "app.services.tmdb.lookup_movie",
+            side_effect=lambda title, year=None: movies[title],
+        ), patch(
+            "app.services.tmdb.discover_tmdb_movies",
+            return_value=[movies["Excluded Horror"], movies["Valid Drama"]],
+        ):
+            candidates = ai_search.gather(
+                understanding,
+                ai_search._intent_from(understanding),
+                [],
+            )
+
+        self.assertEqual([movie.title for movie in candidates], ["Valid Drama"])
+
     def test_search_endpoint_uses_ai_when_enabled_and_falls_back(self):
         client = TestClient(app)
         fake = (ai_search._intent_from(UNDERSTANDING), [])

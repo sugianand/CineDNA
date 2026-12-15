@@ -23,7 +23,7 @@ from app.dimensions import MOVIE_DNA_DIMENSIONS
 from app.models import MovieDNA, SearchIntent, SearchResult
 from app.services import tmdb
 from app.services.llm import generate_json
-from app.services.scoring import rank_movies
+from app.services.scoring import matching_preferences, matches_year_range, rank_movies
 
 MAX_CANDIDATES = 30
 MIN_FIT = 45
@@ -167,9 +167,12 @@ def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA
         key = _key(movie)
         if key in seen or key[0] in blocked:
             continue
-        if intent.min_year and movie.year and movie.year < intent.min_year:
+        # Explicit exclusions and release bounds are hard constraints. Apply
+        # them before reranking so the model cannot restore a suggestion that
+        # the viewer ruled out, and unknown years cannot bypass a date filter.
+        if matching_preferences(movie, intent.exclude_themes):
             continue
-        if intent.max_year and movie.year and movie.year > intent.max_year:
+        if not matches_year_range(movie, intent):
             continue
         seen.add(key)
         pool_movies.append(movie)

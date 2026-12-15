@@ -686,7 +686,8 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
         # Popularity alone surfaces brand-new, barely rated releases. Require
         # a real audience so vibe results are films people actually rate well.
         params["sort_by"] = "vote_count.desc" if keyword_ids else "popularity.desc"
-        params["vote_count.gte"] = 150
+        params["vote_count.gte"] = 300
+        params["vote_average.gte"] = 6.4
     if intent.min_year is not None:
         params["primary_release_date.gte"] = f"{intent.min_year:04d}-01-01"
     if intent.max_year is not None:

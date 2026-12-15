@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
+import Logo from './Logo.jsx'
 
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
@@ -26,7 +27,7 @@ export default function Landing({ onStart }) {
         </div>
       )}
       <div className="landing-content">
-        <span className="landing-brand">CineDNA</span>
+        <span className="landing-brand"><Logo size={56} /> CineDNA</span>
         <h1>Find a movie by how it feels.</h1>
         <p>Type a mood or a movie you loved. Get picks, trailers and where to stream them.</p>
         <button type="button" className="landing-start" onClick={onStart} autoFocus>

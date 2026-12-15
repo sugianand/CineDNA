@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import WhereToWatch from './WhereToWatch.jsx'
 import TrendingRow from './TrendingRow.jsx'
+import Logo from './Logo.jsx'
 import FeaturePick from './FeaturePick.jsx'
 import LoadingSteps from './LoadingSteps.jsx'
 import { DetailsBackdrop, DetailsBody, DetailsFacts, useMovieDetails } from './MovieDetails.jsx'
@@ -503,7 +504,7 @@ function App() {
           href={getAppHomeHref(window.location.href)}
           aria-label="CineDNA home"
         >
-          <span className="brand-mark"><Dna size={18} /></span>
+          <Logo size={36} />
           <span>CineDNA</span>
         </a>
         <nav className="top-nav" aria-label="Primary navigation">

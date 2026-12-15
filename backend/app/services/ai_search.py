@@ -13,6 +13,8 @@ Any failure returns None so the caller can fall back to rule-based search.
 from __future__ import annotations
 
 import re
+import time
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional, Sequence
 
@@ -22,7 +24,7 @@ from app.services import tmdb
 from app.services.llm import generate_json
 from app.services.scoring import rank_movies
 
-MAX_CANDIDATES = 45
+MAX_CANDIDATES = 30
 MIN_FIT = 45
 
 _UNDERSTAND_SCHEMA = {
@@ -93,7 +95,7 @@ Return JSON:
 - min_year / max_year: only if they implied an era, else null.
 - traits: the 3-6 most important of these traits with a 0-100 target: {traits}.
 - mentioned_movies: exact titles of any movies they named.
-- suggestions: 18 real, well-known movies (English title + release year) that
+- suggestions: 16 real, well-known movies (English title + release year) that
   best match the request. Match their wording closely: tone, pacing, setting,
   audience. Do not include movies they named. Prefer variety over sequels."""
     data = generate_json(prompt, _UNDERSTAND_SCHEMA, temperature=0.3)
@@ -166,7 +168,7 @@ def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA
 def rerank(query: str, movies: Sequence[MovieDNA]) -> Optional[Dict[int, tuple[int, str]]]:
     lines = []
     for index, movie in enumerate(movies):
-        plot = re.sub(r"\s+", " ", movie.summary or "")[:280]
+        plot = re.sub(r"\s+", " ", movie.summary or "")[:200]
         lines.append(f"{index}. {movie.title} ({movie.year or '?'}) [{', '.join(movie.genres[:3])}] {plot}")
     prompt = f"""You rank movie recommendations for CineDNA.
 
@@ -194,7 +196,27 @@ specific to the movie. No spoilers."""
     return scores or None
 
 
+_CACHE: "OrderedDict[tuple[str, int], tuple[float, tuple[SearchIntent, List[SearchResult]]]]" = OrderedDict()
+_CACHE_SIZE = 300
+_CACHE_SECONDS = 6 * 60 * 60
+
+
 def ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[tuple[SearchIntent, List[SearchResult]]]:
+    """Cached wrapper: repeat searches (example chips, shared links) are instant."""
+    key = (" ".join(query.casefold().split()), limit)
+    hit = _CACHE.get(key)
+    if hit and time.monotonic() - hit[0] < _CACHE_SECONDS:
+        _CACHE.move_to_end(key)
+        return hit[1]
+    result = _ai_search(query, limit, catalog)
+    if result is not None:
+        _CACHE[key] = (time.monotonic(), result)
+        while len(_CACHE) > _CACHE_SIZE:
+            _CACHE.popitem(last=False)
+    return result
+
+
+def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[tuple[SearchIntent, List[SearchResult]]]:
     understanding = understand(query)
     if not understanding:
         return None

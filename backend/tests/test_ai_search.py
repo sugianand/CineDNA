@@ -33,6 +33,7 @@ class AiSearchTests(unittest.TestCase):
              patch("app.services.tmdb.lookup_movie", side_effect=lambda t, y=None: lookups.get(t)), \
              patch("app.services.tmdb.discover_tmdb_movies", return_value=[_movie("Horror Heist", 2020, ("Horror",))]), \
              patch("app.services.tmdb.with_tmdb_artwork", side_effect=lambda m: list(m)):
+            ai_search._CACHE.clear()
             return ai_search.ai_search("funny heist with a fun crew", 5, [])
 
     def test_reranks_by_model_fit_and_drops_poor_fits(self):

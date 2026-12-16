@@ -918,6 +918,52 @@ class CineDNAAPITests(unittest.TestCase):
                     65,
                 )
 
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_explicit_genre_exclusion_overrides_positive_alias(
+        self,
+        _configured,
+    ):
+        cases = (
+            ("scary movies but not horror", "horror", "darkness", 75),
+            ("not horror but scary movies", "horror", "darkness", 75),
+            ("suspenseful but not thriller", "thriller", "mystery", 75),
+            ("animated but not animation", "animation", None, None),
+        )
+
+        for query, excluded_theme, dimension, expected_target in cases:
+            with self.subTest(query=query):
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "limit": 20, "mode": "vibe"},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                body = response.json()
+                self.assertNotIn(
+                    excluded_theme,
+                    body["intent"]["include_themes"],
+                )
+                self.assertIn(
+                    excluded_theme,
+                    body["intent"]["exclude_themes"],
+                )
+                if dimension:
+                    self.assertEqual(
+                        body["intent"]["target_dimensions"][dimension],
+                        expected_target,
+                    )
+                self.assertTrue(body["results"])
+                self.assertTrue(
+                    all(
+                        excluded_theme
+                        not in {
+                            *(genre.lower() for genre in result["movie"]["genres"]),
+                            *(theme.lower() for theme in result["movie"]["themes"]),
+                        }
+                        for result in body["results"]
+                    )
+                )
+
     def test_auto_mode_keeps_not_too_much_as_a_soft_preference(self):
         response = self.client.post(
             "/api/search",

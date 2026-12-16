@@ -1691,6 +1691,15 @@ def parse_search_intent(
         # more specific Family-genre preference.
         if theme == "family" and has_family_audience_request:
             continue
+        if _contains_term(trait_query, theme) and _is_negated(
+            trait_query, theme
+        ):
+            # A direct genre exclusion is stronger than a positive alias for
+            # the same genre. For example, "scary but not horror" should
+            # retain the dark tone signal without re-including Horror through
+            # the earlier "scary" alias.
+            exclude_themes.append(theme)
+            continue
         plural_alias = _plural_theme_alias(theme)
         matched = _most_specific_term(
             trait_query,

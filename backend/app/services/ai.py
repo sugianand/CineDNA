@@ -859,6 +859,36 @@ def _is_increased(query: str, term: str) -> bool:
     return bool(re.search(rf"\bmore\s+{escaped}\b", query))
 
 
+def _limited_violence_target(query: str) -> int | None:
+    """Return the requested action intensity for a violence limitation."""
+    for term in VIOLENCE_TERMS:
+        if not _contains_term(query, term):
+            continue
+        soft_target = _soft_preference_target(query, term)
+        if soft_target is not None:
+            return soft_target
+        if _is_negated(query, term):
+            return 10
+        if _is_reduced(query, term):
+            return 50
+    return None
+
+
+def _requests_action_genre(query: str) -> bool:
+    """Distinguish action as a genre from violence as an intensity limit."""
+    if (
+        not _contains_term(query, "action")
+        or _is_reduced(query, "action")
+        or _soft_preference_target(query, "action") is not None
+    ):
+        return False
+    if not _is_negated(query, "action"):
+        return True
+    # Punctuation normalization turns "non-violent action" into this form.
+    # The negation qualifies violent, rather than the following genre noun.
+    return bool(re.search(r"\bnon\s*violent\s+action\b", query))
+
+
 def _relative_reference_target(
     query: str,
     term: str,
@@ -1754,6 +1784,26 @@ def parse_search_intent(
             current = _apply_modifier(trait_query, matched, current)
 
         target[dimension] = current
+
+    limited_violence_target = _limited_violence_target(trait_query)
+    if (
+        limited_violence_target is not None
+        and _requests_action_genre(trait_query)
+    ):
+        # "Action without violence" is a genre request plus an intensity
+        # limit, not a request to exclude all Action movies. Keep the genre
+        # signal while scoring toward the least violent candidates.
+        include_themes.append("action")
+        exclude_themes = [theme for theme in exclude_themes if theme != "action"]
+        target["action"] = limited_violence_target
+    elif _contains_term(trait_query, "action") and _is_negated(
+        trait_query, "action"
+    ):
+        # Conversely, a direct "without action" must win over a separate
+        # positive violence alias rather than being turned back into Action.
+        include_themes = [theme for theme in include_themes if theme != "action"]
+        exclude_themes.append("action")
+        target["action"] = 10
 
     for term, dimension, adjustment, default in (
         ("darker", "darkness", 25, 65),

@@ -1327,6 +1327,51 @@ class CineDNAAPITests(unittest.TestCase):
             terms = {term.casefold() for term in movie["genres"] + movie["themes"]}
             self.assertNotIn("action", terms)
 
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_action_genre_survives_a_violence_limit(self, _configured):
+        cases = (
+            ("nonviolent action movies", 10),
+            ("non-violent action movies", 10),
+            ("action movies without violence", 10),
+            ("action movies with no violence", 10),
+            ("action but not violent", 10),
+            ("action with less violence", 50),
+            ("action with minimal violence", 30),
+        )
+
+        for query, expected_target in cases:
+            with self.subTest(query=query):
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "mode": "vibe", "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                intent = response.json()["intent"]
+                self.assertEqual(intent["include_themes"], ["action"])
+                self.assertNotIn("action", intent["exclude_themes"])
+                self.assertEqual(
+                    intent["target_dimensions"]["action"],
+                    expected_target,
+                )
+
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_direct_action_exclusion_wins_over_violence_alias(self, _configured):
+        response = self.client.post(
+            "/api/search",
+            json={
+                "query": "violent movies without action",
+                "mode": "vibe",
+                "limit": 20,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        intent = response.json()["intent"]
+        self.assertEqual(intent["include_themes"], [])
+        self.assertEqual(intent["exclude_themes"], ["action"])
+        self.assertEqual(intent["target_dimensions"]["action"], 10)
+
     def test_auto_mode_honors_comma_only_exclusion_lists(self):
         with patch("app.main.tmdb_is_configured", return_value=True), patch(
             "app.main.search_tmdb_movies"

@@ -50,6 +50,23 @@ class AiSearchTests(unittest.TestCase):
     def test_returns_none_when_rerank_fails(self):
         self.assertIsNone(self._run(None))
 
+    def test_rerank_accepts_a_single_row_object(self):
+        candidate = _movie("Ocean's Eleven", 2001)
+        with patch(
+            "app.services.ai_search.generate_json",
+            return_value={
+                "id": 0,
+                "fit": 93,
+                "why": "Charming crew pulls off a slick casino job.",
+            },
+        ):
+            scores = ai_search.rerank("funny heist with a fun crew", [candidate])
+
+        self.assertEqual(
+            scores,
+            {0: (93, "Charming crew pulls off a slick casino job.")},
+        )
+
     def test_blank_or_invalid_numbers_are_skipped_instead_of_crashing(self):
         understanding = {**UNDERSTANDING, "traits": [
             {"name": "humor", "value": 80},

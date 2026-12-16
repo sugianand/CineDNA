@@ -314,10 +314,10 @@ fits, under 40 if it clearly misses or breaks a constraint), and why: one
 short sentence (max 18 words) telling the viewer why it fits their request,
 specific to the movie. No spoilers."""
     data = generate_json(prompt, _RERANK_SCHEMA, timeout=18.0, temperature=0.1)
-    if not isinstance(data, list):
+    if not isinstance(data, (dict, list)):
         return None
     scores: Dict[int, tuple[int, str]] = {}
-    for row in data:
+    for row in _model_items(data):
         if not isinstance(row, dict):
             continue
         idx, fit = row.get("id"), row.get("fit")

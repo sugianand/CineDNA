@@ -171,6 +171,26 @@ class AiSearchTests(unittest.TestCase):
             (explicit.min_year, explicit.max_year),
         )
 
+    def test_deterministic_exclusions_override_model_conflicts(self):
+        understanding = {
+            **UNDERSTANDING,
+            "genres": ["Horror"],
+            "exclude_genres": [],
+            "keywords": ["scary"],
+            "mentioned_movies": ["Titanic"],
+        }
+        explicit = ai_search.parse_search_intent(
+            "nothing scary and not Titanic",
+            [_movie("Titanic", 1997, ("Drama",))],
+        )
+
+        intent = ai_search._intent_from(understanding, explicit)
+
+        self.assertEqual(intent.include_themes, [])
+        self.assertEqual(intent.exclude_themes, ["horror"])
+        self.assertEqual(intent.reference_titles, [])
+        self.assertEqual(intent.excluded_titles, ["Titanic"])
+
     def test_gather_enforces_country_and_title_exclusions(self):
         understanding = {
             **UNDERSTANDING,

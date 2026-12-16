@@ -22,7 +22,7 @@ from typing import Dict, List, Optional, Sequence
 from app.dimensions import MOVIE_DNA_DIMENSIONS
 from app.models import MovieDNA, SearchIntent, SearchResult
 from app.services import tmdb
-from app.services.ai import parse_search_intent
+from app.services.ai import THEME_ALIASES, parse_search_intent
 from app.services.llm import generate_json
 from app.services.scoring import matches_hard_constraints, rank_movies
 
@@ -113,17 +113,30 @@ def _is_score(value: object) -> bool:
     )
 
 
+def _term_key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", value.casefold()).strip()
+
+
 def _unique_strings(*groups: Sequence[str], limit: int) -> List[str]:
     values: List[str] = []
     seen = set()
     for value in (item for group in groups for item in group):
-        normalized = value.casefold().strip()
+        normalized = _term_key(value)
         if normalized and normalized not in seen:
             seen.add(normalized)
             values.append(value.strip())
             if len(values) >= limit:
                 break
     return values
+
+
+def _excluded_theme_keys(preferences: Sequence[str]) -> set[str]:
+    keys = set()
+    for preference in preferences:
+        normalized = _term_key(preference)
+        keys.add(normalized)
+        keys.update(_term_key(alias) for alias in THEME_ALIASES.get(normalized, ()))
+    return keys
 
 
 def _intent_from(
@@ -159,10 +172,29 @@ def _intent_from(
     model_min_year = year(understanding.get("min_year"))
     model_max_year = year(understanding.get("max_year"))
 
+    exclude_themes = _unique_strings(exclude, explicit_excludes, limit=8)
+    excluded_theme_keys = _excluded_theme_keys(exclude_themes)
+    include_themes = [
+        preference
+        for preference in _unique_strings(include, explicit_includes, limit=10)
+        if _term_key(preference) not in excluded_theme_keys
+    ]
+    excluded_titles = list(explicit_intent.excluded_titles) if explicit_intent else []
+    excluded_title_keys = {tmdb._normalize_title(title) for title in excluded_titles}
+    reference_titles = [
+        title
+        for title in _unique_strings(
+            model_references,
+            explicit_intent.reference_titles if explicit_intent else [],
+            limit=6,
+        )
+        if tmdb._normalize_title(title) not in excluded_title_keys
+    ]
+
     return SearchIntent(
         target_dimensions=traits,
-        include_themes=_unique_strings(include, explicit_includes, limit=10),
-        exclude_themes=_unique_strings(exclude, explicit_excludes, limit=8),
+        include_themes=include_themes,
+        exclude_themes=exclude_themes,
         explanation=str(understanding.get("summary") or "")[:300],
         preferred_countries=(
             list(explicit_intent.preferred_countries) if explicit_intent else []
@@ -170,14 +202,8 @@ def _intent_from(
         excluded_countries=(
             list(explicit_intent.excluded_countries) if explicit_intent else []
         ),
-        reference_titles=_unique_strings(
-            model_references,
-            explicit_intent.reference_titles if explicit_intent else [],
-            limit=6,
-        ),
-        excluded_titles=(
-            list(explicit_intent.excluded_titles) if explicit_intent else []
-        ),
+        reference_titles=reference_titles,
+        excluded_titles=excluded_titles,
         # Explicit calendar constraints are deterministic. Prefer those over
         # the model's interpretation so a valid range cannot disappear when
         # Gemini omits the optional fields from an otherwise usable response.

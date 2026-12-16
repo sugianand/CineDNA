@@ -103,7 +103,8 @@ export function getIntentHighlights(intent = {}) {
   Object.entries(intent.target_dimensions ?? {})
     .filter(([, score]) => Number.isFinite(score))
     .sort(([nameA, scoreA], [nameB, scoreB]) => (
-      scoreB - scoreA || nameA.localeCompare(nameB)
+      Math.abs(scoreB - 50) - Math.abs(scoreA - 50)
+      || nameA.localeCompare(nameB)
     ))
     .forEach(([name, score]) => add(`${titleCase(name)} ${Math.round(score)}`, 'target'))
 

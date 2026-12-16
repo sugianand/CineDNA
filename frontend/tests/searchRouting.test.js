@@ -111,6 +111,31 @@ test('intent highlights cap noisy responses and ignore malformed values', () => 
   assert.equal(highlights.some(({ label }) => label.includes('Invalid')), false)
 })
 
+test('intent highlights prioritize strong low DNA targets before the cap', () => {
+  const highlights = getIntentHighlights({
+    include_themes: [
+      'comedy',
+      'drama',
+      'dark comedy',
+      'deadpan',
+      'satire',
+      'absurdist',
+    ],
+    target_dimensions: {
+      humor: 15,
+      character_depth: 75,
+      narrative_complexity: 60,
+      pacing: 40,
+    },
+  })
+
+  assert.deepEqual(highlights.slice(-2), [
+    { label: 'Humor 15', kind: 'target' },
+    { label: 'Character Depth 75', kind: 'target' },
+  ])
+  assert.equal(highlights.some(({ label }) => label === 'Pacing 40'), false)
+})
+
 test('intent highlights explain exact and upper-bound release years', () => {
   assert.deepEqual(getIntentHighlights({ min_year: 1999, max_year: 1999 }), [
     { label: 'Released 1999', kind: 'filter' },

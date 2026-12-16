@@ -1418,6 +1418,43 @@ class CineDNAAPITests(unittest.TestCase):
         self.assertEqual(intent["exclude_themes"], ["action"])
         self.assertEqual(intent["target_dimensions"]["action"], 10)
 
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_genres_survive_separate_intensity_limits(self, _configured):
+        cases = (
+            ("comedy but not funny", "comedy", "humor", 10),
+            ("not funny but still a comedy", "comedy", "humor", 10),
+            ("comedy without much humor", "comedy", "humor", 30),
+            ("romance but not romantic", "romance", "romance", 10),
+            ("mystery but not mysterious", "mystery", "mystery", 10),
+        )
+
+        for query, genre, dimension, expected_target in cases:
+            with self.subTest(query=query):
+                response = self.client.post(
+                    "/api/search",
+                    json={"query": query, "mode": "vibe", "limit": 20},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                body = response.json()
+                intent = body["intent"]
+                self.assertIn(genre, intent["include_themes"])
+                self.assertNotIn(genre, intent["exclude_themes"])
+                self.assertEqual(
+                    intent["target_dimensions"][dimension],
+                    expected_target,
+                )
+                self.assertTrue(body["results"])
+                self.assertTrue(
+                    all(
+                        genre in {
+                            *(item.casefold() for item in result["movie"]["genres"]),
+                            *(item.casefold() for item in result["movie"]["themes"]),
+                        }
+                        for result in body["results"]
+                    )
+                )
+
     def test_auto_mode_honors_comma_only_exclusion_lists(self):
         with patch("app.main.tmdb_is_configured", return_value=True), patch(
             "app.main.search_tmdb_movies"

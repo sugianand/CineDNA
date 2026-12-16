@@ -51,6 +51,11 @@ LAUGHTER_TERMS = (
     "laugh", "laughs", "laughing", "laugh out loud", "laugh-out-loud",
 )
 VIOLENCE_TERMS = ("violence", "violent", "nonviolent")
+GENRE_INTENSITY_RULES = {
+    "comedy": ("humor", ("funny", "humor", "hilarious")),
+    "romance": ("romance", ("romantic",)),
+    "mystery": ("mystery", ("mysterious",)),
+}
 SUSPENSE_TERMS = (
     "suspense", "suspenseful", "tense", "thrilling", "edge of my seat", "edge-of-my-seat",
 )
@@ -859,9 +864,12 @@ def _is_increased(query: str, term: str) -> bool:
     return bool(re.search(rf"\bmore\s+{escaped}\b", query))
 
 
-def _limited_violence_target(query: str) -> int | None:
-    """Return the requested action intensity for a violence limitation."""
-    for term in VIOLENCE_TERMS:
+def _limited_trait_target(
+    query: str,
+    terms: Tuple[str, ...],
+) -> int | None:
+    """Return the requested DNA intensity for a separate trait limit."""
+    for term in terms:
         if not _contains_term(query, term):
             continue
         soft_target = _soft_preference_target(query, term)
@@ -872,6 +880,21 @@ def _limited_violence_target(query: str) -> int | None:
         if _is_reduced(query, term):
             return 50
     return None
+
+
+def _limited_violence_target(query: str) -> int | None:
+    """Return the requested action intensity for a violence limitation."""
+    return _limited_trait_target(query, VIOLENCE_TERMS)
+
+
+def _requests_genre(query: str, genre: str) -> bool:
+    """Return whether a canonical genre is requested without a modifier."""
+    return (
+        _contains_term(query, genre)
+        and not _is_negated(query, genre)
+        and not _is_reduced(query, genre)
+        and _soft_preference_target(query, genre) is None
+    )
 
 
 def _requests_action_genre(query: str) -> bool:
@@ -1813,6 +1836,17 @@ def parse_search_intent(
         include_themes = [theme for theme in include_themes if theme != "action"]
         exclude_themes.append("action")
         target["action"] = 10
+
+    for genre, (dimension, terms) in GENRE_INTENSITY_RULES.items():
+        limited_target = _limited_trait_target(trait_query, terms)
+        if limited_target is None or not _requests_genre(trait_query, genre):
+            continue
+        # A genre can still be requested at a low intensity. Keep Comedy in
+        # "comedy without much humor", for example, while honoring the
+        # separate DNA limit instead of treating "comedy" as strong humor.
+        include_themes.append(genre)
+        exclude_themes = [theme for theme in exclude_themes if theme != genre]
+        target[dimension] = limited_target
 
     for term, dimension, adjustment, default in (
         ("darker", "darkness", 25, 65),

@@ -2424,6 +2424,27 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertNotIn(theme, intent.include_themes)
                 self.assertNotIn(theme, intent.exclude_themes)
 
+    def test_bare_little_is_low_but_a_little_remains_mild(self):
+        cases = (
+            ("little humor", "humor", 30),
+            ("a little humor", "humor", 60),
+            ("little romance", "romance", 30),
+            ("a little romance", "romance", 60),
+            ("little mystery", "mystery", 30),
+            ("a little mystery", "mystery", 60),
+            ("little violence", "action", 30),
+            ("a little violence", "action", 60),
+        )
+
+        for query, dimension, expected_target in cases:
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+
+                self.assertEqual(
+                    intent.target_dimensions[dimension],
+                    expected_target,
+                )
+
     def test_not_too_much_is_a_soft_preference(self):
         intent = parse_search_intent(
             "A tense thriller with not too much action",

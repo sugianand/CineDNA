@@ -1424,8 +1424,21 @@ class CineDNAAPITests(unittest.TestCase):
             ("comedy but not funny", "comedy", "humor", 10),
             ("not funny but still a comedy", "comedy", "humor", 10),
             ("comedy without much humor", "comedy", "humor", 30),
+            ("comedy with little humor", "comedy", "humor", 30),
             ("romance but not romantic", "romance", "romance", 10),
+            (
+                "romance with little romantic content",
+                "romance",
+                "romance",
+                30,
+            ),
             ("mystery but not mysterious", "mystery", "mystery", 10),
+            (
+                "mystery with little mysterious content",
+                "mystery",
+                "mystery",
+                30,
+            ),
         )
 
         for query, genre, dimension, expected_target in cases:

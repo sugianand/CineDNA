@@ -709,7 +709,15 @@ def _soft_preference_target(query: str, term: str) -> int | None:
         re.escape(prefix).replace(r"\ ", r"\s+")
         for prefix in LOW_PREFERENCE_PREFIXES
     )
-    if re.search(rf"\b(?:{low_prefix})\s+{escaped}\b", query):
+    # The article changes the meaning: "little humor" asks for a low-humor
+    # result, while "a little humor" asks for a mild amount. Keep the bare
+    # quantifier out of LOW_PREFERENCE_PREFIXES so its match cannot consume
+    # the established mild phrase below.
+    bare_little_pattern = rf"(?<!\ba )\blittle\s+{escaped}\b"
+    if (
+        re.search(rf"\b(?:{low_prefix})\s+{escaped}\b", query)
+        or re.search(bare_little_pattern, query)
+    ):
         return 30
     mild_prefix = "|".join(
         re.escape(prefix).replace(r"\ ", r"\s+")

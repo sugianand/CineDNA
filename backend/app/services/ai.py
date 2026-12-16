@@ -324,6 +324,27 @@ NEGATION_PREFIX = (
     r"(?:do\s+not|don\s+t)\s+(?:want|like|include|show(?:\s+me)?))"
 )
 
+# Everyday ways to turn something down. Apostrophes are normalized to spaces,
+# and people often leave them out, so "isn't" can arrive as "isn t" or "isnt".
+# These also appear in plot descriptions ("nothing to lose", "isn't what it
+# seems"), so they only negate the preference that directly follows them.
+_WATCH_VERB = r"(?:\s+to\s+(?:watch|see)|\s+(?:watching|seeing))?"
+_DISLIKE_PREFIX = (
+    r"(?:(?:do(?:es)?\s+not|don\s*t|doesn\s*t)\s+(?:really\s+)?"
+    r"(?:want|like|include|enjoy|feel\s+like|show(?:\s+me)?)"
+    rf"{_WATCH_VERB}|"
+    r"not\s+(?:really\s+)?(?:in\s+the\s+mood\s+for|in\s+the\s+mood|"
+    r"looking\s+for|looking|interested\s+in|into|up\s+for|a\s+(?:big\s+)?fan\s+of)"
+    rf"{_WATCH_VERB}|"
+    r"(?:can\s*not|can\s*t)\s+stand|(?:i|we|he|she|they)\s+hate[sd]?|"
+    r"(?:tired|sick)\s+of|no\s+more)"
+)
+DIRECT_NEGATION_PREFIX = (
+    r"(?:nothing|(?:is|are|was|were)n\s*t|"
+    rf"{_DISLIKE_PREFIX})"
+)
+_NEGATED_QUANTIFIER = r"(?:a|an|any|anything|something|another|too\s+much|from)"
+
 
 def _normalize_text(value: str) -> str:
     output = []
@@ -669,7 +690,15 @@ def _soft_preference_target(query: str, term: str) -> int | None:
         rf"\b(?:not\s+(?:too(?:\s+much)?|very)|"
         rf"without\s+too\s+much)\s+{escaped}\b"
     )
-    if re.search(moderate_pattern, query):
+    everyday_moderate_pattern = (
+        rf"\b(?:nothing|(?:is|are|was|were)n\s*t|"
+        rf"{_DISLIKE_PREFIX}\s+(?:anything|something))\s+"
+        r"(?:too(?:\s+much)?|very|overly|super|really|that)\s+"
+        rf"(?:\w+\s+(?:or|and)\s+(?:too\s+)?)?{escaped}\b"
+    )
+    if re.search(moderate_pattern, query) or re.search(
+        everyday_moderate_pattern, query
+    ):
         return 40
     low_prefix = "|".join(
         re.escape(prefix).replace(r"\ ", r"\s+")
@@ -743,6 +772,20 @@ def _is_preference_list_prefix(prefix: str) -> bool:
     return True
 
 
+def _continues_dislike(prefix: str, suffix: str) -> bool:
+    """Tell "nothing scary or violent" from "nothing scary, funny please".
+
+    Commas are gone by now, so a later item only shares the dislike when a
+    conjunction ties it to the list.
+    """
+    if not _is_preference_list_prefix(prefix):
+        return False
+    if re.search(r"\b(?:or|nor)\b", prefix) or re.match(r"\s+(?:or|nor)\b", suffix):
+        return True
+    pair = re.fullmatch(r"(.+?)(?:\s+(?:movies?|films?))?\s+and(?:\s+(?:a|an|any))?", prefix)
+    return bool(pair) and pair.group(1) in _preference_list_terms()
+
+
 def _is_negated(query: str, term: str) -> bool:
     if _soft_preference_target(query, term) is not None:
         return False
@@ -756,8 +799,8 @@ def _is_negated(query: str, term: str) -> bool:
     if re.search(rf"\b{escaped}\s+free\b", query):
         return True
     pattern = (
-        rf"\b{NEGATION_PREFIX}\s+"
-        rf"(?:(?:a|an|any|too\s+much|from)\s+)?{escaped}\b"
+        rf"\b(?:{DIRECT_NEGATION_PREFIX}|{NEGATION_PREFIX})\s+"
+        rf"(?:{_NEGATED_QUANTIFIER}\s+)?{escaped}\b"
     )
     if re.search(pattern, query):
         return True
@@ -786,6 +829,22 @@ def _is_negated(query: str, term: str) -> bool:
             )
         ):
             return True
+
+    for negation in re.finditer(rf"\b{DIRECT_NEGATION_PREFIX}\b", query):
+        # "I hate horror and love comedy" turns positive at the second verb.
+        clause = re.split(
+            r"\band\s+(?:i\s+)?(?:love|like|want|prefer)\s+\w",
+            query[negation.end():],
+            maxsplit=1,
+        )[0]
+        for term_match in re.finditer(rf"\b{escaped}\b", clause):
+            prefix = re.sub(
+                rf"^{_NEGATED_QUANTIFIER}\s+",
+                "",
+                clause[:term_match.start()].strip(),
+            )
+            if _continues_dislike(prefix, clause[term_match.end():]):
+                return True
 
     return False
 
@@ -992,7 +1051,32 @@ def _requests_non_recent_releases(query: str) -> bool:
     ))
 
 
+def _normalize_negated_boundaries(query: str) -> str:
+    """Rewrite "nothing older than 2000" as the supported "not older than 2000"."""
+    def rewrite(match: re.Match[str]) -> str:
+        boundary = " ".join(match.group("boundary").split())
+        if boundary in {"earlier than", "later than"}:
+            return f"no {boundary}"
+        if boundary in {"pre", "prior to"}:
+            return "not before"
+        if boundary in {"post", "subsequent to"}:
+            return "not after"
+        return f"not {boundary}"
+
+    return re.sub(
+        rf"\b(?:{DIRECT_NEGATION_PREFIX}|no)"
+        r"(?:\s+(?:anything|something|any|a))?"
+        r"(?:\s+(?:movies?|films?))?"
+        r"(?:\s+(?:from|made|released|produced))?\s+"
+        rf"(?P<boundary>{_STRICT_MIN_BOUNDARY_TERM_PATTERN}|"
+        rf"{_STRICT_MAX_BOUNDARY_TERM_PATTERN})\b",
+        rewrite,
+        query,
+    )
+
+
 def _extract_year_range(query: str) -> Tuple[int | None, int | None]:
+    query = _normalize_negated_boundaries(query)
     min_year = None
     max_year = None
 

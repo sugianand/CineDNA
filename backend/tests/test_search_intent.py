@@ -1611,6 +1611,98 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertEqual(intent.target_dimensions["pacing"], target)
                 self.assertEqual(ranked[0][0].title, expected_title)
 
+    def test_everyday_dislikes_exclude_instead_of_requesting(self):
+        cases = (
+            ("nothing scary for the kids", "horror"),
+            ("nothing violent", "action"),
+            ("I don't want anything violent", "action"),
+            ("I dont want anything scary", "horror"),
+            ("I don’t want to watch a horror movie", "horror"),
+            ("I don't feel like watching a comedy", "comedy"),
+            ("I'm not in the mood for a comedy", "comedy"),
+            ("not looking for anything romantic", "romance"),
+            ("I'm not into westerns", "western"),
+            ("not a fan of musicals", "music"),
+            ("my wife doesn't like horror", "horror"),
+            ("a thriller that isn't scary", "horror"),
+            ("I hate musicals", "music"),
+            ("I can't stand horror", "horror"),
+            ("tired of superhero movies", "superhero"),
+        )
+        for query, theme in cases:
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                self.assertIn(theme, intent.exclude_themes)
+                self.assertNotIn(theme, intent.include_themes)
+
+    def test_everyday_dislikes_cover_lists_countries_and_titles(self):
+        listed = parse_search_intent("nothing scary or violent", MOVIES)
+        self.assertEqual(listed.exclude_themes, ["action", "horror"])
+        paired = parse_search_intent("I hate horror movies and musicals", MOVIES)
+        self.assertEqual(paired.exclude_themes, ["horror", "music"])
+        verb = parse_search_intent("I hate horror and love comedy", MOVIES)
+        self.assertEqual(verb.exclude_themes, ["horror"])
+        self.assertIn("comedy", verb.include_themes)
+        separate = parse_search_intent("nothing scary, a funny comedy please", MOVIES)
+        self.assertEqual(separate.exclude_themes, ["horror"])
+        self.assertEqual(separate.include_themes, ["comedy"])
+        contrast = parse_search_intent(
+            "I don't want anything scary but a good comedy", MOVIES
+        )
+        self.assertEqual(contrast.exclude_themes, ["horror"])
+        self.assertEqual(contrast.include_themes, ["comedy"])
+        country = parse_search_intent("nothing American", MOVIES)
+        self.assertEqual(country.excluded_countries, ["USA"])
+        self.assertEqual(country.preferred_countries, [])
+        title = parse_search_intent("I hated Inception, something different", MOVIES)
+        self.assertEqual(title.excluded_titles, ["Inception"])
+        self.assertEqual(title.reference_titles, [])
+
+    def test_nothing_too_is_a_soft_limit(self):
+        for query, dimension in (
+            ("nothing too sad", "emotional_intensity"),
+            ("nothing too scary", "darkness"),
+            ("I don't want anything too scary", "darkness"),
+            ("a mystery that isn't too dark", "darkness"),
+            ("nothing super scary", "darkness"),
+            ("nothing too violent or scary", "darkness"),
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                self.assertEqual(intent.target_dimensions[dimension], 40)
+                self.assertEqual(intent.exclude_themes, [])
+                self.assertNotIn("horror", intent.include_themes)
+
+    def test_ruled_out_years_keep_the_other_side(self):
+        for query, min_year, max_year in (
+            ("nothing older than 2000", 2000, None),
+            ("no movies before 2000", 2000, None),
+            ("nothing pre-2000", 2000, None),
+            ("I don't want anything older than 2010", 2010, None),
+            ("horror but nothing made before 1980", 1980, None),
+            ("nothing earlier than the 90s", 1990, None),
+            ("nothing after 2000", None, 2000),
+            ("no films newer than 1995", None, 1995),
+            ("no later than 2000", None, 2000),
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                self.assertEqual((intent.min_year, intent.max_year), (min_year, max_year))
+
+    def test_negative_words_in_positive_requests_stay_positive(self):
+        for query, theme in (
+            ("nothing but action", "action"),
+            ("nothing beats a good comedy", "comedy"),
+            ("a man with nothing to lose, action and revenge", "action"),
+            ("a story that isn't what it seems, mystery and crime", "mystery"),
+            ("I don't mind horror", "horror"),
+            ("it doesn't need romance", "romance"),
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                self.assertIn(theme, intent.include_themes)
+                self.assertEqual(intent.exclude_themes, [])
+
     def test_positive_mood_terms_request_a_light_tone(self):
         light_movie = MovieDNA(
             title="Bright Day",

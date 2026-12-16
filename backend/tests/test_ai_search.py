@@ -67,6 +67,35 @@ class AiSearchTests(unittest.TestCase):
         ])
         self.assertEqual([r.movie.title for r in results], ["Logan Lucky"])
 
+    def test_single_model_collection_values_are_not_split_into_characters(self):
+        understanding = {
+            **UNDERSTANDING,
+            "genres": "Comedy",
+            "exclude_genres": "Horror",
+            "keywords": "heist",
+            "traits": {"name": "humor", "value": 80},
+            "mentioned_movies": "Titanic",
+            "suggestions": {"title": "Ocean's Eleven", "year": 2001},
+        }
+
+        intent = ai_search._intent_from(understanding)
+
+        self.assertEqual(intent.include_themes, ["comedy", "heist"])
+        self.assertEqual(intent.exclude_themes, ["horror"])
+        self.assertEqual(intent.reference_titles, ["Titanic"])
+        self.assertEqual(intent.target_dimensions, {"humor": 80})
+
+        candidate = _movie("Ocean's Eleven", 2001)
+        with patch(
+            "app.services.tmdb.lookup_movie", return_value=candidate
+        ) as lookup, patch(
+            "app.services.tmdb.discover_tmdb_movies", return_value=[]
+        ):
+            candidates = ai_search.gather(understanding, intent, [])
+
+        lookup.assert_called_once_with("Ocean's Eleven", 2001)
+        self.assertEqual(candidates, [candidate])
+
     def test_gather_enforces_exclusions_and_release_bounds_before_reranking(self):
         understanding = {
             **UNDERSTANDING,

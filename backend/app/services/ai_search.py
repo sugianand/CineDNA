@@ -117,6 +117,13 @@ def _term_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", value.casefold()).strip()
 
 
+def _model_items(value: object) -> list[object]:
+    """Accept a schema item sent directly without iterating its contents."""
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
 def _unique_strings(*groups: Sequence[str], limit: int) -> List[str]:
     values: List[str] = []
     seen = set()
@@ -145,7 +152,7 @@ def _intent_from(
 ) -> SearchIntent:
     model_traits = {
         t["name"]: max(0, min(100, round(t["value"])))
-        for t in understanding.get("traits") or []
+        for t in _model_items(understanding.get("traits"))
         if isinstance(t, dict)
         and isinstance(t.get("name"), str)
         and t["name"] in MOVIE_DNA_DIMENSIONS
@@ -165,14 +172,26 @@ def _intent_from(
                 if explicit_value > 50
                 else explicit_value
             )
-    include = [g.casefold() for g in understanding.get("genres") or [] if isinstance(g, str)]
-    include += [k.casefold() for k in understanding.get("keywords") or [] if isinstance(k, str)]
+    include = [
+        genre.casefold()
+        for genre in _model_items(understanding.get("genres"))
+        if isinstance(genre, str)
+    ]
+    include += [
+        keyword.casefold()
+        for keyword in _model_items(understanding.get("keywords"))
+        if isinstance(keyword, str)
+    ]
     explicit_includes = explicit_intent.include_themes if explicit_intent else []
-    exclude = [g.casefold() for g in understanding.get("exclude_genres") or [] if isinstance(g, str)]
+    exclude = [
+        genre.casefold()
+        for genre in _model_items(understanding.get("exclude_genres"))
+        if isinstance(genre, str)
+    ]
     explicit_excludes = explicit_intent.exclude_themes if explicit_intent else []
     model_references = [
         title
-        for title in understanding.get("mentioned_movies") or []
+        for title in _model_items(understanding.get("mentioned_movies"))
         if isinstance(title, str)
     ]
 
@@ -245,7 +264,7 @@ def _key(movie: MovieDNA) -> tuple[str, int]:
 
 def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA]) -> List[MovieDNA]:
     suggestions = [
-        s for s in understanding.get("suggestions") or []
+        s for s in _model_items(understanding.get("suggestions"))
         if isinstance(s, dict) and isinstance(s.get("title"), str)
     ][:20]
     with ThreadPoolExecutor(max_workers=10) as pool:

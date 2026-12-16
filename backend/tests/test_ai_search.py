@@ -130,6 +130,36 @@ class AiSearchTests(unittest.TestCase):
             (2000, 2020),
         )
 
+    def test_explicit_one_sided_year_bounds_override_model_conflicts(self):
+        cases = [
+            ("movies after 2020", None, 2020, (2021, None)),
+            ("movies before 2000", 2000, None, (None, 1999)),
+        ]
+
+        for query, model_min, model_max, expected in cases:
+            with self.subTest(query=query):
+                understanding = {
+                    **UNDERSTANDING,
+                    "min_year": model_min,
+                    "max_year": model_max,
+                }
+                explicit = ai_search.parse_search_intent(query, [])
+
+                intent = ai_search._intent_from(understanding, explicit)
+
+                self.assertEqual((intent.min_year, intent.max_year), expected)
+
+    def test_invalid_model_only_year_range_is_discarded(self):
+        understanding = {
+            **UNDERSTANDING,
+            "min_year": 2020,
+            "max_year": 2010,
+        }
+
+        intent = ai_search._intent_from(understanding)
+
+        self.assertEqual((intent.min_year, intent.max_year), (None, None))
+
     def test_ai_search_preserves_deterministic_exclusions(self):
         understanding = {
             **UNDERSTANDING,

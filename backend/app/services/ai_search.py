@@ -201,6 +201,22 @@ def _intent_from(
         if tmdb._normalize_title(title) not in excluded_title_keys
     ]
 
+    explicit_min_year = explicit_intent.min_year if explicit_intent else None
+    explicit_max_year = explicit_intent.max_year if explicit_intent else None
+    min_year = explicit_min_year if explicit_min_year is not None else model_min_year
+    max_year = explicit_max_year if explicit_max_year is not None else model_max_year
+    if min_year is not None and max_year is not None and min_year > max_year:
+        # Keep a deterministic one-sided boundary when the model invents a
+        # contradictory opposite bound. If the conflict is entirely model
+        # generated, discard the unusable range instead of filtering out
+        # every candidate.
+        if explicit_min_year is not None and explicit_max_year is None:
+            max_year = None
+        elif explicit_max_year is not None and explicit_min_year is None:
+            min_year = None
+        else:
+            min_year = max_year = None
+
     return SearchIntent(
         target_dimensions=traits,
         include_themes=include_themes,
@@ -217,16 +233,8 @@ def _intent_from(
         # Explicit calendar constraints are deterministic. Prefer those over
         # the model's interpretation so a valid range cannot disappear when
         # Gemini omits the optional fields from an otherwise usable response.
-        min_year=(
-            explicit_intent.min_year
-            if explicit_intent and explicit_intent.min_year is not None
-            else model_min_year
-        ),
-        max_year=(
-            explicit_intent.max_year
-            if explicit_intent and explicit_intent.max_year is not None
-            else model_max_year
-        ),
+        min_year=min_year,
+        max_year=max_year,
         prefer_recent=explicit_intent.prefer_recent if explicit_intent else False,
     )
 

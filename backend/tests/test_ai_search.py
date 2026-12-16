@@ -177,10 +177,15 @@ class AiSearchTests(unittest.TestCase):
             "genres": ["Horror"],
             "exclude_genres": [],
             "keywords": ["scary"],
+            "traits": [
+                {"name": "darkness", "value": 90},
+                {"name": "humor", "value": 5},
+                {"name": "pacing", "value": 60},
+            ],
             "mentioned_movies": ["Titanic"],
         }
         explicit = ai_search.parse_search_intent(
-            "nothing scary and not Titanic",
+            "funny but not scary and not Titanic",
             [_movie("Titanic", 1997, ("Drama",))],
         )
 
@@ -190,6 +195,9 @@ class AiSearchTests(unittest.TestCase):
         self.assertEqual(intent.exclude_themes, ["horror"])
         self.assertEqual(intent.reference_titles, [])
         self.assertEqual(intent.excluded_titles, ["Titanic"])
+        self.assertEqual(intent.target_dimensions["darkness"], 10)
+        self.assertEqual(intent.target_dimensions["humor"], 75)
+        self.assertEqual(intent.target_dimensions["pacing"], 60)
 
     def test_gather_enforces_country_and_title_exclusions(self):
         understanding = {

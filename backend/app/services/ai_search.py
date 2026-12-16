@@ -151,10 +151,20 @@ def _intent_from(
         and t["name"] in MOVIE_DNA_DIMENSIONS
         and _is_score(t.get("value"))
     }
-    traits = {
-        **(explicit_intent.target_dimensions if explicit_intent else {}),
-        **model_traits,
-    }
+    traits = dict(model_traits)
+    if explicit_intent:
+        for name, explicit_value in explicit_intent.target_dimensions.items():
+            model_value = traits.get(name, explicit_value)
+            # Deterministic language rules establish the direction of a
+            # preference. The model may strengthen that preference, but must
+            # not weaken or reverse it across the neutral midpoint.
+            traits[name] = (
+                min(explicit_value, model_value)
+                if explicit_value < 50
+                else max(explicit_value, model_value)
+                if explicit_value > 50
+                else explicit_value
+            )
     include = [g.casefold() for g in understanding.get("genres") or [] if isinstance(g, str)]
     include += [k.casefold() for k in understanding.get("keywords") or [] if isinstance(k, str)]
     explicit_includes = explicit_intent.include_themes if explicit_intent else []

@@ -130,7 +130,7 @@ def _intent_from(
     understanding: dict,
     explicit_intent: SearchIntent | None = None,
 ) -> SearchIntent:
-    traits = {
+    model_traits = {
         t["name"]: max(0, min(100, round(t["value"])))
         for t in understanding.get("traits") or []
         if isinstance(t, dict)
@@ -138,8 +138,13 @@ def _intent_from(
         and t["name"] in MOVIE_DNA_DIMENSIONS
         and _is_score(t.get("value"))
     }
+    traits = {
+        **(explicit_intent.target_dimensions if explicit_intent else {}),
+        **model_traits,
+    }
     include = [g.casefold() for g in understanding.get("genres") or [] if isinstance(g, str)]
     include += [k.casefold() for k in understanding.get("keywords") or [] if isinstance(k, str)]
+    explicit_includes = explicit_intent.include_themes if explicit_intent else []
     exclude = [g.casefold() for g in understanding.get("exclude_genres") or [] if isinstance(g, str)]
     explicit_excludes = explicit_intent.exclude_themes if explicit_intent else []
     model_references = [
@@ -156,7 +161,7 @@ def _intent_from(
 
     return SearchIntent(
         target_dimensions=traits,
-        include_themes=include[:6],
+        include_themes=_unique_strings(include, explicit_includes, limit=10),
         exclude_themes=_unique_strings(exclude, explicit_excludes, limit=8),
         explanation=str(understanding.get("summary") or "")[:300],
         preferred_countries=(
@@ -186,6 +191,7 @@ def _intent_from(
             if explicit_intent and explicit_intent.max_year is not None
             else model_max_year
         ),
+        prefer_recent=explicit_intent.prefer_recent if explicit_intent else False,
     )
 
 

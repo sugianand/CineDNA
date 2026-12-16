@@ -148,6 +148,29 @@ class AiSearchTests(unittest.TestCase):
         self.assertEqual(intent.excluded_countries, ["India"])
         self.assertEqual(intent.excluded_titles, ["Blocked Title"])
 
+    def test_ai_search_preserves_deterministic_positive_preferences(self):
+        understanding = {
+            **UNDERSTANDING,
+            "genres": [],
+            "keywords": [],
+            "traits": [],
+        }
+        explicit = ai_search.parse_search_intent(
+            "recent movies, dark funny French comedies",
+            [],
+        )
+
+        intent = ai_search._intent_from(understanding, explicit)
+
+        self.assertEqual(intent.include_themes, ["comedy"])
+        self.assertEqual(intent.preferred_countries, ["France"])
+        self.assertEqual(intent.target_dimensions, explicit.target_dimensions)
+        self.assertTrue(intent.prefer_recent)
+        self.assertEqual(
+            (intent.min_year, intent.max_year),
+            (explicit.min_year, explicit.max_year),
+        )
+
     def test_gather_enforces_country_and_title_exclusions(self):
         understanding = {
             **UNDERSTANDING,

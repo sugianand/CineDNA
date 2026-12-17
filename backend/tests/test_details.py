@@ -37,6 +37,70 @@ class DetailsTests(unittest.TestCase):
         self.assertEqual(details["certification"], "PG")
         self.assertEqual(details["runtime"], 105)
 
+    def test_details_ignore_malformed_nested_payloads(self):
+        payload = {
+            "id": 42,
+            "title": "Malformed Details",
+            "vote_average": "not-a-number",
+            "credits": ["not-an-object"],
+            "videos": ["not-an-object"],
+            "release_dates": ["not-an-object"],
+            "genres": {"name": "not-a-list"},
+            "spoken_languages": "not-a-list",
+        }
+        tmdb.get_movie_details.cache_clear()
+
+        with patch("app.services.tmdb._tmdb_get", return_value=payload):
+            details = tmdb.get_movie_details("42")
+
+        self.assertEqual(details["cast"], [])
+        self.assertEqual(details["directors"], [])
+        self.assertIsNone(details["trailer_youtube_key"])
+        self.assertIsNone(details["certification"])
+        self.assertIsNone(details["rating"])
+        self.assertEqual(details["genres"], [])
+        self.assertEqual(details["languages"], [])
+
+    def test_details_keep_valid_records_from_mixed_nested_payloads(self):
+        payload = {
+            "id": 42,
+            "title": "Mixed Details",
+            "credits": {
+                "cast": [None, {"name": ["Invalid"]}, {
+                    "name": " Actor ", "character": " Lead ", "profile_path": "/actor.jpg",
+                }],
+                "crew": [
+                    "invalid",
+                    {"name": ["Invalid"], "job": "Director"},
+                    {"name": " Director ", "job": "Director"},
+                ],
+            },
+            "videos": {"results": [None, {
+                "site": "YouTube", "type": "Trailer", "key": "Trailer_42", "official": True,
+            }]},
+            "release_dates": {"results": [None, {
+                "iso_3166_1": "US",
+                "release_dates": ["invalid", {"certification": " PG-13 "}],
+            }]},
+            "genres": [None, {"name": ["Invalid"]}, {"name": " Drama "}],
+            "spoken_languages": [None, {"english_name": " English "}],
+        }
+        tmdb.get_movie_details.cache_clear()
+
+        with patch("app.services.tmdb._tmdb_get", return_value=payload):
+            details = tmdb.get_movie_details("42")
+
+        self.assertEqual(details["cast"], [{
+            "name": "Actor",
+            "character": "Lead",
+            "profile_url": "https://image.tmdb.org/t/p/w185/actor.jpg",
+        }])
+        self.assertEqual(details["directors"], ["Director"])
+        self.assertEqual(details["trailer_youtube_key"], "Trailer_42")
+        self.assertEqual(details["certification"], "PG-13")
+        self.assertEqual(details["genres"], ["Drama"])
+        self.assertEqual(details["languages"], ["English"])
+
     def test_curated_movies_get_posters(self):
         movie = MovieDNA(title="Coco", year=2017, country="USA", genres=["Animation"], themes=[],
                          dimensions={}, summary="x")

@@ -895,6 +895,13 @@ def _image(base: str, path: object) -> str | None:
     return None
 
 
+def _dict_items(value: object) -> list[dict]:
+    """Keep usable objects from an untrusted TMDB collection."""
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, dict)]
+
+
 @lru_cache(maxsize=256)
 def get_movie_details(movie_id: str) -> dict | None:
     """Everything a movie page needs: cast, crew, runtime, trailer, rating."""
@@ -907,26 +914,42 @@ def get_movie_details(movie_id: str) -> dict | None:
     if not item:
         return None
 
-    credits = item.get("credits") or {}
+    credits = item.get("credits")
+    credits = credits if isinstance(credits, dict) else {}
     cast = [
         {
-            "name": c.get("name"),
-            "character": c.get("character") or "",
+            "name": _clean_title(c.get("name")),
+            "character": _clean_title(c.get("character")) or "",
             "profile_url": _image(TMDB_PROFILE_BASE, c.get("profile_path")),
         }
-        for c in (credits.get("cast") or [])[:12]
-        if isinstance(c, dict) and c.get("name")
+        for c in _dict_items(credits.get("cast"))[:12]
+        if _clean_title(c.get("name"))
     ]
-    crew = [c for c in credits.get("crew") or [] if isinstance(c, dict)]
-    directors = [c["name"] for c in crew if c.get("job") == "Director" and c.get("name")]
+    crew = _dict_items(credits.get("crew"))
+    directors = [
+        name for c in crew
+        if c.get("job") == "Director"
+        and (name := _clean_title(c.get("name")))
+    ]
     writers = list(dict.fromkeys(
-        c["name"] for c in crew
-        if c.get("department") == "Writing" and c.get("name")
+        name for c in crew
+        if c.get("department") == "Writing"
+        and (name := _clean_title(c.get("name")))
     ))[:3]
-    composer = next((c["name"] for c in crew if c.get("job") == "Original Music Composer"), None)
-    cinematographer = next((c["name"] for c in crew if c.get("job") == "Director of Photography"), None)
+    composer = next((
+        name for c in crew
+        if c.get("job") == "Original Music Composer"
+        and (name := _clean_title(c.get("name")))
+    ), None)
+    cinematographer = next((
+        name for c in crew
+        if c.get("job") == "Director of Photography"
+        and (name := _clean_title(c.get("name")))
+    ), None)
 
-    videos = [v for v in (item.get("videos") or {}).get("results") or [] if isinstance(v, dict)]
+    video_data = item.get("videos")
+    video_data = video_data if isinstance(video_data, dict) else {}
+    videos = _dict_items(video_data.get("results"))
     trailer = next(
         (
             v for v in sorted(videos, key=lambda v: (not v.get("official"), v.get("type") != "Trailer"))
@@ -936,11 +959,16 @@ def get_movie_details(movie_id: str) -> dict | None:
         None,
     )
 
+    release_data = item.get("release_dates")
+    release_data = release_data if isinstance(release_data, dict) else {}
     certification = None
-    for entry in (item.get("release_dates") or {}).get("results") or []:
+    for entry in _dict_items(release_data.get("results")):
         if entry.get("iso_3166_1") == "US":
             certification = next(
-                (d.get("certification") for d in entry.get("release_dates") or [] if d.get("certification")),
+                (
+                    value for release in _dict_items(entry.get("release_dates"))
+                    if (value := _clean_title(release.get("certification")))
+                ),
                 None,
             )
             break
@@ -952,11 +980,17 @@ def get_movie_details(movie_id: str) -> dict | None:
         "overview": item.get("overview") or None,
         "release_date": item.get("release_date") or None,
         "runtime": item.get("runtime") or None,
-        "rating": round(float(item.get("vote_average") or 0), 1) or None,
+        "rating": round(_rating(item.get("vote_average")), 1) or None,
         "vote_count": item.get("vote_count") or 0,
         "certification": certification,
-        "genres": [g.get("name") for g in item.get("genres") or [] if g.get("name")],
-        "languages": [l.get("english_name") for l in item.get("spoken_languages") or [] if l.get("english_name")][:3],
+        "genres": [
+            name for genre in _dict_items(item.get("genres"))
+            if (name := _clean_title(genre.get("name")))
+        ],
+        "languages": [
+            name for language in _dict_items(item.get("spoken_languages"))
+            if (name := _clean_title(language.get("english_name")))
+        ][:3],
         "budget": item.get("budget") or None,
         "revenue": item.get("revenue") or None,
         "poster_url": _image(TMDB_IMAGE_BASE, item.get("poster_path")),

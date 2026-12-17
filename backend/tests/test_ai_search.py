@@ -247,6 +247,26 @@ class AiSearchTests(unittest.TestCase):
             (explicit.min_year, explicit.max_year),
         )
 
+    def test_deterministic_genre_request_overrides_model_exclusion(self):
+        understanding = {
+            **UNDERSTANDING,
+            "genres": [],
+            "exclude_genres": ["Comedy", "Horror"],
+            "keywords": [],
+            "traits": [],
+            "mentioned_movies": [],
+        }
+        explicit = ai_search.parse_search_intent(
+            "comedy with few laughs",
+            [],
+        )
+
+        intent = ai_search._intent_from(understanding, explicit)
+
+        self.assertEqual(intent.include_themes, ["comedy"])
+        self.assertEqual(intent.exclude_themes, ["horror"])
+        self.assertEqual(intent.target_dimensions["humor"], 30)
+
     def test_deterministic_exclusions_override_model_conflicts(self):
         understanding = {
             **UNDERSTANDING,

@@ -183,12 +183,23 @@ def _intent_from(
         if isinstance(keyword, str)
     ]
     explicit_includes = explicit_intent.include_themes if explicit_intent else []
-    exclude = [
+    model_excludes = [
         genre.casefold()
         for genre in _model_items(understanding.get("exclude_genres"))
         if isinstance(genre, str)
     ]
     explicit_excludes = explicit_intent.exclude_themes if explicit_intent else []
+    # Deterministic parsing is the source of truth for explicit user wording.
+    # A model can mistake a low-intensity genre request such as "comedy with
+    # little humor" for a request to exclude Comedy entirely. Keep explicit
+    # inclusions (and their aliases) ahead of those inferred exclusions while
+    # still preserving unrelated model exclusions and every explicit one.
+    explicit_include_keys = _excluded_theme_keys(explicit_includes)
+    model_excludes = [
+        preference
+        for preference in model_excludes
+        if _term_key(preference) not in explicit_include_keys
+    ]
     model_references = [
         title
         for title in _model_items(understanding.get("mentioned_movies"))
@@ -201,7 +212,7 @@ def _intent_from(
     model_min_year = year(understanding.get("min_year"))
     model_max_year = year(understanding.get("max_year"))
 
-    exclude_themes = _unique_strings(exclude, explicit_excludes, limit=8)
+    exclude_themes = _unique_strings(model_excludes, explicit_excludes, limit=8)
     excluded_theme_keys = _excluded_theme_keys(exclude_themes)
     include_themes = [
         preference

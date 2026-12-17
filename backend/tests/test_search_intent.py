@@ -2445,6 +2445,25 @@ class SearchIntentTests(unittest.TestCase):
                     expected_target,
                 )
 
+    def test_bare_few_is_low_but_a_few_remains_mild(self):
+        cases = (
+            ("few laughs", "humor", 30),
+            ("a few laughs", "humor", 60),
+            ("few twists", "plot_twists", 30),
+            ("a few twists", "plot_twists", 60),
+            ("few fights", "action", 30),
+            ("a few fights", "action", 60),
+        )
+
+        for query, dimension, expected_target in cases:
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+
+                self.assertEqual(
+                    intent.target_dimensions[dimension],
+                    expected_target,
+                )
+
     def test_not_too_much_is_a_soft_preference(self):
         intent = parse_search_intent(
             "A tense thriller with not too much action",

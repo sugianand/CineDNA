@@ -52,7 +52,10 @@ LAUGHTER_TERMS = (
 )
 VIOLENCE_TERMS = ("violence", "violent", "nonviolent")
 GENRE_INTENSITY_RULES = {
-    "comedy": ("humor", ("funny", "humor", "hilarious")),
+    "comedy": (
+        "humor",
+        ("funny", "humor", "hilarious") + LAUGHTER_TERMS,
+    ),
     "romance": ("romance", ("romantic",)),
     "mystery": ("mystery", ("mysterious",)),
 }
@@ -62,7 +65,7 @@ SUSPENSE_TERMS = (
 MILD_PREFIXES = (
     "a little bit of", "a tiny bit of", "a little bit", "a tiny bit",
     "a touch of", "a hint of", "a bit of", "a little", "a bit",
-    "somewhat", "slightly", "mildly", "kind of", "kinda",
+    "a few", "somewhat", "slightly", "mildly", "kind of", "kinda",
 )
 LOW_PREFERENCE_PREFIXES = (
     "not a lot of", "not much", "hardly any", "barely any",
@@ -709,14 +712,16 @@ def _soft_preference_target(query: str, term: str) -> int | None:
         re.escape(prefix).replace(r"\ ", r"\s+")
         for prefix in LOW_PREFERENCE_PREFIXES
     )
-    # The article changes the meaning: "little humor" asks for a low-humor
-    # result, while "a little humor" asks for a mild amount. Keep the bare
-    # quantifier out of LOW_PREFERENCE_PREFIXES so its match cannot consume
-    # the established mild phrase below.
+    # The article changes the meaning: "little humor" and "few laughs" ask
+    # for low amounts, while "a little humor" and "a few laughs" ask for
+    # mild amounts. Keep the bare quantifiers out of LOW_PREFERENCE_PREFIXES
+    # so their matches cannot consume the established mild phrases below.
     bare_little_pattern = rf"(?<!\ba )\blittle\s+{escaped}\b"
+    bare_few_pattern = rf"(?<!\ba )\bfew\s+{escaped}\b"
     if (
         re.search(rf"\b(?:{low_prefix})\s+{escaped}\b", query)
         or re.search(bare_little_pattern, query)
+        or re.search(bare_few_pattern, query)
     ):
         return 30
     mild_prefix = "|".join(

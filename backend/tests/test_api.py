@@ -1425,6 +1425,8 @@ class CineDNAAPITests(unittest.TestCase):
             ("not funny but still a comedy", "comedy", "humor", 10),
             ("comedy without much humor", "comedy", "humor", 30),
             ("comedy with little humor", "comedy", "humor", 30),
+            ("comedy with few laughs", "comedy", "humor", 30),
+            ("comedy with a few laughs", "comedy", "humor", 60),
             ("romance but not romantic", "romance", "romance", 10),
             (
                 "romance with little romantic content",

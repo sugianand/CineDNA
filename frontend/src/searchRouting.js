@@ -95,17 +95,44 @@ export function getIntentHighlights(intent = {}) {
     .forEach((country) => add(`From ${country}`))
   stringValues(intent.excluded_countries)
     .forEach((country) => add(`Not from ${country}`, 'exclude'))
-  stringValues(intent.include_themes)
-    .forEach((theme) => add(titleCase(theme)))
-  stringValues(intent.exclude_themes)
-    .forEach((theme) => add(`No ${titleCase(theme)}`, 'exclude'))
 
-  Object.entries(intent.target_dimensions ?? {})
+  const includedThemeLabels = [
+    ...new Set(stringValues(intent.include_themes).map(titleCase)),
+  ]
+  const excludedThemeLabels = [
+    ...new Set(
+      stringValues(intent.exclude_themes)
+        .map((theme) => `No ${titleCase(theme)}`),
+    ),
+  ]
+  const targetDimensions = Object.entries(intent.target_dimensions ?? {})
     .filter(([, score]) => Number.isFinite(score))
     .sort(([nameA, scoreA], [nameB, scoreB]) => (
       Math.abs(scoreB - 50) - Math.abs(scoreA - 50)
       || nameA.localeCompare(nameB)
     ))
+
+  const availableSlots = Math.max(
+    0,
+    MAX_INTENT_HIGHLIGHTS - highlights.length,
+  )
+  const targetSlots = targetDimensions.length && availableSlots ? 1 : 0
+  const exclusionSlots = Math.min(
+    excludedThemeLabels.length,
+    availableSlots - targetSlots,
+  )
+  const includedThemeSlots = Math.max(
+    0,
+    availableSlots - targetSlots - exclusionSlots,
+  )
+
+  includedThemeLabels
+    .slice(0, includedThemeSlots)
+    .forEach((label) => add(label))
+  excludedThemeLabels
+    .slice(0, exclusionSlots)
+    .forEach((label) => add(label, 'exclude'))
+  targetDimensions
     .forEach(([name, score]) => add(`${titleCase(name)} ${Math.round(score)}`, 'target'))
 
   return highlights

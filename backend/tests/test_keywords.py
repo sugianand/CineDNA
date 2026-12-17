@@ -7,6 +7,24 @@ from app.services import tmdb
 
 
 class KeywordDiscoveryTests(unittest.TestCase):
+    def test_keyword_lookup_skips_malformed_results_and_ids(self):
+        for results in ({"unexpected": "mapping"}, "unexpected", None):
+            with self.subTest(results=results), \
+                 patch("app.services.tmdb._tmdb_get", return_value={"results": results}):
+                tmdb._keyword_id.cache_clear()
+                self.assertIsNone(tmdb._keyword_id("time travel"))
+
+        payload = {"results": [
+            None,
+            {"name": "time travel"},
+            {"id": "123", "name": "time travel"},
+            {"id": True, "name": "time travel"},
+            {"id": 123, "name": " time travel "},
+        ]}
+        tmdb._keyword_id.cache_clear()
+        with patch("app.services.tmdb._tmdb_get", return_value=payload):
+            self.assertEqual(tmdb._keyword_id("time travel"), "123")
+
     def test_non_genre_themes_become_tmdb_keywords_and_tag_results(self):
         tmdb._keyword_id.cache_clear()
         response = MagicMock()

@@ -383,6 +383,13 @@ def _poster_url(value: object) -> str | None:
     return f"{TMDB_IMAGE_BASE}{path}"
 
 
+def _positive_tmdb_id(value: object) -> str | None:
+    """Return TMDB's canonical positive integer ID as a path-safe string."""
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return str(value)
+    return None
+
+
 def _from_tmdb(
     item: dict,
     country_hints: Sequence[str] = (),
@@ -415,7 +422,7 @@ def _from_tmdb(
         dimensions=_dimensions_for(genres, overview, rating),
         summary=overview or "Movie metadata supplied by TMDB.",
         source="tmdb",
-        source_id=str(item.get("id")) if item.get("id") is not None else None,
+        source_id=_positive_tmdb_id(item.get("id")),
         poster_url=poster_url,
     )
 
@@ -426,9 +433,7 @@ def _is_usable_catalog_item(item: dict) -> bool:
     title = _clean_title(item.get("title")) or _clean_title(item.get("original_title"))
     adult = item.get("adult")
     return (
-        isinstance(movie_id, int)
-        and not isinstance(movie_id, bool)
-        and movie_id > 0
+        _positive_tmdb_id(movie_id) is not None
         # TMDB defines this as a boolean. Treat every malformed value as
         # restricted instead of allowing uncertain content through the
         # title, discovery, or shareable-profile paths.
@@ -754,9 +759,16 @@ def _keyword_id(term: str) -> str | None:
     """TMDB keyword id for a theme like "heist" or "time travel"."""
     data = _tmdb_get("/search/keyword", {"query": term})
     wanted = term.casefold().strip()
-    for item in (data or {}).get("results") or []:
-        if isinstance(item, dict) and str(item.get("name", "")).casefold().strip() == wanted:
-            return str(item["id"])
+    results = (data or {}).get("results")
+    if not isinstance(results, list):
+        return None
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        keyword_id = _positive_tmdb_id(item.get("id"))
+        name = _clean_title(item.get("name"))
+        if keyword_id and name and name.casefold() == wanted:
+            return keyword_id
     return None
 
 
@@ -788,17 +800,21 @@ def resolve_tmdb_id(title: str, year: int | None = None) -> str | None:
     if year:
         params["year"] = year
     data = _tmdb_get("/search/movie", params)
-    results = (data or {}).get("results") or []
+    raw_results = (data or {}).get("results")
+    if not isinstance(raw_results, list):
+        return None
+    results = [
+        item for item in raw_results
+        if isinstance(item, dict) and _is_usable_catalog_item(item)
+    ]
     wanted = _normalize_title(title)
     for item in results:
-        if isinstance(item, dict) and wanted in {
+        if wanted in {
             _normalize_title(str(item.get("title") or "")),
             _normalize_title(str(item.get("original_title") or "")),
         }:
-            return str(item.get("id"))
-    if results and isinstance(results[0], dict) and results[0].get("id"):
-        return str(results[0]["id"])
-    return None
+            return _positive_tmdb_id(item.get("id"))
+    return _positive_tmdb_id(results[0].get("id")) if results else None
 
 
 def get_watch_providers(movie_id: str, region: str = "US") -> dict:
@@ -854,7 +870,11 @@ def _cached_lookup(title: str, year: int) -> tuple[str | None, str | None]:
     if year:
         params["year"] = year
     data = _tmdb_get("/search/movie", params)
-    results = [r for r in (data or {}).get("results") or [] if isinstance(r, dict) and r.get("id")]
+    raw_results = (data or {}).get("results")
+    results = [
+        item for item in raw_results
+        if isinstance(item, dict) and _positive_tmdb_id(item.get("id"))
+    ] if isinstance(raw_results, list) else []
     if not results:
         return None, None
     wanted = _normalize_title(title)
@@ -868,7 +888,7 @@ def _cached_lookup(title: str, year: int) -> tuple[str | None, str | None]:
         ),
         results[0],
     )
-    return str(best["id"]), _poster_url(best.get("poster_path"))
+    return _positive_tmdb_id(best.get("id")), _poster_url(best.get("poster_path"))
 
 
 def with_tmdb_artwork(movies: Sequence[MovieDNA]) -> List[MovieDNA]:

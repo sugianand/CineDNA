@@ -10,12 +10,39 @@ from app.services.tmdb import (
     get_watch_providers,
     has_exact_local_title,
     looks_like_title_query,
+    resolve_tmdb_id,
     search_local_movies,
     search_tmdb_movies,
 )
 
 
 class TMDBProfileTests(unittest.TestCase):
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_resolve_tmdb_id_skips_malformed_results_and_ids(self, get):
+        get.return_value = {"results": [
+            {"title": "Coco"},
+            {"id": "354912", "title": "Coco"},
+            {"id": True, "title": "Coco"},
+            {"id": 354912, "title": "Coco"},
+        ]}
+
+        self.assertEqual(resolve_tmdb_id("Coco"), "354912")
+
+        for results in ({"unexpected": "mapping"}, "unexpected", None):
+            with self.subTest(results=results):
+                get.return_value = {"results": results}
+                self.assertIsNone(resolve_tmdb_id("Coco"))
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_resolve_tmdb_id_uses_first_safe_fallback(self, get):
+        get.return_value = {"results": [
+            {"id": 1, "title": "Restricted", "adult": True},
+            {"id": -2, "title": "Invalid"},
+            {"id": 3, "title": "Coco Before Chanel", "adult": False},
+        ]}
+
+        self.assertEqual(resolve_tmdb_id("Coco"), "3")
 
     @patch("app.services.tmdb._tmdb_get")
     def test_watch_providers_skip_malformed_upstream_entries(self, get):

@@ -807,24 +807,35 @@ def get_watch_providers(movie_id: str, region: str = "US") -> dict:
     if not re.fullmatch(r"[0-9]{1,12}", movie_id or "") or not re.fullmatch(r"[A-Z]{2}", region):
         return empty
     data = _tmdb_get(f"/movie/{movie_id}/watch/providers")
-    info = ((data or {}).get("results") or {}).get(region)
+    results = (data or {}).get("results")
+    if not isinstance(results, dict):
+        return empty
+    info = results.get(region)
     if not isinstance(info, dict):
         return empty
     seen: set[str] = set()
     providers = []
     for key, kind in _PROVIDER_KINDS:
-        for item in info.get(key) or []:
-            name = str(item.get("provider_name") or "").strip()
+        items = info.get(key)
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            name = _clean_title(item.get("provider_name"))
             if not name or name in seen:
                 continue
             seen.add(name)
-            logo = item.get("logo_path")
             providers.append({
                 "name": name,
                 "kind": kind,
-                "logo_url": f"{TMDB_LOGO_BASE}{logo}" if isinstance(logo, str) and logo.startswith("/") else None,
+                "logo_url": _image(TMDB_LOGO_BASE, item.get("logo_path")),
             })
-    return {"region": region, "link": info.get("link"), "providers": providers}
+    link = info.get("link")
+    link = link.strip() if isinstance(link, str) else ""
+    if not re.fullmatch(r"https://\S+", link):
+        link = None
+    return {"region": region, "link": link, "providers": providers}
 
 
 # ---------------------------------------------------------------------------

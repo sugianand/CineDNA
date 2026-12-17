@@ -7,6 +7,7 @@ from app.models import MovieDNA, SearchIntent
 from app.services.tmdb import (
     _from_tmdb,
     discover_tmdb_movies,
+    get_watch_providers,
     has_exact_local_title,
     looks_like_title_query,
     search_local_movies,
@@ -15,6 +16,60 @@ from app.services.tmdb import (
 
 
 class TMDBProfileTests(unittest.TestCase):
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_watch_providers_skip_malformed_upstream_entries(self, get):
+        get.return_value = {
+            "results": {
+                "US": {
+                    "link": " https://www.themoviedb.org/movie/42/watch?locale=US ",
+                    "flatrate": [
+                        None,
+                        "invalid",
+                        {"provider_name": ["Invalid"]},
+                        {"provider_name": " Max ", "logo_path": "//invalid.png"},
+                        {"provider_name": "Max", "logo_path": "/duplicate.png"},
+                    ],
+                    "rent": {"provider_name": "Not a list"},
+                    "buy": [
+                        {"provider_name": "Store", "logo_path": "/store.png"},
+                    ],
+                },
+            },
+        }
+
+        result = get_watch_providers("42", "US")
+
+        self.assertEqual(
+            result,
+            {
+                "region": "US",
+                "link": "https://www.themoviedb.org/movie/42/watch?locale=US",
+                "providers": [
+                    {"name": "Max", "kind": "stream", "logo_url": None},
+                    {
+                        "name": "Store",
+                        "kind": "buy",
+                        "logo_url": "https://image.tmdb.org/t/p/w92/store.png",
+                    },
+                ],
+            },
+        )
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_watch_providers_require_mapping_results_and_safe_link(self, get):
+        for payload in (
+            {"results": ["invalid"]},
+            {"results": {"US": ["invalid"]}},
+            {"results": {"US": {"link": "javascript:alert(1)"}}},
+        ):
+            with self.subTest(payload=payload):
+                get.return_value = payload
+
+                self.assertEqual(
+                    get_watch_providers("42", "US"),
+                    {"region": "US", "link": None, "providers": []},
+                )
 
     def test_generated_profiles_only_use_valid_tmdb_poster_paths(self):
         item = {

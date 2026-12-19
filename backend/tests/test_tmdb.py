@@ -9,6 +9,7 @@ from app.services.tmdb import (
     discover_tmdb_movies,
     get_watch_providers,
     has_exact_local_title,
+    lookup_movie,
     looks_like_title_query,
     resolve_tmdb_id,
     search_local_movies,
@@ -17,6 +18,29 @@ from app.services.tmdb import (
 
 
 class TMDBProfileTests(unittest.TestCase):
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_lookup_movie_ignores_malformed_result_collections(self, get):
+        for results in (42, {"unexpected": "mapping"}, "unexpected"):
+            with self.subTest(results=results):
+                lookup_movie.cache_clear()
+                get.return_value = {"results": results}
+
+                self.assertIsNone(lookup_movie("Coco"))
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_lookup_movie_keeps_valid_items_from_mixed_results(self, get):
+        lookup_movie.cache_clear()
+        get.return_value = {"results": [
+            None,
+            "invalid",
+            {"id": 354912, "title": "Coco", "release_date": "2017-10-27"},
+        ]}
+
+        movie = lookup_movie("Coco")
+
+        self.assertIsNotNone(movie)
+        self.assertEqual(movie.source_id, "354912")
 
     @patch("app.services.tmdb._tmdb_get")
     def test_resolve_tmdb_id_skips_malformed_results_and_ids(self, get):

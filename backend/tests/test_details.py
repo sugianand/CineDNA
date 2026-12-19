@@ -129,3 +129,11 @@ class TrendingTests(unittest.TestCase):
             body = TestClient(app).get("/api/trending").json()
         self.assertEqual(body[0]["title"], "Wildwood")
         self.assertTrue(body[0]["poster_url"].endswith("/w.jpg"))
+
+    def test_trending_ignores_malformed_result_collection(self):
+        with patch("app.main.tmdb_is_configured", return_value=True), \
+             patch("app.services.tmdb._tmdb_get", return_value={"results": 42}):
+            response = TestClient(app).get("/api/trending")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [])

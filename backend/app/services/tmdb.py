@@ -1030,10 +1030,10 @@ def trending_movies(limit: int = 12) -> List[MovieDNA]:
     """This week's trending movies on TMDB, as CineDNA profiles."""
     data = _tmdb_get("/trending/movie/week", {"language": "en-US"})
     movies: List[MovieDNA] = []
-    for item in (data or {}).get("results") or []:
+    for item in _dict_items((data or {}).get("results")):
         if len(movies) >= limit:
             break
-        if not isinstance(item, dict) or not _is_usable_catalog_item(item):
+        if not _is_usable_catalog_item(item):
             continue
         try:
             movies.append(_from_tmdb(item))
@@ -1049,7 +1049,7 @@ def lookup_movie(title: str, year: int | None = None) -> MovieDNA | None:
     if year:
         params["year"] = year
     data = _tmdb_get("/search/movie", params)
-    results = [r for r in (data or {}).get("results") or [] if isinstance(r, dict)]
+    results = _dict_items((data or {}).get("results"))
     if not results and year:
         return lookup_movie(title, None)
     wanted = _normalize_title(title)

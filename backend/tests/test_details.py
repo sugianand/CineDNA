@@ -16,9 +16,18 @@ class DetailsTests(unittest.TestCase):
         with patch("app.main.tmdb_is_configured", return_value=False):
             self.assertEqual(self.client.get("/api/details", params={"title": "Coco"}).json(), {"available": False})
 
+    def test_details_reject_non_object_payload(self):
+        tmdb.get_movie_details.cache_clear()
+
+        with patch("app.services.tmdb._tmdb_get", return_value=["not", "an", "object"]):
+            self.assertIsNone(tmdb.get_movie_details("42"))
+
     def test_details_parses_cast_crew_and_trailer(self):
         payload = {
             "id": 354912, "title": "Coco", "runtime": 105, "vote_average": 8.2, "vote_count": 20000,
+            "tagline": "The celebration of a lifetime", "overview": "A family story.",
+            "release_date": "2017-10-27", "budget": 175000000, "revenue": 807800000,
+            "homepage": "https://www.pixar.com/feature-films/coco", "imdb_id": "tt2380307",
             "genres": [{"name": "Animation"}], "poster_path": "/p.jpg", "backdrop_path": "/b.jpg",
             "credits": {
                 "cast": [{"name": "Anthony Gonzalez", "character": "Miguel", "profile_path": "/a.jpg"}],
@@ -36,12 +45,26 @@ class DetailsTests(unittest.TestCase):
         self.assertEqual(details["trailer_youtube_key"], "Ga6RYejo6Hk")
         self.assertEqual(details["certification"], "PG")
         self.assertEqual(details["runtime"], 105)
+        self.assertEqual(details["release_date"], "2017-10-27")
+        self.assertEqual(details["budget"], 175000000)
+        self.assertEqual(details["revenue"], 807800000)
+        self.assertEqual(details["homepage"], "https://www.pixar.com/feature-films/coco")
+        self.assertEqual(details["imdb_id"], "tt2380307")
 
-    def test_details_ignore_malformed_nested_payloads(self):
+    def test_details_ignore_malformed_fields(self):
         payload = {
-            "id": 42,
-            "title": "Malformed Details",
+            "id": {"unexpected": "object"},
+            "title": {"unexpected": "object"},
+            "tagline": ["not", "text"],
+            "overview": {"unexpected": "object"},
+            "release_date": "2024-02-30",
+            "runtime": {"unexpected": "object"},
             "vote_average": "not-a-number",
+            "vote_count": ["not", "a", "count"],
+            "budget": "1000000",
+            "revenue": -1,
+            "homepage": "javascript:alert(1)",
+            "imdb_id": "../invalid",
             "credits": ["not-an-object"],
             "videos": ["not-an-object"],
             "release_dates": ["not-an-object"],
@@ -58,6 +81,17 @@ class DetailsTests(unittest.TestCase):
         self.assertIsNone(details["trailer_youtube_key"])
         self.assertIsNone(details["certification"])
         self.assertIsNone(details["rating"])
+        self.assertEqual(details["tmdb_id"], "42")
+        self.assertIsNone(details["title"])
+        self.assertIsNone(details["tagline"])
+        self.assertIsNone(details["overview"])
+        self.assertIsNone(details["release_date"])
+        self.assertIsNone(details["runtime"])
+        self.assertEqual(details["vote_count"], 0)
+        self.assertIsNone(details["budget"])
+        self.assertIsNone(details["revenue"])
+        self.assertIsNone(details["homepage"])
+        self.assertIsNone(details["imdb_id"])
         self.assertEqual(details["genres"], [])
         self.assertEqual(details["languages"], [])
 

@@ -7,6 +7,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from math import isfinite
 from typing import Dict, List, Sequence
+from urllib.parse import urlparse
 
 import httpx
 from functools import lru_cache
@@ -367,6 +368,56 @@ def _clean_title(value: object) -> str | None:
         return None
     title = value.strip()
     return title or None
+
+
+def _positive_int(value: object) -> int | None:
+    """Return a positive integer without accepting booleans or numeric text."""
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return None
+
+
+def _nonnegative_int(value: object) -> int:
+    """Return a non-negative integer, defaulting malformed counts to zero."""
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return 0
+
+
+def _iso_date(value: object) -> str | None:
+    """Keep only real ISO calendar dates suitable for public rendering."""
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return None
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return None
+    return value
+
+
+def _http_url(value: object) -> str | None:
+    """Keep absolute HTTP(S) links without embedded credentials."""
+    url = _clean_title(value)
+    if not url or any(character.isspace() for character in url):
+        return None
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+    except ValueError:
+        return None
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not hostname
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        return None
+    return url
+
+
+def _imdb_id(value: object) -> str | None:
+    """Return a path-safe IMDb title identifier."""
+    return value if isinstance(value, str) and re.fullmatch(r"tt\d{7,10}", value) else None
 
 
 def _poster_url(value: object) -> str | None:
@@ -931,7 +982,7 @@ def get_movie_details(movie_id: str) -> dict | None:
         f"/movie/{movie_id}",
         {"language": "en-US", "append_to_response": "credits,videos,release_dates"},
     )
-    if not item:
+    if not isinstance(item, dict) or not item:
         return None
 
     credits = item.get("credits")
@@ -994,14 +1045,14 @@ def get_movie_details(movie_id: str) -> dict | None:
             break
 
     return {
-        "tmdb_id": str(item.get("id")),
-        "title": item.get("title"),
-        "tagline": item.get("tagline") or None,
-        "overview": item.get("overview") or None,
-        "release_date": item.get("release_date") or None,
-        "runtime": item.get("runtime") or None,
+        "tmdb_id": _positive_tmdb_id(item.get("id")) or movie_id,
+        "title": _clean_title(item.get("title")),
+        "tagline": _clean_title(item.get("tagline")),
+        "overview": _clean_title(item.get("overview")),
+        "release_date": _iso_date(item.get("release_date")),
+        "runtime": _positive_int(item.get("runtime")),
         "rating": round(_rating(item.get("vote_average")), 1) or None,
-        "vote_count": item.get("vote_count") or 0,
+        "vote_count": _nonnegative_int(item.get("vote_count")),
         "certification": certification,
         "genres": [
             name for genre in _dict_items(item.get("genres"))
@@ -1011,8 +1062,8 @@ def get_movie_details(movie_id: str) -> dict | None:
             name for language in _dict_items(item.get("spoken_languages"))
             if (name := _clean_title(language.get("english_name")))
         ][:3],
-        "budget": item.get("budget") or None,
-        "revenue": item.get("revenue") or None,
+        "budget": _positive_int(item.get("budget")),
+        "revenue": _positive_int(item.get("revenue")),
         "poster_url": _image(TMDB_IMAGE_BASE, item.get("poster_path")),
         "backdrop_url": _image(TMDB_BACKDROP_BASE, item.get("backdrop_path")),
         "directors": directors,
@@ -1021,8 +1072,8 @@ def get_movie_details(movie_id: str) -> dict | None:
         "cinematographer": cinematographer,
         "cast": cast,
         "trailer_youtube_key": trailer.get("key") if trailer else None,
-        "homepage": item.get("homepage") or None,
-        "imdb_id": item.get("imdb_id") or None,
+        "homepage": _http_url(item.get("homepage")),
+        "imdb_id": _imdb_id(item.get("imdb_id")),
     }
 
 

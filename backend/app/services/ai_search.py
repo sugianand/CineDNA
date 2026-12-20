@@ -332,8 +332,18 @@ specific to the movie. No spoilers."""
         if not isinstance(row, dict):
             continue
         idx, fit = row.get("id"), row.get("fit")
-        if isinstance(idx, int) and 0 <= idx < len(movies) and _is_score(fit):
-            scores[idx] = (max(0, min(100, int(fit))), str(row.get("why") or "")[:200])
+        if (
+            isinstance(idx, int)
+            and not isinstance(idx, bool)
+            and 0 <= idx < len(movies)
+            and _is_score(fit)
+        ):
+            normalized_fit = max(0, min(100, int(fit)))
+            reason = row.get("why")
+            normalized_reason = reason.strip()[:200] if isinstance(reason, str) else ""
+            previous = scores.get(idx)
+            if previous is None or normalized_fit > previous[0]:
+                scores[idx] = (normalized_fit, normalized_reason)
     return scores or None
 
 

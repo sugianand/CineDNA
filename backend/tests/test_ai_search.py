@@ -67,6 +67,30 @@ class AiSearchTests(unittest.TestCase):
             {0: (93, "Charming crew pulls off a slick casino job.")},
         )
 
+    def test_rerank_rejects_boolean_ids_and_keeps_best_duplicate(self):
+        candidates = [
+            _movie("Ocean's Eleven", 2001),
+            _movie("Logan Lucky", 2017),
+        ]
+        with patch(
+            "app.services.ai_search.generate_json",
+            return_value=[
+                {"id": True, "fit": 99, "why": "Wrong candidate."},
+                {"id": 0, "fit": 90, "why": {"unexpected": "object"}},
+                {"id": 0, "fit": 20, "why": "Lower duplicate."},
+                {"id": 1, "fit": 85, "why": "  Goofy small-town heist.  "},
+            ],
+        ):
+            scores = ai_search.rerank("funny heist", candidates)
+
+        self.assertEqual(
+            scores,
+            {
+                0: (90, ""),
+                1: (85, "Goofy small-town heist."),
+            },
+        )
+
     def test_blank_or_invalid_numbers_are_skipped_instead_of_crashing(self):
         understanding = {**UNDERSTANDING, "traits": [
             {"name": "humor", "value": 80},

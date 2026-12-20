@@ -1,6 +1,7 @@
 import os
 import unittest
 import unittest.mock
+from threading import Event
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -172,6 +173,32 @@ class AiSearchTests(unittest.TestCase):
             [movie.title for movie in candidates],
             ["Coco", "Logan Lucky"],
         )
+
+    def test_gather_overlaps_discovery_with_suggestion_lookups(self):
+        discovery_started = Event()
+        candidate = _movie("Coco", 2017)
+
+        def discover(*_args):
+            discovery_started.set()
+            return []
+
+        def lookup(*_args):
+            if not discovery_started.wait(timeout=1):
+                raise AssertionError("discovery did not start before lookup completed")
+            return candidate
+
+        with patch(
+            "app.services.tmdb.lookup_movie", side_effect=lookup
+        ), patch(
+            "app.services.tmdb.discover_tmdb_movies", side_effect=discover
+        ):
+            candidates = ai_search.gather(
+                {**UNDERSTANDING, "suggestions": [{"title": "Coco", "year": 2017}]},
+                ai_search._intent_from(UNDERSTANDING),
+                [],
+            )
+
+        self.assertEqual(candidates, [candidate])
 
     def test_gather_enforces_exclusions_and_release_bounds_before_reranking(self):
         understanding = {

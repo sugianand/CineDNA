@@ -308,11 +308,11 @@ def _key(movie: MovieDNA) -> tuple[str, int]:
 def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA]) -> List[MovieDNA]:
     suggestions = _model_suggestions(understanding.get("suggestions"))
     with ThreadPoolExecutor(max_workers=10) as pool:
+        discovery = pool.submit(tmdb.discover_tmdb_movies, intent, 20)
         looked_up = list(pool.map(
             lambda suggestion: tmdb.lookup_movie(*suggestion),
             suggestions,
         ))
-        discovery = pool.submit(tmdb.discover_tmdb_movies, intent, 20)
         discovered = discovery.result()
 
     rule_ranked = [movie for movie, _ in rank_movies(list(catalog), intent, 8)]

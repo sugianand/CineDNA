@@ -1146,8 +1146,7 @@ def trending_movies(limit: int = 12) -> List[MovieDNA]:
     return movies
 
 
-@lru_cache(maxsize=1024)
-def lookup_movie(title: str, year: int | None = None) -> MovieDNA | None:
+def _lookup_movie_uncached(title: str, year: int | None = None) -> MovieDNA | None:
     """Find one specific movie on TMDB by title (and year) as a CineDNA profile."""
     params = {"query": title, "include_adult": "false", "language": "en-US"}
     if year:
@@ -1183,3 +1182,30 @@ def lookup_movie(title: str, year: int | None = None) -> MovieDNA | None:
         except (TypeError, ValueError):
             continue
     return None
+
+
+class _LookupMovieMiss(Exception):
+    """Keep optional TMDB misses out of the successful lookup cache."""
+
+
+@lru_cache(maxsize=1024)
+def _cached_lookup_movie(title: str, year: int | None = None) -> MovieDNA:
+    movie = _lookup_movie_uncached(title, year)
+    if movie is None:
+        # functools does not cache raised exceptions, so a transient timeout
+        # or empty response can be retried on the next request.
+        raise _LookupMovieMiss
+    return movie
+
+
+def lookup_movie(title: str, year: int | None = None) -> MovieDNA | None:
+    """Find one specific movie while caching only successful TMDB responses."""
+    try:
+        return _cached_lookup_movie(title, year)
+    except _LookupMovieMiss:
+        return None
+
+
+# Preserve the cache controls used by tests and operational maintenance.
+lookup_movie.cache_clear = _cached_lookup_movie.cache_clear
+lookup_movie.cache_info = _cached_lookup_movie.cache_info

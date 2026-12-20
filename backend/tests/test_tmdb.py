@@ -69,6 +69,24 @@ class TMDBProfileTests(unittest.TestCase):
         self.assertIsNone(lookup_movie("Dune", 2021))
 
     @patch("app.services.tmdb._tmdb_get")
+    def test_lookup_movie_retries_transient_misses_but_caches_success(self, get):
+        lookup_movie.cache_clear()
+        get.side_effect = [
+            None,
+            {"results": [
+                {"id": 354912, "title": "Coco", "release_date": "2017-10-27"},
+            ]},
+        ]
+
+        self.assertIsNone(lookup_movie("Coco"))
+        movie = lookup_movie("Coco")
+        cached = lookup_movie("Coco")
+
+        self.assertIsNotNone(movie)
+        self.assertIs(cached, movie)
+        self.assertEqual(get.call_count, 2)
+
+    @patch("app.services.tmdb._tmdb_get")
     def test_resolve_tmdb_id_skips_malformed_results_and_ids(self, get):
         get.return_value = {"results": [
             {"title": "Coco"},

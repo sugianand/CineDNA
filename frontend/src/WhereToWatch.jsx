@@ -1,6 +1,23 @@
 import { useEffect, useState } from 'react'
+import { parseWatchProviderResponse } from './watchProviders.js'
 
 const KIND_LABEL = { stream: 'Stream', free: 'Free', rent: 'Rent', buy: 'Buy' }
+
+function WatchChip({ provider, link }) {
+  const contents = (
+    <>
+      {provider.logo_url && <img src={provider.logo_url} alt="" width="28" height="28" loading="lazy" />}
+      <span className="watch-name">{provider.name}</span>
+      <span className="watch-kind">{KIND_LABEL[provider.kind]}</span>
+    </>
+  )
+  const className = `watch-chip watch-${provider.kind}`
+  return link ? (
+    <a href={link} target="_blank" rel="noreferrer" className={className}>{contents}</a>
+  ) : (
+    <span className={className}>{contents}</span>
+  )
+}
 
 export default function WhereToWatch({ api, movie }) {
   const [state, setState] = useState({ status: 'loading', data: null })
@@ -13,7 +30,11 @@ export default function WhereToWatch({ api, movie }) {
     setState({ status: 'loading', data: null })
     fetch(`${api}/api/providers?${params}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
-      .then((data) => setState({ status: 'done', data }))
+      .then((payload) => {
+        const data = parseWatchProviderResponse(payload)
+        if (!data) throw new Error('Invalid provider response')
+        setState({ status: 'done', data })
+      })
       .catch((error) => {
         if (error?.name !== 'AbortError') setState({ status: 'error', data: null })
       })
@@ -38,11 +59,7 @@ export default function WhereToWatch({ api, movie }) {
         <ul className="watch-list">
           {data.providers.map((p) => (
             <li key={p.name}>
-              <a href={data.link || '#'} target="_blank" rel="noreferrer" className={`watch-chip watch-${p.kind}`}>
-                {p.logo_url && <img src={p.logo_url} alt="" width="28" height="28" loading="lazy" />}
-                <span className="watch-name">{p.name}</span>
-                <span className="watch-kind">{KIND_LABEL[p.kind]}</span>
-              </a>
+              <WatchChip provider={p} link={data.link} />
             </li>
           ))}
         </ul>

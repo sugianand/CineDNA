@@ -324,7 +324,12 @@ def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA
             _lookup_suggestion,
             suggestions,
         ))
-        discovered = discovery.result()
+        try:
+            discovered = discovery.result()
+        except Exception:
+            # Discovery is an optional expansion source. Preserve successful
+            # title lookups and curated fallbacks if its worker fails.
+            discovered = []
 
     rule_ranked = [movie for movie, _ in rank_movies(list(catalog), intent, 8)]
 

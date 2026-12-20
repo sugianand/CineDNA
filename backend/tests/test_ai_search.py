@@ -233,6 +233,33 @@ class AiSearchTests(unittest.TestCase):
             ["Valid Suggestion", "Discovered Movie", "Catalog Fallback"],
         )
 
+    def test_gather_keeps_other_candidates_when_discovery_fails(self):
+        valid = _movie("Valid Suggestion", 2017)
+        catalog_movie = _movie("Catalog Fallback", 2019)
+        understanding = {
+            **UNDERSTANDING,
+            "suggestions": [
+                {"title": "Valid Suggestion", "year": 2017},
+            ],
+        }
+
+        with patch(
+            "app.services.tmdb.lookup_movie", return_value=valid
+        ), patch(
+            "app.services.tmdb.discover_tmdb_movies",
+            side_effect=RuntimeError("unexpected discovery failure"),
+        ):
+            candidates = ai_search.gather(
+                understanding,
+                ai_search._intent_from(understanding),
+                [catalog_movie],
+            )
+
+        self.assertEqual(
+            [movie.title for movie in candidates],
+            ["Valid Suggestion", "Catalog Fallback"],
+        )
+
     def test_gather_enforces_exclusions_and_release_bounds_before_reranking(self):
         understanding = {
             **UNDERSTANDING,

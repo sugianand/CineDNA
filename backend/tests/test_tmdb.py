@@ -109,6 +109,43 @@ class TMDBProfileTests(unittest.TestCase):
         )
 
     @patch("app.services.tmdb._tmdb_get")
+    def test_watch_providers_normalize_and_dedupe_names(self, get):
+        get.return_value = {
+            "results": {
+                "US": {
+                    "flatrate": [
+                        {
+                            "provider_name": "  Apple   TV+\n",
+                            "logo_path": "/apple.png",
+                        },
+                    ],
+                    "rent": [
+                        {
+                            "provider_name": "apple tv+",
+                            "logo_path": "/duplicate.png",
+                        },
+                    ],
+                    "buy": [
+                        {"provider_name": "x" * 101, "logo_path": "/long.png"},
+                    ],
+                },
+            },
+        }
+
+        result = get_watch_providers("42", "US")
+
+        self.assertEqual(
+            result["providers"],
+            [
+                {
+                    "name": "Apple TV+",
+                    "kind": "stream",
+                    "logo_url": "https://image.tmdb.org/t/p/w92/apple.png",
+                },
+            ],
+        )
+
+    @patch("app.services.tmdb._tmdb_get")
     def test_watch_providers_require_mapping_results_and_safe_link(self, get):
         for payload in (
             {"results": ["invalid"]},

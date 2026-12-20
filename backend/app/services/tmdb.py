@@ -916,10 +916,16 @@ def get_watch_providers(movie_id: str, region: str = "US") -> dict:
         for item in items:
             if not isinstance(item, dict):
                 continue
-            name = _clean_title(item.get("provider_name"))
-            if not name or name in seen:
+            raw_name = _clean_title(item.get("provider_name"))
+            if not raw_name:
                 continue
-            seen.add(name)
+            name = " ".join(raw_name.split())
+            if not name or len(name) > 100:
+                continue
+            identity = name.casefold()
+            if identity in seen:
+                continue
+            seen.add(identity)
             providers.append({
                 "name": name,
                 "kind": kind,

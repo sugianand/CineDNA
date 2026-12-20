@@ -1025,8 +1025,7 @@ def _dict_items(value: object) -> list[dict]:
     return [item for item in value if isinstance(item, dict)]
 
 
-@lru_cache(maxsize=256)
-def get_movie_details(movie_id: str) -> dict | None:
+def _get_movie_details_uncached(movie_id: str) -> dict | None:
     """Everything a movie page needs: cast, crew, runtime, trailer, rating."""
     canonical_id = normalize_tmdb_id(movie_id)
     if canonical_id is None:
@@ -1128,6 +1127,33 @@ def get_movie_details(movie_id: str) -> dict | None:
         "homepage": _http_url(item.get("homepage")),
         "imdb_id": _imdb_id(item.get("imdb_id")),
     }
+
+
+class _MovieDetailsMiss(Exception):
+    """Keep optional TMDB detail misses out of the successful cache."""
+
+
+@lru_cache(maxsize=256)
+def _cached_movie_details(movie_id: str) -> dict:
+    details = _get_movie_details_uncached(movie_id)
+    if details is None:
+        # functools does not cache raised exceptions, so transient empty or
+        # failed upstream responses remain retryable.
+        raise _MovieDetailsMiss
+    return details
+
+
+def get_movie_details(movie_id: str) -> dict | None:
+    """Return movie-page details while caching only successful responses."""
+    try:
+        return _cached_movie_details(movie_id)
+    except _MovieDetailsMiss:
+        return None
+
+
+# Preserve cache controls used by tests and operational maintenance.
+get_movie_details.cache_clear = _cached_movie_details.cache_clear
+get_movie_details.cache_info = _cached_movie_details.cache_info
 
 
 def trending_movies(limit: int = 12) -> List[MovieDNA]:

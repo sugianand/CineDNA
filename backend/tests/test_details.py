@@ -22,6 +22,21 @@ class DetailsTests(unittest.TestCase):
         with patch("app.services.tmdb._tmdb_get", return_value=["not", "an", "object"]):
             self.assertIsNone(tmdb.get_movie_details("42"))
 
+    def test_details_retry_transient_misses_but_cache_success(self):
+        tmdb.get_movie_details.cache_clear()
+        with patch(
+            "app.services.tmdb._tmdb_get",
+            side_effect=[None, {"id": 42, "title": "Recovered Movie"}],
+        ) as get:
+            self.assertIsNone(tmdb.get_movie_details("42"))
+            details = tmdb.get_movie_details("42")
+            cached = tmdb.get_movie_details("42")
+
+        self.assertIsNotNone(details)
+        self.assertEqual(details["title"], "Recovered Movie")
+        self.assertIs(cached, details)
+        self.assertEqual(get.call_count, 2)
+
     def test_invalid_source_id_falls_back_to_title(self):
         with patch("app.main.tmdb_is_configured", return_value=True), patch(
             "app.main.resolve_tmdb_id", return_value="42"

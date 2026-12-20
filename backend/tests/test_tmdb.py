@@ -70,6 +70,24 @@ class TMDBProfileTests(unittest.TestCase):
         self.assertEqual(resolve_tmdb_id("Coco"), "3")
 
     @patch("app.services.tmdb._tmdb_get")
+    def test_resolve_tmdb_id_disambiguates_remakes_by_year(self, get):
+        get.return_value = {"results": [
+            {"id": 841, "title": "Dune", "release_date": "1984-12-14"},
+            {"id": 438631, "title": "Dune", "release_date": "2021-09-15"},
+        ]}
+
+        self.assertEqual(resolve_tmdb_id("Dune", 2021), "438631")
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_resolve_tmdb_id_rejects_conflicting_remake_years(self, get):
+        get.return_value = {"results": [
+            {"id": 841, "title": "Dune", "release_date": "1984-12-14"},
+            {"id": 438631, "title": "Dune", "release_date": "2021-09-15"},
+        ]}
+
+        self.assertIsNone(resolve_tmdb_id("Dune", 2000))
+
+    @patch("app.services.tmdb._tmdb_get")
     def test_watch_providers_skip_malformed_upstream_entries(self, get):
         get.return_value = {
             "results": {

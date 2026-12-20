@@ -885,12 +885,26 @@ def resolve_tmdb_id(title: str, year: int | None = None) -> str | None:
         if isinstance(item, dict) and _is_usable_catalog_item(item)
     ]
     wanted = _normalize_title(title)
-    for item in results:
+    matches = [
+        item for item in results
         if wanted in {
             _normalize_title(str(item.get("title") or "")),
             _normalize_title(str(item.get("original_title") or "")),
-        }:
-            return _positive_tmdb_id(item.get("id"))
+        }
+    ]
+    if matches:
+        if year:
+            matching_year = next(
+                (item for item in matches if _release_year(item.get("release_date")) == year),
+                None,
+            )
+            unknown_year = next(
+                (item for item in matches if _release_year(item.get("release_date")) == 0),
+                None,
+            )
+            best = matching_year or unknown_year
+            return _positive_tmdb_id(best.get("id")) if best else None
+        return _positive_tmdb_id(matches[0].get("id"))
     return _positive_tmdb_id(results[0].get("id")) if results else None
 
 

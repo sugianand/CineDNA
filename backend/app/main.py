@@ -28,6 +28,7 @@ from app.services.tmdb import (
     has_exact_local_title,
     looks_like_title_query,
     matches_full_title,
+    normalize_tmdb_id,
     search_local_movies,
     search_tmdb_movies,
     title_match_score,
@@ -180,7 +181,7 @@ def movie_details(
     """Cast, crew, runtime, trailer and artwork for one movie."""
     if not tmdb_is_configured():
         return {"available": False}
-    movie_id = source_id if source_id and source_id.isdigit() else None
+    movie_id = normalize_tmdb_id(source_id)
     if movie_id is None and title.strip():
         movie_id = resolve_tmdb_id(title.strip(), year)
     details = get_movie_details(movie_id) if movie_id else None
@@ -200,7 +201,7 @@ def watch_providers(
     region = region.upper()
     if not tmdb_is_configured():
         return {"region": region, "link": None, "providers": [], "available": False}
-    movie_id = source_id if source_id and source_id.isdigit() else None
+    movie_id = normalize_tmdb_id(source_id)
     if movie_id is None and title.strip():
         movie_id = resolve_tmdb_id(title.strip(), year)
     if movie_id is None:

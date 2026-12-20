@@ -22,6 +22,20 @@ class DetailsTests(unittest.TestCase):
         with patch("app.services.tmdb._tmdb_get", return_value=["not", "an", "object"]):
             self.assertIsNone(tmdb.get_movie_details("42"))
 
+    def test_invalid_source_id_falls_back_to_title(self):
+        with patch("app.main.tmdb_is_configured", return_value=True), patch(
+            "app.main.resolve_tmdb_id", return_value="42"
+        ) as resolve, patch(
+            "app.main.get_movie_details", return_value={"tmdb_id": "42"}
+        ) as details:
+            response = self.client.get(
+                "/api/details", params={"title": "Movie", "source_id": "0"}
+            )
+
+        self.assertEqual(response.json()["tmdb_id"], "42")
+        resolve.assert_called_once_with("Movie", None)
+        details.assert_called_once_with("42")
+
     def test_details_parses_cast_crew_and_trailer(self):
         payload = {
             "id": 354912, "title": "Coco", "runtime": 105, "vote_average": 8.2, "vote_count": 20000,

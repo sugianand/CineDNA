@@ -460,6 +460,14 @@ def _positive_tmdb_id(value: object) -> str | None:
     return None
 
 
+def normalize_tmdb_id(value: object) -> str | None:
+    """Return a canonical positive TMDB ID from an untrusted path value."""
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,12}", value):
+        return None
+    movie_id = int(value)
+    return str(movie_id) if movie_id > 0 else None
+
+
 def _from_tmdb(
     item: dict,
     country_hints: Sequence[str] = (),
@@ -579,14 +587,13 @@ def get_tmdb_movie(movie_id: str) -> MovieDNA | None:
     # TMDB IDs are ASCII decimal path components. ``str.isdecimal`` also
     # accepts Unicode digits, which can be converted by ``int`` but produce a
     # different, non-canonical URL when interpolated below.
-    if not token or not re.fullmatch(r"[0-9]{1,12}", movie_id):
+    canonical_id = normalize_tmdb_id(movie_id)
+    if not token or canonical_id is None:
         return None
-    requested_id = int(movie_id)
-    if requested_id <= 0:
-        return None
+    requested_id = int(canonical_id)
     try:
         response = httpx.get(
-            f"{TMDB_API_URL}/movie/{movie_id}",
+            f"{TMDB_API_URL}/movie/{canonical_id}",
             params={"language": "en-US"},
             headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
             timeout=6.0,
@@ -890,9 +897,10 @@ def resolve_tmdb_id(title: str, year: int | None = None) -> str | None:
 def get_watch_providers(movie_id: str, region: str = "US") -> dict:
     """Where a movie can be streamed, rented or bought (JustWatch data via TMDB)."""
     empty = {"region": region, "link": None, "providers": []}
-    if not re.fullmatch(r"[0-9]{1,12}", movie_id or "") or not re.fullmatch(r"[A-Z]{2}", region):
+    canonical_id = normalize_tmdb_id(movie_id)
+    if canonical_id is None or not re.fullmatch(r"[A-Z]{2}", region):
         return empty
-    data = _tmdb_get(f"/movie/{movie_id}/watch/providers")
+    data = _tmdb_get(f"/movie/{canonical_id}/watch/providers")
     results = (data or {}).get("results")
     if not isinstance(results, dict):
         return empty
@@ -992,10 +1000,11 @@ def _dict_items(value: object) -> list[dict]:
 @lru_cache(maxsize=256)
 def get_movie_details(movie_id: str) -> dict | None:
     """Everything a movie page needs: cast, crew, runtime, trailer, rating."""
-    if not re.fullmatch(r"[0-9]{1,12}", movie_id or ""):
+    canonical_id = normalize_tmdb_id(movie_id)
+    if canonical_id is None:
         return None
     item = _tmdb_get(
-        f"/movie/{movie_id}",
+        f"/movie/{canonical_id}",
         {"language": "en-US", "append_to_response": "credits,videos,release_dates"},
     )
     if not isinstance(item, dict) or not item:
@@ -1061,7 +1070,7 @@ def get_movie_details(movie_id: str) -> dict | None:
             break
 
     return {
-        "tmdb_id": _positive_tmdb_id(item.get("id")) or movie_id,
+        "tmdb_id": _positive_tmdb_id(item.get("id")) or canonical_id,
         "title": _clean_title(item.get("title")),
         "tagline": _clean_title(item.get("tagline")),
         "overview": _clean_title(item.get("overview")),

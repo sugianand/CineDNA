@@ -27,6 +27,22 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(body["providers"][0]["name"], "Max")
         self.assertTrue(body["available"])
 
+    def test_unicode_source_id_falls_back_to_title(self):
+        payload = {"region": "US", "link": None, "providers": []}
+        with patch("app.main.tmdb_is_configured", return_value=True), patch(
+            "app.main.resolve_tmdb_id", return_value="42"
+        ) as resolve, patch(
+            "app.main.get_watch_providers", return_value=payload
+        ) as providers:
+            response = self.client.get(
+                "/api/providers",
+                params={"title": "Movie", "source_id": "\u0664\u0662"},
+            )
+
+        self.assertTrue(response.json()["available"])
+        resolve.assert_called_once_with("Movie", None)
+        providers.assert_called_once_with("42", "US")
+
 
 if __name__ == "__main__":
     unittest.main()

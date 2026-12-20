@@ -7,6 +7,7 @@ from app.models import MovieDNA, SearchIntent
 from app.services.tmdb import (
     _from_tmdb,
     discover_tmdb_movies,
+    get_movie_details,
     get_watch_providers,
     has_exact_local_title,
     lookup_movie,
@@ -151,6 +152,21 @@ class TMDBProfileTests(unittest.TestCase):
             get_watch_providers("42", "US")["link"],
             "https://themoviedb.org/movie/42/watch?locale=US",
         )
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_tmdb_resource_ids_are_positive_ascii_and_canonical(self, get):
+        for invalid_id in ("0", "\u0664\u0662", "-1", "42/path"):
+            with self.subTest(invalid_id=invalid_id):
+                self.assertEqual(
+                    get_watch_providers(invalid_id),
+                    {"region": "US", "link": None, "providers": []},
+                )
+                self.assertIsNone(get_movie_details(invalid_id))
+        get.assert_not_called()
+
+        get.return_value = {"results": {}}
+        get_watch_providers("00042")
+        get.assert_called_once_with("/movie/42/watch/providers")
 
     def test_generated_profiles_only_use_valid_tmdb_poster_paths(self):
         item = {

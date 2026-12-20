@@ -1153,19 +1153,33 @@ def lookup_movie(title: str, year: int | None = None) -> MovieDNA | None:
     if year:
         params["year"] = year
     data = _tmdb_get("/search/movie", params)
-    results = _dict_items((data or {}).get("results"))
+    results = [
+        item for item in _dict_items((data or {}).get("results"))
+        if _is_usable_catalog_item(item)
+    ]
     if not results and year:
-        return lookup_movie(title, None)
+        fallback = lookup_movie(title, None)
+        return fallback if fallback and fallback.year in {0, year} else None
     wanted = _normalize_title(title)
     exact = [
         r for r in results
         if wanted in {_normalize_title(str(r.get("title") or "")), _normalize_title(str(r.get("original_title") or ""))}
     ]
+    if exact and year:
+        matching_year = [
+            item for item in exact
+            if _release_year(item.get("release_date")) == year
+        ]
+        unknown_year = [
+            item for item in exact
+            if _release_year(item.get("release_date")) == 0
+        ]
+        exact = matching_year or unknown_year
+        if not exact:
+            return None
     for item in exact or results[:1]:
-        if not _is_usable_catalog_item(item):
-            continue
         try:
             return _from_tmdb(item)
         except (TypeError, ValueError):
-            return None
+            continue
     return None

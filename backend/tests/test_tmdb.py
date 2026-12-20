@@ -44,6 +44,31 @@ class TMDBProfileTests(unittest.TestCase):
         self.assertEqual(movie.source_id, "354912")
 
     @patch("app.services.tmdb._tmdb_get")
+    def test_lookup_movie_disambiguates_remakes_by_year(self, get):
+        lookup_movie.cache_clear()
+        get.return_value = {"results": [
+            {"id": 841, "title": "Dune", "release_date": "1984-12-14"},
+            {"id": 438631, "title": "Dune", "release_date": "2021-09-15"},
+        ]}
+
+        movie = lookup_movie("Dune", 2021)
+
+        self.assertIsNotNone(movie)
+        self.assertEqual(movie.source_id, "438631")
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_lookup_movie_rejects_wrong_year_fallback(self, get):
+        lookup_movie.cache_clear()
+        get.side_effect = [
+            {"results": []},
+            {"results": [
+                {"id": 841, "title": "Dune", "release_date": "1984-12-14"},
+            ]},
+        ]
+
+        self.assertIsNone(lookup_movie("Dune", 2021))
+
+    @patch("app.services.tmdb._tmdb_get")
     def test_resolve_tmdb_id_skips_malformed_results_and_ids(self, get):
         get.return_value = {"results": [
             {"title": "Coco"},

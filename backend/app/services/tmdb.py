@@ -958,9 +958,8 @@ TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
 TMDB_PROFILE_BASE = "https://image.tmdb.org/t/p/w185"
 
 
-@lru_cache(maxsize=512)
-def _cached_lookup(title: str, year: int) -> tuple[str | None, str | None]:
-    """(tmdb_id, poster_url) for a curated title, cached for the process."""
+def _lookup_artwork_uncached(title: str, year: int) -> tuple[str | None, str | None]:
+    """Fetch a TMDB identity and poster for one curated title."""
     params = {"query": title, "include_adult": "false", "language": "en-US"}
     if year:
         params["year"] = year
@@ -992,6 +991,30 @@ def _cached_lookup(title: str, year: int) -> tuple[str | None, str | None]:
     if best is None:
         return None, None
     return _positive_tmdb_id(best.get("id")), _poster_url(best.get("poster_path"))
+
+
+class _ArtworkLookupMiss(Exception):
+    """Keep transient artwork misses out of the successful cache."""
+
+
+@lru_cache(maxsize=512)
+def _cached_artwork_lookup(title: str, year: int) -> tuple[str | None, str | None]:
+    result = _lookup_artwork_uncached(title, year)
+    if result == (None, None):
+        raise _ArtworkLookupMiss
+    return result
+
+
+def _cached_lookup(title: str, year: int) -> tuple[str | None, str | None]:
+    """Return cached artwork matches while leaving misses retryable."""
+    try:
+        return _cached_artwork_lookup(title, year)
+    except _ArtworkLookupMiss:
+        return None, None
+
+
+_cached_lookup.cache_clear = _cached_artwork_lookup.cache_clear
+_cached_lookup.cache_info = _cached_artwork_lookup.cache_info
 
 
 def with_tmdb_artwork(movies: Sequence[MovieDNA]) -> List[MovieDNA]:

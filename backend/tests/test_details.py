@@ -173,6 +173,28 @@ class DetailsTests(unittest.TestCase):
             [enriched] = tmdb.with_tmdb_artwork([movie])
         self.assertTrue(enriched.poster_url.endswith("/c.jpg"))
 
+    def test_curated_artwork_retries_misses_but_caches_success(self):
+        movie = MovieDNA(title="Coco", year=2017, country="USA", genres=["Animation"], themes=[],
+                         dimensions={}, summary="x")
+        tmdb._cached_lookup.cache_clear()
+        with patch("app.services.tmdb.tmdb_is_configured", return_value=True), patch(
+            "app.services.tmdb._tmdb_get",
+            side_effect=[None, {"results": [{
+                "id": 354912,
+                "title": "Coco",
+                "release_date": "2017-10-27",
+                "poster_path": "/c.jpg",
+            }]}],
+        ) as get:
+            [missing] = tmdb.with_tmdb_artwork([movie])
+            [recovered] = tmdb.with_tmdb_artwork([movie])
+            [cached] = tmdb.with_tmdb_artwork([movie])
+
+        self.assertIsNone(missing.poster_url)
+        self.assertEqual(recovered.poster_url, "https://image.tmdb.org/t/p/w500/c.jpg")
+        self.assertEqual(cached.poster_url, recovered.poster_url)
+        self.assertEqual(get.call_count, 2)
+
     def test_curated_movies_reject_unrelated_or_restricted_posters(self):
         movie = MovieDNA(title="Coco", year=2017, country="USA", genres=["Animation"], themes=[],
                          dimensions={}, summary="x")

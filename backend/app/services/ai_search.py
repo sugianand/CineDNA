@@ -305,12 +305,23 @@ def _key(movie: MovieDNA) -> tuple[str, int]:
     return tmdb._normalize_title(movie.title), movie.year or 0
 
 
+def _lookup_suggestion(suggestion: tuple[str, int | None]) -> MovieDNA | None:
+    """Look up one optional model suggestion without losing other candidates."""
+    try:
+        return tmdb.lookup_movie(*suggestion)
+    except Exception:
+        # Suggestions are only one source in the candidate pool. An
+        # unexpected failure for one title must not discard successful
+        # lookups, discovery results, or curated fallbacks.
+        return None
+
+
 def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA]) -> List[MovieDNA]:
     suggestions = _model_suggestions(understanding.get("suggestions"))
     with ThreadPoolExecutor(max_workers=10) as pool:
         discovery = pool.submit(tmdb.discover_tmdb_movies, intent, 20)
         looked_up = list(pool.map(
-            lambda suggestion: tmdb.lookup_movie(*suggestion),
+            _lookup_suggestion,
             suggestions,
         ))
         discovered = discovery.result()

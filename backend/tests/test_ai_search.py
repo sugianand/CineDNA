@@ -200,6 +200,39 @@ class AiSearchTests(unittest.TestCase):
 
         self.assertEqual(candidates, [candidate])
 
+    def test_gather_keeps_other_candidates_when_one_lookup_fails(self):
+        valid = _movie("Valid Suggestion", 2017)
+        discovered = _movie("Discovered Movie", 2018)
+        catalog_movie = _movie("Catalog Fallback", 2019)
+        understanding = {
+            **UNDERSTANDING,
+            "suggestions": [
+                {"title": "Broken Suggestion", "year": 2016},
+                {"title": "Valid Suggestion", "year": 2017},
+            ],
+        }
+
+        def lookup(title, _year=None):
+            if title == "Broken Suggestion":
+                raise RuntimeError("unexpected lookup failure")
+            return valid
+
+        with patch(
+            "app.services.tmdb.lookup_movie", side_effect=lookup
+        ), patch(
+            "app.services.tmdb.discover_tmdb_movies", return_value=[discovered]
+        ):
+            candidates = ai_search.gather(
+                understanding,
+                ai_search._intent_from(understanding),
+                [catalog_movie],
+            )
+
+        self.assertEqual(
+            [movie.title for movie in candidates],
+            ["Valid Suggestion", "Discovered Movie", "Catalog Fallback"],
+        )
+
     def test_gather_enforces_exclusions_and_release_bounds_before_reranking(self):
         understanding = {
             **UNDERSTANDING,

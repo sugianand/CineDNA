@@ -137,6 +137,42 @@ class AiSearchTests(unittest.TestCase):
         lookup.assert_called_once_with("Ocean's Eleven", 2001)
         self.assertEqual(candidates, [candidate])
 
+    def test_gather_filters_suggestions_before_applying_limit(self):
+        understanding = {
+            **UNDERSTANDING,
+            "summary": {"unexpected": "object"},
+            "suggestions": [
+                *({"title": "   ", "year": 2000} for _ in range(20)),
+                {"title": " Coco ", "year": True},
+                {"title": "Coco", "year": True},
+                {"title": "Logan Lucky", "year": 2017},
+                {"title": ["Invalid"], "year": 2020},
+            ],
+        }
+        movies = {
+            "Coco": _movie("Coco", 2017),
+            "Logan Lucky": _movie("Logan Lucky", 2017),
+        }
+        intent = ai_search._intent_from(understanding)
+
+        with patch(
+            "app.services.tmdb.lookup_movie",
+            side_effect=lambda title, year=None: movies[title],
+        ) as lookup, patch(
+            "app.services.tmdb.discover_tmdb_movies", return_value=[]
+        ):
+            candidates = ai_search.gather(understanding, intent, [])
+
+        self.assertEqual(intent.explanation, "")
+        self.assertEqual(
+            {(call.args[0], call.args[1]) for call in lookup.call_args_list},
+            {("Coco", None), ("Logan Lucky", 2017)},
+        )
+        self.assertEqual(
+            [movie.title for movie in candidates],
+            ["Coco", "Logan Lucky"],
+        )
+
     def test_gather_enforces_exclusions_and_release_bounds_before_reranking(self):
         understanding = {
             **UNDERSTANDING,

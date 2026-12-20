@@ -146,6 +146,35 @@ def _excluded_theme_keys(preferences: Sequence[str]) -> set[str]:
     return keys
 
 
+def _model_suggestions(value: object, limit: int = 20) -> List[tuple[str, int | None]]:
+    """Normalize usable, distinct title suggestions from untrusted model output."""
+    suggestions: List[tuple[str, int | None]] = []
+    seen = set()
+    for item in _model_items(value):
+        if not isinstance(item, dict):
+            continue
+        title = item.get("title")
+        if not isinstance(title, str) or not (title := title.strip()):
+            continue
+        title = title[:200]
+        raw_year = item.get("year")
+        year = (
+            raw_year
+            if isinstance(raw_year, int)
+            and not isinstance(raw_year, bool)
+            and 1870 <= raw_year <= 2100
+            else None
+        )
+        key = (_term_key(title), year)
+        if not key[0] or key in seen:
+            continue
+        seen.add(key)
+        suggestions.append((title, year))
+        if len(suggestions) >= limit:
+            break
+    return suggestions
+
+
 def _intent_from(
     understanding: dict,
     explicit_intent: SearchIntent | None = None,
@@ -247,11 +276,14 @@ def _intent_from(
         else:
             min_year = max_year = None
 
+    summary = understanding.get("summary")
+    explanation = summary.strip()[:300] if isinstance(summary, str) else ""
+
     return SearchIntent(
         target_dimensions=traits,
         include_themes=include_themes,
         exclude_themes=exclude_themes,
-        explanation=str(understanding.get("summary") or "")[:300],
+        explanation=explanation,
         preferred_countries=(
             list(explicit_intent.preferred_countries) if explicit_intent else []
         ),
@@ -274,13 +306,10 @@ def _key(movie: MovieDNA) -> tuple[str, int]:
 
 
 def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA]) -> List[MovieDNA]:
-    suggestions = [
-        s for s in _model_items(understanding.get("suggestions"))
-        if isinstance(s, dict) and isinstance(s.get("title"), str)
-    ][:20]
+    suggestions = _model_suggestions(understanding.get("suggestions"))
     with ThreadPoolExecutor(max_workers=10) as pool:
         looked_up = list(pool.map(
-            lambda s: tmdb.lookup_movie(s["title"], s.get("year") if isinstance(s.get("year"), int) else None),
+            lambda suggestion: tmdb.lookup_movie(*suggestion),
             suggestions,
         ))
         discovery = pool.submit(tmdb.discover_tmdb_movies, intent, 20)

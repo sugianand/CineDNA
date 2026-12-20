@@ -158,6 +158,21 @@ class DetailsTests(unittest.TestCase):
             [enriched] = tmdb.with_tmdb_artwork([movie])
         self.assertTrue(enriched.poster_url.endswith("/c.jpg"))
 
+    def test_curated_movies_reject_unrelated_or_restricted_posters(self):
+        movie = MovieDNA(title="Coco", year=2017, country="USA", genres=["Animation"], themes=[],
+                         dimensions={}, summary="x")
+        tmdb._cached_lookup.cache_clear()
+        payload = {"results": [
+            {"id": 1, "title": "Cocoa", "poster_path": "/unrelated.jpg"},
+            {"id": 2, "title": "Coco", "adult": True, "poster_path": "/restricted.jpg"},
+        ]}
+
+        with patch("app.services.tmdb.tmdb_is_configured", return_value=True), \
+             patch("app.services.tmdb._tmdb_get", return_value=payload):
+            [enriched] = tmdb.with_tmdb_artwork([movie])
+
+        self.assertIsNone(enriched.poster_url)
+
 
 if __name__ == "__main__":
     unittest.main()

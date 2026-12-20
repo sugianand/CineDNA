@@ -948,7 +948,7 @@ def _cached_lookup(title: str, year: int) -> tuple[str | None, str | None]:
     raw_results = (data or {}).get("results")
     results = [
         item for item in raw_results
-        if isinstance(item, dict) and _positive_tmdb_id(item.get("id"))
+        if isinstance(item, dict) and _is_usable_catalog_item(item)
     ] if isinstance(raw_results, list) else []
     if not results:
         return None, None
@@ -961,8 +961,10 @@ def _cached_lookup(title: str, year: int) -> tuple[str | None, str | None]:
                 _normalize_title(str(r.get("original_title") or "")),
             }
         ),
-        results[0],
+        None,
     )
+    if best is None:
+        return None, None
     return _positive_tmdb_id(best.get("id")), _poster_url(best.get("poster_path"))
 
 

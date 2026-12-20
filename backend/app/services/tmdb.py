@@ -953,16 +953,22 @@ def _cached_lookup(title: str, year: int) -> tuple[str | None, str | None]:
     if not results:
         return None, None
     wanted = _normalize_title(title)
+    matches = [
+        r for r in results
+        if wanted in {
+            _normalize_title(str(r.get("title") or "")),
+            _normalize_title(str(r.get("original_title") or "")),
+        }
+    ]
     best = next(
-        (
-            r for r in results
-            if wanted in {
-                _normalize_title(str(r.get("title") or "")),
-                _normalize_title(str(r.get("original_title") or "")),
-            }
-        ),
+        (r for r in matches if not year or _release_year(r.get("release_date")) == year),
         None,
     )
+    if best is None and year:
+        best = next(
+            (r for r in matches if _release_year(r.get("release_date")) == 0),
+            None,
+        )
     if best is None:
         return None, None
     return _positive_tmdb_id(best.get("id")), _poster_url(best.get("poster_path"))

@@ -173,6 +173,24 @@ class DetailsTests(unittest.TestCase):
 
         self.assertIsNone(enriched.poster_url)
 
+    def test_curated_artwork_prefers_the_requested_remake_year(self):
+        movie = MovieDNA(title="Dune", year=1984, country="USA", genres=["Science Fiction"], themes=[],
+                         dimensions={}, summary="x")
+        tmdb._cached_lookup.cache_clear()
+        payload = {"results": [
+            {"id": 438631, "title": "Dune", "release_date": "2021-09-15", "poster_path": "/new.jpg"},
+            {"id": 841, "title": "Dune", "release_date": "1984-12-14", "poster_path": "/original.jpg"},
+        ]}
+
+        with patch("app.services.tmdb.tmdb_is_configured", return_value=True), \
+             patch("app.services.tmdb._tmdb_get", return_value=payload):
+            [enriched] = tmdb.with_tmdb_artwork([movie])
+
+        self.assertEqual(
+            enriched.poster_url,
+            "https://image.tmdb.org/t/p/w500/original.jpg",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -415,6 +415,25 @@ def _http_url(value: object) -> str | None:
     return url
 
 
+def _tmdb_watch_url(value: object) -> str | None:
+    """Keep watch links on TMDB's HTTPS origin."""
+    url = _http_url(value)
+    if not url:
+        return None
+    parsed = urlparse(url)
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in {"themoviedb.org", "www.themoviedb.org"}
+        or port not in {None, 443}
+    ):
+        return None
+    return url
+
+
 def _imdb_id(value: object) -> str | None:
     """Return a path-safe IMDb title identifier."""
     return value if isinstance(value, str) and re.fullmatch(r"tt\d{7,10}", value) else None
@@ -898,10 +917,7 @@ def get_watch_providers(movie_id: str, region: str = "US") -> dict:
                 "kind": kind,
                 "logo_url": _image(TMDB_LOGO_BASE, item.get("logo_path")),
             })
-    link = info.get("link")
-    link = link.strip() if isinstance(link, str) else ""
-    if not re.fullmatch(r"https://\S+", link):
-        link = None
+    link = _tmdb_watch_url(info.get("link"))
     return {"region": region, "link": link, "providers": providers}
 
 

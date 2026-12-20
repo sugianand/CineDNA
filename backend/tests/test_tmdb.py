@@ -122,6 +122,36 @@ class TMDBProfileTests(unittest.TestCase):
                     {"region": "US", "link": None, "providers": []},
                 )
 
+    @patch("app.services.tmdb._tmdb_get")
+    def test_watch_providers_only_expose_official_tmdb_links(self, get):
+        invalid_links = (
+            "https://example.com/movie/42/watch",
+            "https://www.themoviedb.org.example.com/movie/42/watch",
+            "https://user@www.themoviedb.org/movie/42/watch",
+            "http://www.themoviedb.org/movie/42/watch",
+            "https://www.themoviedb.org:444/movie/42/watch",
+        )
+        for link in invalid_links:
+            with self.subTest(link=link):
+                get.return_value = {"results": {"US": {"link": link}}}
+
+                self.assertEqual(
+                    get_watch_providers("42", "US"),
+                    {"region": "US", "link": None, "providers": []},
+                )
+
+        get.return_value = {
+            "results": {
+                "US": {
+                    "link": " https://themoviedb.org/movie/42/watch?locale=US "
+                }
+            }
+        }
+        self.assertEqual(
+            get_watch_providers("42", "US")["link"],
+            "https://themoviedb.org/movie/42/watch?locale=US",
+        )
+
     def test_generated_profiles_only_use_valid_tmdb_poster_paths(self):
         item = {
             "id": 42,

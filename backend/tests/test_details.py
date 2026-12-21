@@ -37,6 +37,19 @@ class DetailsTests(unittest.TestCase):
         self.assertIs(cached, details)
         self.assertEqual(get.call_count, 2)
 
+    def test_details_reject_wrong_identity_and_restricted_content(self):
+        invalid_payloads = (
+            {"id": 99, "title": "Different Movie", "adult": False},
+            {"id": 42, "title": "Restricted Movie", "adult": True},
+            {"id": 42, "title": "Ambiguous Movie", "adult": "false"},
+        )
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload), patch(
+                "app.services.tmdb._tmdb_get", return_value=payload
+            ):
+                tmdb.get_movie_details.cache_clear()
+                self.assertIsNone(tmdb.get_movie_details("42"))
+
     def test_invalid_source_id_falls_back_to_title(self):
         with patch("app.main.tmdb_is_configured", return_value=True), patch(
             "app.main.resolve_tmdb_id", return_value="42"

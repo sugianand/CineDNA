@@ -1085,6 +1085,17 @@ def _get_movie_details_uncached(movie_id: str) -> dict | None:
     )
     if not isinstance(item, dict) or not item:
         return None
+    payload_id = _positive_tmdb_id(item.get("id"))
+    adult = item.get("adult")
+    if (
+        (payload_id is not None and payload_id != canonical_id)
+        or (adult is not None and adult is not False)
+    ):
+        # Do not attach another release's metadata to a shareable movie URL,
+        # or expose content TMDB marks (or malformed data ambiguously marks)
+        # as restricted. Missing/malformed IDs remain tolerable because the
+        # requested path still supplies a canonical identity.
+        return None
 
     credits = item.get("credits")
     credits = credits if isinstance(credits, dict) else {}
@@ -1146,7 +1157,7 @@ def _get_movie_details_uncached(movie_id: str) -> dict | None:
             break
 
     return {
-        "tmdb_id": _positive_tmdb_id(item.get("id")) or canonical_id,
+        "tmdb_id": payload_id or canonical_id,
         "title": _clean_title(item.get("title")),
         "tagline": _clean_title(item.get("tagline")),
         "overview": _clean_title(item.get("overview")),

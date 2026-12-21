@@ -56,7 +56,17 @@ def generate_json(prompt: str, schema: dict, *, timeout: float = 12.0, temperatu
         except httpx.TimeoutException:
             log.warning("Gemini %s timed out; trying next model", model)
             continue
-        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as error:
+        except (KeyError, IndexError, TypeError, ValueError) as error:
+            # A model can occasionally return HTTP 200 with truncated,
+            # schema-incomplete, or non-JSON content. Treat that response as
+            # model-specific and preserve the configured fallback chain.
+            log.warning(
+                "Gemini %s returned an unusable response (%s); trying next model",
+                model,
+                error,
+            )
+            continue
+        except httpx.HTTPError as error:
             log.warning("Gemini call failed on %s: %s", model, error)
             return None
     return None

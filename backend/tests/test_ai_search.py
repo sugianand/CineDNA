@@ -505,6 +505,28 @@ if __name__ == "__main__":
 
 
 class LlmFallbackTests(unittest.TestCase):
+    def test_moves_to_next_model_on_malformed_success_response(self):
+        from app.services import llm
+
+        malformed = unittest.mock.MagicMock(status_code=200, text="")
+        malformed.json.return_value = {"candidates": []}
+        ok = unittest.mock.MagicMock(status_code=200, text="")
+        ok.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": '{"a": 1}'}]}}]
+        }
+
+        with patch.dict(
+            os.environ, {"GEMINI_API_KEY": "k", "GEMINI_MODEL": ""}
+        ), patch(
+            "app.services.llm.httpx.post", side_effect=[malformed, ok]
+        ) as post:
+            self.assertEqual(
+                llm.generate_json("x", {"type": "OBJECT"}),
+                {"a": 1},
+            )
+
+        self.assertEqual(post.call_count, 2)
+
     def test_moves_to_next_model_on_404_and_timeout(self):
         import httpx
         from app.services import llm

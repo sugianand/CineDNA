@@ -7,6 +7,21 @@ from app.services import tmdb
 
 
 class KeywordDiscoveryTests(unittest.TestCase):
+    def test_keyword_lookup_retries_misses_but_caches_success(self):
+        tmdb._keyword_id.cache_clear()
+        with patch(
+            "app.services.tmdb._tmdb_get",
+            side_effect=[
+                None,
+                {"results": [{"id": 10051, "name": "heist"}]},
+            ],
+        ) as get:
+            self.assertIsNone(tmdb._keyword_id("heist"))
+            self.assertEqual(tmdb._keyword_id("heist"), "10051")
+            self.assertEqual(tmdb._keyword_id("heist"), "10051")
+
+        self.assertEqual(get.call_count, 2)
+
     def test_keyword_lookup_skips_malformed_results_and_ids(self):
         for results in ({"unexpected": "mapping"}, "unexpected", None):
             with self.subTest(results=results), \

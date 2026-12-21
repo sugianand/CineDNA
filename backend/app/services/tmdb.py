@@ -831,9 +831,8 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
     return movies
 
 
-@lru_cache(maxsize=256)
-def _keyword_id(term: str) -> str | None:
-    """TMDB keyword id for a theme like "heist" or "time travel"."""
+def _keyword_id_uncached(term: str) -> str | None:
+    """Fetch the TMDB keyword id for a theme like "heist" or "time travel"."""
     data = _tmdb_get("/search/keyword", {"query": term})
     wanted = term.casefold().strip()
     results = (data or {}).get("results")
@@ -847,6 +846,33 @@ def _keyword_id(term: str) -> str | None:
         if keyword_id and name and name.casefold() == wanted:
             return keyword_id
     return None
+
+
+class _KeywordLookupMiss(Exception):
+    """Keep transient keyword misses out of the successful cache."""
+
+
+@lru_cache(maxsize=256)
+def _cached_keyword_id(term: str) -> str:
+    keyword_id = _keyword_id_uncached(term)
+    if keyword_id is None:
+        # functools does not cache raised exceptions, so a timeout or other
+        # temporary TMDB failure remains retryable on the next search.
+        raise _KeywordLookupMiss
+    return keyword_id
+
+
+def _keyword_id(term: str) -> str | None:
+    """Return cached keyword matches while leaving misses retryable."""
+    try:
+        return _cached_keyword_id(term)
+    except _KeywordLookupMiss:
+        return None
+
+
+# Preserve cache controls used by tests and operational maintenance.
+_keyword_id.cache_clear = _cached_keyword_id.cache_clear
+_keyword_id.cache_info = _cached_keyword_id.cache_info
 
 
 TMDB_LOGO_BASE = "https://image.tmdb.org/t/p/w92"

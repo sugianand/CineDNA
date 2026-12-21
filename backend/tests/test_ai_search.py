@@ -505,6 +505,35 @@ if __name__ == "__main__":
 
 
 class LlmFallbackTests(unittest.TestCase):
+    def test_configured_default_model_is_not_retried_twice(self):
+        from app.services import llm
+
+        missing = unittest.mock.MagicMock(status_code=404, text="not found")
+        ok = unittest.mock.MagicMock(status_code=200, text="")
+        ok.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": '{"a": 1}'}]}}]
+        }
+
+        with patch.dict(
+            os.environ,
+            {
+                "GEMINI_API_KEY": "k",
+                "GEMINI_MODEL": llm.DEFAULT_MODELS[0],
+            },
+        ), patch(
+            "app.services.llm.httpx.post", side_effect=[missing, ok]
+        ) as post:
+            self.assertEqual(
+                llm.generate_json("x", {"type": "OBJECT"}),
+                {"a": 1},
+            )
+
+        called_models = [
+            call.args[0].split("/models/", 1)[1].split(":", 1)[0]
+            for call in post.call_args_list
+        ]
+        self.assertEqual(called_models, list(llm.DEFAULT_MODELS[:2]))
+
     def test_moves_to_next_model_on_malformed_success_response(self):
         from app.services import llm
 

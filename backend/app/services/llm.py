@@ -21,7 +21,11 @@ def llm_enabled() -> bool:
 
 def _models() -> tuple[str, ...]:
     configured = os.getenv("GEMINI_MODEL", "").strip()
-    return (configured, *DEFAULT_MODELS) if configured else DEFAULT_MODELS
+    models = (configured, *DEFAULT_MODELS) if configured else DEFAULT_MODELS
+    # Production commonly pins one of the defaults explicitly. Keep that
+    # model first without retrying the same unavailable endpoint twice before
+    # reaching the next fallback.
+    return tuple(dict.fromkeys(models))
 
 
 def generate_json(prompt: str, schema: dict, *, timeout: float = 12.0, temperature: float = 0.2) -> Any | None:

@@ -1101,13 +1101,13 @@ def _get_movie_details_uncached(movie_id: str) -> dict | None:
     credits = credits if isinstance(credits, dict) else {}
     cast = [
         {
-            "name": _clean_title(c.get("name")),
+            "name": name,
             "character": _clean_title(c.get("character")) or "",
             "profile_url": _image(TMDB_PROFILE_BASE, c.get("profile_path")),
         }
-        for c in _dict_items(credits.get("cast"))[:12]
-        if _clean_title(c.get("name"))
-    ]
+        for c in _dict_items(credits.get("cast"))
+        if (name := _clean_title(c.get("name")))
+    ][:12]
     crew = _dict_items(credits.get("crew"))
     directors = [
         name for c in crew

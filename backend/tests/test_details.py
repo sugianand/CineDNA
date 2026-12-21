@@ -137,6 +137,32 @@ class DetailsTests(unittest.TestCase):
         self.assertEqual(details["genres"], [])
         self.assertEqual(details["languages"], [])
 
+    def test_invalid_cast_rows_do_not_consume_the_public_cast_limit(self):
+        payload = {
+            "id": 42,
+            "title": "Movie",
+            "credits": {
+                "cast": [
+                    *({"name": None} for _ in range(12)),
+                    *(
+                        {
+                            "name": f"Performer {index}",
+                            "character": f"Character {index}",
+                        }
+                        for index in range(13)
+                    ),
+                ]
+            },
+        }
+        tmdb.get_movie_details.cache_clear()
+
+        with patch("app.services.tmdb._tmdb_get", return_value=payload):
+            details = tmdb.get_movie_details("42")
+
+        self.assertEqual(len(details["cast"]), 12)
+        self.assertEqual(details["cast"][0]["name"], "Performer 0")
+        self.assertEqual(details["cast"][-1]["name"], "Performer 11")
+
     def test_details_keep_valid_records_from_mixed_nested_payloads(self):
         payload = {
             "id": 42,

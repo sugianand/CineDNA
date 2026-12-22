@@ -55,17 +55,16 @@ class SearchRequest(BaseModel):
                 for value in (
                     self.reference_movie.title,
                     self.reference_movie.country,
-                    self.reference_movie.summary,
                 )
             ):
                 raise ValueError(
-                    "reference movie title, country, and summary must not be blank"
+                    "reference movie title and country must not be blank"
                 )
-            if not self.reference_movie.genres or any(
+            if any(
                 not genre.strip() for genre in self.reference_movie.genres
             ):
                 raise ValueError(
-                    "reference movie genres must contain non-blank values"
+                    "reference movie genres must not contain blank values"
                 )
             if any(not theme.strip() for theme in self.reference_movie.themes):
                 raise ValueError("reference movie themes must not contain blank values")

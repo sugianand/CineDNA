@@ -513,10 +513,8 @@ class CineDNAAPITests(unittest.TestCase):
         invalid_fields = (
             {"title": "  "},
             {"country": "\t"},
-            {"genres": []},
             {"genres": ["Drama", "\n"]},
             {"themes": ["family", " "]},
-            {"summary": "\n"},
         )
 
         for invalid_field in invalid_fields:
@@ -534,6 +532,33 @@ class CineDNAAPITests(unittest.TestCase):
                 )
 
                 self.assertEqual(response.status_code, 422)
+
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_reference_movie_accepts_sparse_tmdb_metadata(self, _configured):
+        response = self.client.post(
+            "/api/search",
+            json={
+                "query": "Like Sparse TMDB Movie, but show me a different movie with similar DNA",
+                "mode": "vibe",
+                "reference_movie": {
+                    "title": "Sparse TMDB Movie",
+                    "year": 2024,
+                    "country": "International",
+                    "genres": [],
+                    "themes": [],
+                    "dimensions": {"mystery": 70, "pacing": 55},
+                    "summary": "",
+                    "source": "tmdb",
+                    "source_id": "12345",
+                },
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["intent"]["reference_titles"],
+            ["Sparse TMDB Movie"],
+        )
 
     def test_reference_movie_rejects_unsupported_dna_dimensions(self):
         for dimensions in (

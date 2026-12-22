@@ -430,6 +430,11 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
         key=lambda row: row[1],
         reverse=True,
     )[:limit]
+    if not ranked:
+        # Treat an all-low-confidence rerank as an AI miss. Returning an empty
+        # successful result would suppress the deterministic search fallback
+        # even though it may still have useful candidates for the viewer.
+        return None
     artwork = tmdb.with_tmdb_artwork([movie for movie, _, _ in ranked])
     results = [
         SearchResult(movie=movie, score=float(fit), why=why or "Matches what you described.")

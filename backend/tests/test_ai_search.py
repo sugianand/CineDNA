@@ -51,6 +51,12 @@ class AiSearchTests(unittest.TestCase):
     def test_returns_none_when_rerank_fails(self):
         self.assertIsNone(self._run(None))
 
+    def test_returns_none_when_every_rerank_score_is_below_minimum(self):
+        self.assertIsNone(self._run([
+            {"id": 0, "fit": ai_search.MIN_FIT - 1, "why": "Weak match."},
+            {"id": 1, "fit": 10, "why": "Does not match the request."},
+        ]))
+
     def test_rerank_accepts_a_single_row_object(self):
         candidate = _movie("Ocean's Eleven", 2001)
         with patch(

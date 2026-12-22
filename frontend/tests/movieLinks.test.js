@@ -8,9 +8,15 @@ import {
 } from '../src/movieLinks.js'
 
 test('local movie links survive reloading and unicode titles', () => {
-  const href = getMovieProfileHref({title: 'பொன்னியின் செல்வன்', source: 'cinedna'})
+  const href = getMovieProfileHref({title: 'பொன்னியின் செல்வன்', year: 2022, source: 'cinedna'})
   assert.deepEqual(parseMovieProfileLink(href), {
-    title: 'பொன்னியின் செல்வன்', source: 'cinedna', sourceId: null,
+    title: 'பொன்னியின் செல்வன்', source: 'cinedna', sourceId: null, year: 2022,
+  })
+})
+
+test('legacy local movie links without a year remain compatible', () => {
+  assert.deepEqual(parseMovieProfileLink('?movie=Interstellar'), {
+    title: 'Interstellar', source: 'cinedna', sourceId: null, year: null,
   })
 })
 
@@ -21,7 +27,7 @@ test('external movie links retain a stable TMDB identity', () => {
   )
   assert.equal(new URLSearchParams(href).get('q'), 'action')
   assert.deepEqual(parseMovieProfileLink(href), {
-    title: 'Baahubali: The Beginning', source: 'tmdb', sourceId: '256040',
+    title: 'Baahubali: The Beginning', source: 'tmdb', sourceId: '256040', year: null,
   })
 })
 
@@ -33,6 +39,9 @@ test('malformed movie links do not allow unbounded identifiers', () => {
   assert.equal(parseMovieProfileLink('?movie=Test&source=tmdb'), null)
   assert.equal(parseMovieProfileLink('?movie=Test&source=tmdb&source_id=../bad'), null)
   assert.equal(parseMovieProfileLink('?movie=Test&source=tmdb&source_id=0'), null)
+  assert.equal(parseMovieProfileLink('?movie=Test&year=not-a-year'), null)
+  assert.equal(parseMovieProfileLink('?movie=Test&year=1869'), null)
+  assert.equal(parseMovieProfileLink('?movie=Test&year=2101'), null)
   assert.equal(
     parseMovieProfileLink('?movie=Test&source=tmdb&source_id=1234567890123'),
     null,
@@ -41,7 +50,7 @@ test('malformed movie links do not allow unbounded identifiers', () => {
 
 test('leaving a movie profile clears only profile parameters', () => {
   const href = getMovieProfileExitHref(
-    'https://cinedna.example/discover?campaign=shared&movie=Dune&source=tmdb&source_id=693134#results',
+    'https://cinedna.example/discover?campaign=shared&movie=Dune&source=tmdb&source_id=693134&year=2021#results',
   )
 
   assert.equal(href, '/discover?campaign=shared#results')
@@ -49,7 +58,7 @@ test('leaving a movie profile clears only profile parameters', () => {
 
 test('home links clear profile state and page fragments', () => {
   const href = getAppHomeHref(
-    'https://cinedna.example/discover?campaign=shared&movie=Dune&source=tmdb&source_id=693134#results',
+    'https://cinedna.example/discover?campaign=shared&movie=Dune&source=tmdb&source_id=693134&year=2021#results',
   )
 
   assert.equal(href, '/discover?campaign=shared')

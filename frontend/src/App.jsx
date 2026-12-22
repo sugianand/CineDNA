@@ -345,6 +345,7 @@ function App() {
       try {
         const params = new URLSearchParams({ title: link.title, source: link.source })
         if (link.sourceId) params.set('source_id', link.sourceId)
+        if (link.year) params.set('year', String(link.year))
         const res = await fetch(`${API}/api/movie?${params}`, { signal: nextController.signal })
         if (!res.ok) throw new Error('Movie not found')
         const movie = await res.json()

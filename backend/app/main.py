@@ -142,6 +142,7 @@ def get_movie_profile(
     title: str = Query(min_length=1, max_length=200),
     source: Literal["cinedna", "tmdb"] = "cinedna",
     source_id: str | None = None,
+    year: int | None = Query(default=None, ge=1870, le=2100),
 ):
     """Resolve movie details for a URL that can be refreshed or shared."""
     if source == "tmdb":
@@ -155,7 +156,15 @@ def get_movie_profile(
         # unavailable.
         raise HTTPException(status_code=404, detail="Movie profile not found")
 
-    local_matches = search_local_movies(title, MOVIES, limit=1)
+    # Titles are not stable identities on their own: remakes commonly reuse
+    # the exact display title. New profile links include a release year, while
+    # older title-only links keep their previous best-match behaviour.
+    local_catalog = (
+        [movie for movie in MOVIES if movie.year == year]
+        if year is not None
+        else MOVIES
+    )
+    local_matches = search_local_movies(title, local_catalog, limit=1)
     if local_matches:
         return local_matches[0]
     # A CineDNA link identifies the bundled catalog just as a TMDB link

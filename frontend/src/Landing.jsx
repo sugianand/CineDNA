@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import Logo from './Logo.jsx'
-import { STRAND_A, STRAND_B } from './Intro.jsx'
+import { STRAND_A, STRAND_B } from './helix.js'
 
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 

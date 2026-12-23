@@ -563,50 +563,16 @@ h1, h2, h3 { margin: 0; }
 .landing-brand { display: inline-flex; flex-direction: column; align-items: center; gap: 12px; color: var(--screen); font-size: 26px; }
 .landing-brand .logo-mark { border-radius: 16px; }
 
-/* Opening transition ------------------------------------------------- */
+/* Opening transition (drawn on canvas; see Intro.jsx) */
 .intro {
-  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden;
-  background: var(--plum-950); pointer-events: none;
-  animation: intro-out 2600ms cubic-bezier(.7,0,.3,1) both;
+  --hole: 0px;
+  position: fixed; inset: 0; z-index: 100; pointer-events: none; background: #0d0918;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole), #000 calc(var(--hole) + 1px));
+  mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole), #000 calc(var(--hole) + 1px));
 }
-@keyframes intro-out {
-  0%, 78% { opacity: 1; }
-  100% { opacity: 0; }
-}
-.intro-logo { position: absolute; z-index: 2; animation: intro-logo 2600ms cubic-bezier(.6,0,.2,1) both; }
-.intro-logo-mark { border-radius: 30px; box-shadow: 0 0 60px rgba(255, 200, 92, 0.5); }
-@keyframes intro-logo {
-  0% { transform: scale(0.4); opacity: 0; }
-  14% { transform: scale(1); opacity: 1; }
-  26% { transform: scale(1.15) rotate(90deg); opacity: 1; }
-  36% { transform: scale(2.4) rotate(90deg); opacity: 0; }
-  100% { transform: scale(2.4) rotate(90deg); opacity: 0; }
-}
-.intro-helix {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  transform-origin: 50% 50%; animation: intro-dive 2600ms cubic-bezier(.7,0,.3,1) both;
-}
-@keyframes intro-dive {
-  0%, 62% { transform: scale(1); filter: none; }
-  100% { transform: scale(7); filter: blur(6px); }
-}
-.intro-strand {
-  fill: none; stroke-width: 26; stroke-linecap: round;
-  stroke-dasharray: 1; stroke-dashoffset: 1;
-  animation: intro-draw 1100ms cubic-bezier(.45,0,.2,1) 650ms forwards;
-}
-.intro-strand-a { stroke: var(--bulb); filter: drop-shadow(0 0 14px rgba(255, 200, 92, 0.55)); }
-.intro-strand-b { stroke: var(--velvet); }
-@keyframes intro-draw { to { stroke-dashoffset: 0; } }
-.intro-rung {
-  fill: none; stroke: var(--screen); stroke-width: 5; opacity: 0;
-  animation: intro-rung 420ms ease-out forwards;
-}
-@keyframes intro-rung {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 0.85; transform: none; }
-}
-.intro-rung { transform-box: fill-box; transform-origin: center; }
+.intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.intro-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); will-change: transform, opacity; }
+.intro-logo-mark { border-radius: 30px; box-shadow: 0 0 60px rgba(255, 200, 92, 0.45); }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
 
 /* Slow helix behind the landing headline */

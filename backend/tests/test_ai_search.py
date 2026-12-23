@@ -581,3 +581,44 @@ class LlmFallbackTests(unittest.TestCase):
              patch("app.services.llm.httpx.post", side_effect=fake_post) as post:
             self.assertEqual(llm.generate_json("x", {"type": "OBJECT"}), {"a": 1})
         self.assertEqual(post.call_count, 3)
+
+
+class FastPathTests(unittest.TestCase):
+    def _understanding(self, n, fit=90):
+        return {
+            "summary": "Cozy comfort movies.", "genres": ["Drama"], "keywords": [],
+            "traits": [{"name": "humor", "value": 60}], "mentioned_movies": [],
+            "suggestions": [{"title": f"Movie {i}", "year": 2000 + i, "fit": fit - i, "why": f"Reason {i}."} for i in range(n)],
+        }
+
+    def _run(self, understanding):
+        ai_search._CACHE.clear()
+        calls = []
+
+        def fake_generate(*args, **kwargs):
+            calls.append(args[0])
+            return understanding if len(calls) == 1 else None
+
+        with patch("app.services.ai_search.generate_json", side_effect=fake_generate), \
+             patch("app.services.tmdb.lookup_movie", side_effect=lambda t, y=None: _movie(t, y, ("Drama",))), \
+             patch("app.services.tmdb.discover_tmdb_movies", return_value=[]), \
+             patch("app.services.tmdb.with_tmdb_artwork", side_effect=lambda m: list(m)):
+            result = ai_search.ai_search("cozy rainy day movie", 10, [])
+        return result, calls
+
+    def test_uses_one_model_call_when_picks_are_scored(self):
+        result, calls = self._run(self._understanding(12))
+        self.assertEqual(len(calls), 1)
+        _, results = result
+        self.assertEqual(len(results), 10)
+        self.assertEqual(results[0].movie.title, "Movie 0")
+        self.assertEqual(results[0].why, "Reason 0.")
+        self.assertEqual([r.score for r in results], sorted([r.score for r in results], reverse=True))
+
+    def test_falls_back_to_rerank_when_too_few_picks(self):
+        _, calls = self._run(self._understanding(4))
+        self.assertEqual(len(calls), 2)
+
+    def test_drops_low_fit_picks_then_falls_back(self):
+        _, calls = self._run(self._understanding(12, fit=40))
+        self.assertEqual(len(calls), 2)

@@ -28,6 +28,9 @@ from app.services.scoring import matches_hard_constraints, rank_movies
 
 MAX_CANDIDATES = 30
 MIN_FIT = 45
+# The one-call fast path needs this many usable picks before it skips the
+# slower discovery + rerank pass.
+FAST_PATH_MIN = 8
 
 _UNDERSTAND_SCHEMA = {
     "type": "OBJECT",
@@ -51,8 +54,13 @@ _UNDERSTAND_SCHEMA = {
             "type": "ARRAY",
             "items": {
                 "type": "OBJECT",
-                "properties": {"title": {"type": "STRING"}, "year": {"type": "INTEGER"}},
-                "required": ["title", "year"],
+                "properties": {
+                    "title": {"type": "STRING"},
+                    "year": {"type": "INTEGER"},
+                    "fit": {"type": "INTEGER"},
+                    "why": {"type": "STRING"},
+                },
+                "required": ["title", "year", "fit", "why"],
             },
         },
     },
@@ -97,9 +105,13 @@ Return JSON:
 - min_year / max_year: only if they implied an era, else null.
 - traits: the 3-6 most important of these traits with a 0-100 target: {traits}.
 - mentioned_movies: exact titles of any movies they named.
-- suggestions: 16 real, well-known movies (English title + release year) that
-  best match the request. Match their wording closely: tone, pacing, setting,
-  audience. Do not include movies they named. Prefer variety over sequels."""
+- suggestions: 20 real, well-known movies (English title + release year) that
+  best match the request, best first. Match their wording closely: tone,
+  pacing, setting, audience, and every constraint they gave. Do not include
+  movies they named. Prefer variety over sequels. For each also give
+  fit (0-100, honest: 90+ only for near-perfect matches) and why: one short,
+  specific, spoiler-free sentence (max 18 words) telling the viewer why it
+  fits their request."""
     data = generate_json(prompt, _UNDERSTAND_SCHEMA, temperature=0.3)
     return data if isinstance(data, dict) else None
 
@@ -412,12 +424,58 @@ def ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[t
     return result
 
 
+def _suggestion_notes(value: object) -> Dict[str, tuple[int, str]]:
+    """Map each suggested title to the model's own (fit, why) for it."""
+    notes: Dict[str, tuple[int, str]] = {}
+    for item in _model_items(value):
+        if not isinstance(item, dict) or not isinstance(item.get("title"), str):
+            continue
+        fit, why = item.get("fit"), item.get("why")
+        if not _is_score(fit) or not isinstance(why, str) or not why.strip():
+            continue
+        notes.setdefault(tmdb._normalize_title(item["title"].strip()[:200]), (max(0, min(100, int(fit))), why.strip()[:200]))
+    return notes
+
+
+def fast_results(understanding: dict, intent: SearchIntent, limit: int) -> Optional[List[tuple[MovieDNA, int, str]]]:
+    """One-call path: trust the model's own scored picks once TMDB confirms
+    them, skipping discovery and the second (rerank) model call."""
+    notes = _suggestion_notes(understanding.get("suggestions"))
+    suggestions = [s for s in _model_suggestions(understanding.get("suggestions")) if tmdb._normalize_title(s[0]) in notes]
+    if len(suggestions) < FAST_PATH_MIN:
+        return None
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        found = list(pool.map(_lookup_suggestion, suggestions))
+    rows: List[tuple[MovieDNA, int, str]] = []
+    seen = set()
+    for (title, _), movie in zip(suggestions, found):
+        if movie is None or _key(movie) in seen or not matches_hard_constraints(movie, intent):
+            continue
+        fit, why = notes[tmdb._normalize_title(title)]
+        if fit < MIN_FIT:
+            continue
+        seen.add(_key(movie))
+        rows.append((movie, fit, why))
+    if len(rows) < min(limit, FAST_PATH_MIN):
+        return None
+    rows.sort(key=lambda row: row[1], reverse=True)
+    return rows[:limit]
+
+
 def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[tuple[SearchIntent, List[SearchResult]]]:
     understanding = understand(query)
     if not understanding:
         return None
     explicit_intent = parse_search_intent(query, list(catalog))
     intent = _intent_from(understanding, explicit_intent)
+
+    quick = fast_results(understanding, intent, limit)
+    if quick:
+        artwork = tmdb.with_tmdb_artwork([movie for movie, _, _ in quick])
+        return intent, [
+            SearchResult(movie=movie, score=float(fit), why=why)
+            for movie, (_, fit, why) in zip(artwork, quick)
+        ]
     candidates = gather(understanding, intent, catalog)
     if not candidates:
         return None

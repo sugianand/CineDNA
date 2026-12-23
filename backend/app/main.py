@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -177,6 +178,23 @@ def get_movie_profile(
     # identifies one external record. Do not silently replace a removed,
     # renamed, or misspelled local profile with a different external movie.
     raise HTTPException(status_code=404, detail="Movie profile not found")
+
+
+_SUPABASE_URL = re.compile(r"https://[a-z0-9-]{3,64}\.supabase\.co")
+
+
+@app.get("/api/config")
+def public_config():
+    """Public, non-secret settings the browser needs at runtime.
+
+    Sign-in is optional: when SUPABASE_URL and SUPABASE_ANON_KEY are not both
+    set (or look wrong), ``auth`` is null and the app hides account features.
+    The anon key is designed to be public; row-level security protects data.
+    """
+    url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.getenv("SUPABASE_ANON_KEY", "").strip()
+    usable = bool(_SUPABASE_URL.fullmatch(url)) and 20 <= len(key) <= 2000 and key.isascii() and " " not in key
+    return {"auth": {"supabase_url": url, "supabase_anon_key": key} if usable else None}
 
 
 @app.get("/api/trending", response_model=list[MovieDNA])

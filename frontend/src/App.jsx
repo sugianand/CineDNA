@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom'
 import WhereToWatch from './WhereToWatch.jsx'
 import TrendingRow from './TrendingRow.jsx'
 import Logo from './Logo.jsx'
+import AccountMenu from './AccountMenu.jsx'
+import { createLibrarySync, getSupabase, loadAuthConfig } from './account.js'
 import FeaturePick from './FeaturePick.jsx'
 import LoadingSteps from './LoadingSteps.jsx'
 import { DetailsBackdrop, DetailsBody, DetailsFacts, useMovieDetails } from './MovieDetails.jsx'
@@ -25,8 +27,8 @@ import {
   Wand2,
   X,
 } from 'lucide-react'
-import { clearTaste, loadTaste, rateMovie, ratingFor } from './taste.js'
-import { isSaved, loadWatchlist, toggleSaved } from './watchlist.js'
+import { clearTaste, loadTaste, rateMovie, ratingFor, storeTaste } from './taste.js'
+import { isSaved, loadWatchlist, storeWatchlist, toggleSaved } from './watchlist.js'
 import { getRecentSearchKey, parseRecentSearches, updateRecentSearches } from './searchHistory.js'
 import {
   getAppHomeHref,
@@ -78,6 +80,91 @@ function loadRecentSearches() {
   }
 }
 
+const SAVE_DELAY_MS = 800
+const SIGN_OUT_SAVE_LIMIT_MS = 3000
+
+// Optional accounts. `client` stays null unless the backend has auth set up.
+function useAccountSync(watchlist, setWatchlist, taste, setTaste) {
+  const [client, setClient] = useState(null)
+  const [user, setUser] = useState(null)
+  const [syncStatus, setSyncStatus] = useState('syncing')
+  const library = useRef(null)
+  const librarySync = useRef(null)
+  const userId = user?.id ?? null
+
+  useEffect(() => {
+    let active = true
+    let subscription
+
+    async function connect() {
+      const config = await loadAuthConfig(API)
+      if (!config || !active) return
+      const supabase = await getSupabase(config)
+      if (!active) return
+      subscription = supabase.auth.onAuthStateChange((_event, session) => {
+        if (active) setUser(session?.user ?? null)
+      }).data.subscription
+      setClient(supabase)
+      const { data } = await supabase.auth.getSession()
+      if (active) setUser(data.session?.user ?? null)
+    }
+
+    // If accounts cannot load, the app carries on without them.
+    connect().catch(() => {})
+    return () => {
+      active = false
+      subscription?.unsubscribe()
+    }
+  }, [])
+
+  // Declared before the sync effects, so they always read the latest lists.
+  useEffect(() => {
+    library.current = { watchlist, liked: taste.liked, disliked: taste.disliked }
+  }, [watchlist, taste])
+
+  useEffect(() => {
+    if (!client || !userId) return undefined
+    setSyncStatus('syncing')
+    const sync = createLibrarySync({
+      client,
+      userId,
+      getLibrary: () => library.current,
+      applyLibrary: (merged) => {
+        const saved = storeWatchlist(merged.watchlist)
+        const rated = storeTaste({ liked: merged.liked, disliked: merged.disliked })
+        library.current = { watchlist: saved, liked: rated.liked, disliked: rated.disliked }
+        setWatchlist(saved)
+        setTaste(rated)
+      },
+      onStatus: setSyncStatus,
+    })
+    librarySync.current = sync
+    sync.sync()
+    return () => {
+      sync.stop()
+      librarySync.current = null
+    }
+  }, [client, userId, setWatchlist, setTaste])
+
+  useEffect(() => {
+    if (!librarySync.current) return undefined
+    const timer = setTimeout(() => librarySync.current?.sync(), SAVE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [watchlist, taste])
+
+  async function onSignOut() {
+    // Send any change still waiting to be saved, without hanging when offline.
+    await Promise.race([
+      librarySync.current?.sync(),
+      new Promise((resolve) => setTimeout(resolve, SIGN_OUT_SAVE_LIMIT_MS)),
+    ])
+    // Only this device; the watchlist and ratings stay here.
+    await client.auth.signOut({ scope: 'local' })
+  }
+
+  return { client, user, syncStatus, onSignOut }
+}
+
 function MoviePoster({ movie, large = false }) {
   const [failed, setFailed] = useState(false)
   const canShowPoster = Boolean(movie.poster_url) && !failed
@@ -121,6 +208,8 @@ function App() {
   const [taste, setTaste] = useState(loadTaste)
 
   const [watchlist, setWatchlist] = useState(loadWatchlist)
+  const account = useAccountSync(watchlist, setWatchlist, taste, setTaste)
+
   // The watchlist view reads the live list, so removing a movie drops its card.
   const isWatchlist = storedResponse?.kind === 'watchlist'
   const response = useMemo(() => (
@@ -571,6 +660,7 @@ function App() {
         <button type="button" className="watchlist-link" onClick={showWatchlist}>
           <Bookmark size={16} /> Watchlist{watchlist.length > 0 ? ` (${watchlist.length})` : ''}
         </button>
+        {account.client && <AccountMenu {...account} />}
         <span className="catalog-pill">
           <span className={`catalog-dot ${expandedCatalog ? 'catalog-dot-live' : ''}`} />
           {expandedCatalog ? 'Expanded catalog live' : 'CineDNA catalog'}

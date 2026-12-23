@@ -42,10 +42,16 @@ allowed_origins = [
     for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
     if origin.strip()
 ]
+# The API is public and read-only: no cookies, sessions or auth headers. So it
+# can safely answer any origin, which lets embedded previews (such as a page in
+# a sandboxed iframe, whose origin is "null") and separately hosted frontends
+# call it. Credentials stay off, so browsers never send cookies with these
+# requests. CORS_ORIGINS is still honoured for explicit lists.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_credentials=True,
+    allow_origins=["*"] if "*" in allowed_origins else allowed_origins,
+    allow_origin_regex=".*",
+    allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )

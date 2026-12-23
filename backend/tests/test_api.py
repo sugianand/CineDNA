@@ -3387,3 +3387,17 @@ class CineDNAAPITests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class PublicCorsTests(unittest.TestCase):
+    def test_any_origin_may_call_the_public_api_without_credentials(self):
+        client = TestClient(app)
+        for origin in ("https://claude.ai", "https://example.claudeusercontent.com", "null"):
+            response = client.options("/api/search", headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            })
+            self.assertEqual(response.status_code, 200, origin)
+            self.assertIn(response.headers.get("access-control-allow-origin"), (origin, "*"))
+            self.assertNotEqual(response.headers.get("access-control-allow-credentials"), "true")

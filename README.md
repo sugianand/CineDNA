@@ -36,7 +36,7 @@ Production and Preview as appropriate, then deploy or redeploy:
 | `TMDB_READ_TOKEN` | For the live catalog | TMDB **API Read Access Token** (bearer token). Server-side secret. Without it, the bundled offline catalog still works. |
 | `GEMINI_API_KEY` | For AI search | Free Google AI Studio key. Gemini reads the request, suggests candidates and reranks them against the person's words. Without it, search uses the rule-based Movie DNA matcher. |
 | `VITE_API_URL` | No | Leave **unset** for this deployment so requests use the same origin. For a separate API only, use its origin without a trailing slash or `/api`. Vite embeds this public value at build time. Remove any old Render URL and rebuild. |
-| `CORS_ORIGINS` | No | Only for a separately hosted frontend: comma-separated allowed origins. Same-origin Vercel and preview URLs need no setting. Defaults to `http://localhost:5173` for local development. |
+| `CORS_ORIGINS` | No | Not needed: the API is public and read-only, so it answers any origin (without cookies or credentials). |
 | `VERCEL_GIT_COMMIT_SHA` | Automatic | Vercel Git deployment metadata, used by `/api/health` as `revision`; do not enter manually. Non-Git deployments can report `local`. |
 | `RENDER_GIT_COMMIT` | Legacy / automatic | Render revision fallback; do not migrate this variable to Vercel. |
 | `PORT` | Docker only | Uvicorn port, defaults to `10000` in the Dockerfile. Unnecessary on Vercel. |

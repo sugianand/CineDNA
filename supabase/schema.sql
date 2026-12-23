@@ -30,3 +30,7 @@ create policy "Update own library" on public.libraries
 drop policy if exists "Delete own library" on public.libraries;
 create policy "Delete own library" on public.libraries
   for delete using (auth.uid() = user_id);
+
+-- Signed-in users reach the table through the Data API; anonymous visitors don't.
+grant select, insert, update, delete on public.libraries to authenticated;
+revoke all on public.libraries from anon;

@@ -24,6 +24,16 @@ function save(taste) {
   }
 }
 
+/** Replace all ratings, e.g. with ones synced from the server. */
+export function storeTaste(taste) {
+  const next = {
+    liked: storedMovieList(taste?.liked).slice(0, MAX),
+    disliked: storedMovieList(taste?.disliked).slice(0, MAX),
+  }
+  save(next)
+  return next
+}
+
 /** Toggle a rating: 'up', 'down', or the same value again to clear it. */
 export function rateMovie(taste, movie, rating) {
   const key = movieKey(movie)

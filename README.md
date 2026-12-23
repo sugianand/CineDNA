@@ -67,6 +67,15 @@ optional fallback deployments; Vercel does not use their ports, URLs, or service
 References: [Vite SPA rewrites](https://vercel.com/docs/frameworks/frontend/vite)
 and [Python ASGI functions in /api](https://vercel.com/docs/functions/runtimes/python/api-directory).
 
+## Deploy on Render
+
+The live app runs as one Render web service (`render.yaml`, Docker) that serves
+both the API and the built frontend. The Render GitHub app is installed on this
+repository and Auto-Deploy is set to **On Commit**, so every push to `main`
+deploys automatically. Set `TMDB_READ_TOKEN` and `GEMINI_API_KEY` in the
+service's Environment settings. `/api/health` reports the deployed commit as
+`revision`.
+
 ## Local development
 
 Backend (Python 3.12+):

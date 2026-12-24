@@ -159,7 +159,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
   }
 
   async function runForYou({ liked, disliked }) {
-    if (liked.length === 0) return
+    if (loading || liked.length === 0) return
     await requestResults(
       '/api/for-you',
       { liked, disliked, limit: MAX_VIBE_RESULTS },
@@ -170,6 +170,8 @@ export function useSearch({ watchlist, expandedCatalog }) {
 
   async function submitSearch(event) {
     event?.preventDefault()
+    // The button stays focusable while loading, so ignore it here instead.
+    if (loading) return
     // Put the on-screen keyboard away so it does not cover the results.
     if (window.matchMedia('(pointer: coarse)').matches) searchInput.current?.blur()
     await runSearch(query)
@@ -218,13 +220,23 @@ export function useSearch({ watchlist, expandedCatalog }) {
     requestAnimationFrame(() => modeButtons.current[nextMode]?.focus())
   }
 
-  function editSearch() {
-    setResponse(null)
-    setError('')
+  function focusInput() {
     requestAnimationFrame(() => {
       searchInput.current?.focus()
       searchInput.current?.select()
     })
+  }
+
+  // The button that asks for this unmounts with the results.
+  function describeVibe() {
+    chooseMode('vibe')
+    focusInput()
+  }
+
+  function editSearch() {
+    setResponse(null)
+    setError('')
+    focusInput()
   }
 
   function showWatchlist() {
@@ -281,7 +293,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
     searchMoreLike,
     runProgramme,
     replaySearch,
-    chooseMode,
+    describeVibe,
     selectMode,
     handleModeKeyDown,
     editSearch,

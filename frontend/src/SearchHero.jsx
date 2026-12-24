@@ -138,7 +138,8 @@ export default function SearchHero({
             minLength={minLength}
             maxLength={MAX_SEARCH_QUERY_LENGTH}
           />
-          <button disabled={loading || query.trim().length < minLength}>
+          {/* aria-disabled while loading: a disabled button would drop focus. */}
+          <button disabled={!loading && query.trim().length < minLength} aria-disabled={loading}>
             {loading ? 'Analyzing…' : mode === 'title' ? 'Search title' : 'Find my movie'}
           </button>
         </form>
@@ -177,7 +178,8 @@ export default function SearchHero({
         <button
           type="button"
           className="for-you-button"
-          disabled={loading || taste.liked.length === 0}
+          disabled={taste.liked.length === 0}
+          aria-disabled={loading}
           onClick={onForYou}
           title={taste.liked.length === 0 ? 'Thumbs-up a few movies to unlock picks for you' : 'Recommendations from your ratings'}
         >

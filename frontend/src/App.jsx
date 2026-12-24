@@ -109,7 +109,7 @@ function App({ inert = false, focusOnReady = false }) {
             onToggleSave={toggleWatchlist}
             onRate={library.rate}
             onStartOver={search.editSearch}
-            onDescribeVibe={() => search.chooseMode('vibe')}
+            onDescribeVibe={search.describeVibe}
             onShowAll={search.showAllResults}
           />
         )}

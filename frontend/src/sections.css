@@ -1,0 +1,171 @@
+/* Home programme and reels, the results header, empty states and end credits.
+   Loads before styles.css, so every rule here hangs off its own class. */
+
+/* Coming attractions: a cinema programme board ----------------------- */
+.programme { padding: 44px 0 40px; scroll-margin-top: 12px; }
+.programme-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
+.programme-head h2, .reels > h2 {
+  font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(36px, 5vw, 52px); line-height: 0.95;
+}
+.programme-head p { margin: 0; color: var(--muted); }
+.programme-board { list-style: none; margin: 18px 0 0; padding: 0; border-top: 4px double var(--bulb); border-bottom: 4px double var(--bulb); }
+.programme-board li + li { border-top: 1px solid var(--line); }
+.programme-board button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 28px; align-items: center; gap: 24px;
+  width: 100%; padding: 16px 12px; border: 0; background: none; text-align: left;
+}
+.programme-board button:hover { background: var(--plum-950); }
+.programme-board button:focus-visible { outline-offset: -2px; }
+.programme-title { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 40px; line-height: 1; }
+.programme-board button:hover .programme-title { color: var(--bulb); }
+.programme-bill { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.programme-bill > span {
+  min-width: 108px; padding: 5px 12px; border: 1px solid var(--plum-700); border-radius: 3px; text-align: center;
+  font-family: var(--display); font-weight: 600; font-size: 17px; text-transform: uppercase; letter-spacing: 0.03em;
+}
+.programme-board button:hover .programme-bill > span { border-color: var(--bulb); }
+.programme-go { justify-self: end; color: var(--bulb); }
+
+/* How it works: three reels on one length of film -------------------- */
+.reels { padding: 24px 0 8px; scroll-margin-top: 12px; }
+.reels > h2 { text-align: center; }
+.reels ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin: 30px 0 0; padding: 0; list-style: none; }
+/* The film, threaded from the first reel to the last. */
+.reels li:not(:last-child)::before {
+  content: ""; position: absolute; top: 36px; left: 50%; width: calc(100% + 28px); height: 24px;
+  background:
+    repeating-linear-gradient(90deg, var(--plum-900) 0 6px, transparent 6px 12px) top 3px left / 100% 4px no-repeat,
+    repeating-linear-gradient(90deg, var(--plum-900) 0 6px, transparent 6px 12px) bottom 3px left / 100% 4px no-repeat,
+    var(--plum-700);
+}
+.reels li { position: relative; display: grid; justify-items: center; align-content: start; gap: 16px; text-align: center; }
+.film-reel { position: relative; width: 96px; height: 96px; }
+.film-reel-flange { fill: var(--plum-700); stroke: var(--screen); stroke-width: 2; }
+.film-reel-hole { fill: var(--plum-950); }
+.film-reel-hub { fill: var(--bulb); stroke: var(--plum-950); stroke-width: 4; }
+.reel-number { font-family: var(--display); font-weight: 800; font-size: 17px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--bulb); }
+.reels h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 30px; line-height: 1; margin: 2px 0 8px; }
+.reels li p { margin: 0 auto; max-width: 34ch; color: var(--muted); }
+
+/* What CineDNA understood: a screening ticket ------------------------ */
+.search-ticket {
+  display: grid; grid-template-columns: 168px minmax(0, 1fr); margin: 8px 0 32px;
+  color: var(--plum-950); border-radius: 6px;
+}
+.search-ticket-stub, .search-ticket-body { background: var(--screen); }
+/* Notches are bitten out where the stub tears off. */
+.search-ticket-stub {
+  display: flex; align-items: center; margin: 0; padding: 18px 22px; border-radius: 6px 0 0 6px;
+  font-family: var(--display); font-weight: 900; font-size: 24px; line-height: 1; text-transform: uppercase;
+  border-right: 2px dashed var(--plum-700);
+  -webkit-mask: radial-gradient(circle at 100% 0, transparent 9px, #000 9.5px) top / 100% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent 9px, #000 9.5px) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle at 100% 0, transparent 9px, #000 9.5px) top / 100% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent 9px, #000 9.5px) bottom / 100% 51% no-repeat;
+}
+.search-ticket-body { min-width: 0; padding: 18px 24px; border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
+.search-ticket-body p { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.4; }
+.search-ticket-body ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.search-chip { padding: 3px 10px; border: 1px solid var(--plum-700); border-radius: 3px; font-size: 13px; font-weight: 600; }
+.search-chip-target { background: var(--plum-950); border-color: var(--plum-950); color: var(--bulb); font-variant-numeric: tabular-nums; }
+.search-chip-exclude { border: 1px dashed var(--velvet); color: var(--velvet); text-decoration: line-through; }
+
+/* Results heading ---------------------------------------------------- */
+.results-heading {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 20px;
+  margin-bottom: 26px; padding-bottom: 14px; border-bottom: 4px double var(--line);
+}
+.results-heading h2 {
+  font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(32px, 4.5vw, 52px); line-height: 0.95;
+}
+.results-heading p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+.start-over {
+  flex: none; min-height: 40px; padding: 9px 18px; border: 1px solid var(--plum-700); border-radius: 4px;
+  background: var(--plum-950); color: var(--screen); font-weight: 600;
+}
+.start-over:hover { border-color: var(--bulb); color: var(--bulb); }
+.more-results { display: flex; align-items: center; gap: 18px; margin-top: 40px; }
+.more-results::before, .more-results::after { content: ""; flex: 1; border-top: 4px double var(--line); }
+.more-results .start-over { border-color: var(--bulb); }
+.more-results .start-over:hover { background: var(--bulb); color: var(--plum-950); }
+
+/* Watchlist: a line on the marquee ----------------------------------- */
+.watchlist-heading { margin: 8px 0 28px; }
+.watchlist-marquee {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px;
+  padding: 22px 4px 20px;
+  /* Bulb rails above and below, like the Now showing strip. */
+  background:
+    radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px) top / 22px 8px repeat-x,
+    radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px) bottom / 22px 8px repeat-x;
+}
+.watchlist-marquee h2 {
+  font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(40px, 7vw, 76px); line-height: 0.95; color: var(--bulb);
+}
+.watchlist-marquee p { margin: 0; font-family: var(--display); font-weight: 600; font-size: 26px; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.watchlist-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 14px; }
+.watchlist-note p { margin: 0; color: var(--muted); }
+.watchlist-note .start-over { margin-left: auto; }
+
+/* Empty states: a letterboard with nothing billed -------------------- */
+.empty-state {
+  padding: 48px 24px 44px; text-align: center; border: 10px solid var(--plum-700); border-radius: 8px;
+  background: repeating-linear-gradient(180deg, transparent 0 17px, rgba(238, 234, 247, 0.07) 17px 18px), var(--plum-950);
+}
+.empty-state h3 {
+  font-family: var(--display); font-weight: 900; text-transform: uppercase; text-wrap: balance;
+  font-size: clamp(32px, 5vw, 50px); line-height: 1; overflow-wrap: break-word;
+}
+.empty-state p { max-width: 52ch; margin: 14px auto 24px; color: var(--muted); overflow-wrap: anywhere; }
+.empty-state button {
+  display: inline-flex; align-items: center; gap: 9px; padding: 13px 24px; border: 0; border-radius: 4px;
+  background: var(--bulb); color: var(--plum-950); font-weight: 700;
+}
+.empty-state button:hover { background: var(--screen); }
+
+/* End credits -------------------------------------------------------- */
+.site-footer {
+  display: grid; justify-items: center; margin-top: 64px; padding-top: 28px; text-align: center;
+  border-top: 1px solid var(--line); color: var(--muted); font-size: 14px;
+}
+.site-footer p { margin: 0; }
+.site-footer .site-footer-title { font-family: var(--display); font-weight: 900; font-size: 24px; letter-spacing: 0.04em; line-height: 1; color: var(--screen); }
+.tmdb-attribution { display: grid; justify-items: center; gap: 8px; margin-top: 22px; }
+.tmdb-attribution strong { font-family: var(--display); font-weight: 600; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; }
+.tmdb-attribution a { display: block; padding: 4px; }
+.tmdb-attribution img { display: block; height: 16px; }
+.tmdb-attribution > span { max-width: 44ch; font-size: 12px; text-wrap: balance; }
+
+@media (max-width: 760px) {
+  .programme-board button { grid-template-columns: minmax(0, 1fr) 24px; gap: 8px 12px; padding: 14px 4px; }
+  .programme-title { font-size: 30px; }
+  .programme-bill { grid-row: 2; grid-column: 1; justify-content: flex-start; gap: 6px; }
+  .programme-bill > span { min-width: 0; padding: 2px 8px; font-size: 15px; }
+  .programme-go { grid-column: 2; grid-row: 1 / 3; }
+
+  .reels ol { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  /* Threaded top to bottom instead. */
+  .reels li:not(:last-child)::before {
+    top: 32px; left: 24px; width: 16px; height: calc(100% + 28px);
+    background:
+      repeating-linear-gradient(180deg, var(--plum-900) 0 6px, transparent 6px 12px) left 2px top / 3px 100% no-repeat,
+      repeating-linear-gradient(180deg, var(--plum-900) 0 6px, transparent 6px 12px) right 2px top / 3px 100% no-repeat,
+      var(--plum-700);
+  }
+  .reels li { grid-template-columns: 64px minmax(0, 1fr); justify-items: start; gap: 18px; text-align: left; }
+  .film-reel { width: 64px; height: 64px; }
+  .reels li p { margin: 0; }
+
+  .search-ticket { grid-template-columns: minmax(0, 1fr); }
+  .search-ticket-stub {
+    padding: 14px 18px 12px; border-radius: 6px 6px 0 0; border-right: 0; border-bottom: 2px dashed var(--plum-700);
+    -webkit-mask: radial-gradient(circle at 0 100%, transparent 9px, #000 9.5px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 100%, transparent 9px, #000 9.5px) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle at 0 100%, transparent 9px, #000 9.5px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 100%, transparent 9px, #000 9.5px) right / 51% 100% no-repeat;
+  }
+  .search-ticket-body { padding: 16px 18px 18px; border-radius: 0 0 6px 6px; }
+  .search-ticket-body p { font-size: 16px; }
+  .results-heading { flex-direction: column; align-items: flex-start; }
+  .empty-state { padding: 36px 16px 32px; border-width: 8px; }
+}

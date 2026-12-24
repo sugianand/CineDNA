@@ -11,6 +11,9 @@ const ROWS = 2
 const COLUMNS = 5
 const PER_WALL = ROWS * COLUMNS
 
+// The w342 rendition is plenty for posters this small.
+const smallPoster = (url) => url.replace('//image.tmdb.org/t/p/w500/', '//image.tmdb.org/t/p/w342/')
+
 /** Feeds the pointer position to CSS as --px / --py (-1 to 1) so the lobby shifts with it. */
 function usePointerParallax(ref) {
   useEffect(() => {
@@ -67,7 +70,7 @@ export default function Landing({ onStart }) {
     fetch(`${API}/api/trending?limit=${PER_WALL * 2}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : []))
       .then((movies) => setPosters(
-        (Array.isArray(movies) ? movies : []).map((m) => m.poster_url).filter(Boolean),
+        (Array.isArray(movies) ? movies : []).map((m) => m.poster_url).filter(Boolean).map(smallPoster),
       ))
       .catch(() => {})
     return () => controller.abort()

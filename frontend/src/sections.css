@@ -84,6 +84,7 @@
   background: var(--plum-950); color: var(--screen); font-weight: 600;
 }
 .start-over:hover { border-color: var(--bulb); color: var(--bulb); }
+.results-tools { display: flex; flex: none; flex-wrap: wrap; gap: 10px; }
 .more-results { display: flex; align-items: center; gap: 18px; margin-top: 40px; }
 .more-results::before, .more-results::after { content: ""; flex: 1; border-top: 4px double var(--line); }
 .more-results .start-over { border-color: var(--bulb); }

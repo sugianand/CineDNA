@@ -16,7 +16,9 @@ import {
   getResultsStatus,
   getResultsTitle,
 } from './resultsView.js'
+import { parseSearchLink } from './searchLinks.js'
 import { getIntentHighlights } from './searchRouting.js'
+import { getSearchShareUrl } from './shareLinks.js'
 import { ratingFor } from './taste.js'
 import { isSaved } from './watchlist.js'
 
@@ -43,6 +45,12 @@ export default function SearchResults({
     results, responseMode, isWatchlist, visibleLimit,
   })
   const topPick = results[0]
+  // Only a search is in the address bar; "For you" picks have no link to share.
+  const search = isWatchlist ? null : parseSearchLink(window.location.search)
+  const share = search && {
+    title: `“${search.query}” on CineDNA`,
+    url: getSearchShareUrl(window.location.href, search),
+  }
 
   return (
     <section ref={sectionRef} className="results">
@@ -64,6 +72,7 @@ export default function SearchResults({
             headingRef={headingRef}
             title={getResultsTitle(results.length, responseMode)}
             status={getResultsStatus({ total: results.length, shownCount, responseMode })}
+            share={share}
             onStartOver={onStartOver}
           />
         </>

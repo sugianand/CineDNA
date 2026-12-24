@@ -76,6 +76,17 @@ deploys automatically. Set `TMDB_READ_TOKEN` and `GEMINI_API_KEY` in the
 service's Environment settings. `/api/health` reports the deployed commit as
 `revision`.
 
+## Link previews
+
+`frontend/index.html` carries the Open Graph and Twitter card tags, with
+`frontend/public/og-image.png` as the image (regenerate it with
+`python frontend/scripts/make-og-image.py`). When FastAPI serves the built
+frontend, as on Render, it rewrites those tags for `/?movie=` and `/?q=` links
+so they unfurl as that movie or search. Set `PUBLIC_URL` if the site moves from
+`https://cinedna-hpji.onrender.com`, and update the absolute URLs in
+`index.html` to match. Static hosting, including the Vercel setup above, serves
+the default tags for every link.
+
 ## Local development
 
 Backend (Python 3.12+):

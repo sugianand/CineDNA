@@ -75,6 +75,13 @@
 .mp-actions > span { margin-top: 6px; color: var(--muted); font-size: 13px; }
 .mp-actions .rate-buttons { gap: 8px; }
 .mp-actions .rate-buttons button { width: 48px; height: 44px; border-radius: 4px; }
+.mp-actions .share { justify-self: stretch; margin-top: 4px; }
+.mp-actions .share-status { inset: calc(100% + 6px) auto auto 0; }
+.mp-share {
+  width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 4px;
+  background: none; font-weight: 600; font-size: 14px;
+}
+.mp-share:hover { border-color: var(--bulb); color: var(--bulb); }
 
 /* Sections ------------------------------------------------------------ */
 .mp-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; padding: 48px var(--gutter) 40px; }

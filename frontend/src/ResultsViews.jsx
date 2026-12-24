@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react'
+import ShareButton from './ShareButton.jsx'
 
 /** What CineDNA understood from the search, printed as a screening ticket. */
 export function SearchTicket({ label, explanation, highlights }) {
@@ -21,14 +22,25 @@ export function SearchTicket({ label, explanation, highlights }) {
   )
 }
 
-export function ResultsHeading({ headingRef, title, status, onStartOver }) {
+export function ResultsHeading({ headingRef, title, status, share, onStartOver }) {
   return (
     <div className="results-heading">
       <div>
         <h2 ref={headingRef} tabIndex={-1}>{title}</h2>
         {status && <p role="status">{status}</p>}
       </div>
-      <button type="button" className="start-over" onClick={onStartOver}>Start a new search</button>
+      <div className="results-tools">
+        {share && (
+          <ShareButton
+            key={share.url}
+            title={share.title}
+            url={share.url}
+            label="Share these results"
+            className="start-over"
+          />
+        )}
+        <button type="button" className="start-over" onClick={onStartOver}>Start a new search</button>
+      </div>
     </div>
   )
 }

@@ -1,0 +1,149 @@
+{
+ "providers": {
+  "region": "US",
+  "link": "https://www.themoviedb.org/movie/346648-paddington-2/watch?locale=US",
+  "providers": [
+   {
+    "name": "HBO Max Amazon Channel",
+    "kind": "stream",
+    "logo_url": null
+   },
+   {
+    "name": "HBO Max",
+    "kind": "stream",
+    "logo_url": null
+   },
+   {
+    "name": "Amazon Video",
+    "kind": "rent",
+    "logo_url": null
+   },
+   {
+    "name": "Apple TV Store",
+    "kind": "rent",
+    "logo_url": null
+   },
+   {
+    "name": "Google Play Movies",
+    "kind": "rent",
+    "logo_url": null
+   },
+   {
+    "name": "YouTube",
+    "kind": "rent",
+    "logo_url": null
+   },
+   {
+    "name": "Fandango At Home",
+    "kind": "rent",
+    "logo_url": null
+   },
+   {
+    "name": "Spectrum On Demand",
+    "kind": "rent",
+    "logo_url": null
+   }
+  ],
+  "available": true
+ },
+ "details": {
+  "available": true,
+  "found": true,
+  "tmdb_id": "346648",
+  "title": "Paddington 2",
+  "tagline": "Magic. Mystery. Marmalade.",
+  "overview": "Paddington, now happily settled with the Browns, picks up a series of odd jobs to buy the perfect present for his Aunt Lucy, but it is stolen.",
+  "release_date": "2017-11-05",
+  "runtime": 104,
+  "rating": 7.5,
+  "vote_count": 3043,
+  "certification": "PG",
+  "genres": [
+   "Adventure",
+   "Comedy",
+   "Family"
+  ],
+  "languages": [
+   "English"
+  ],
+  "budget": 40000000,
+  "revenue": 290132513,
+  "poster_url": "https://image.tmdb.org/t/p/w500/1OJ9vkD5xPt3skC6KguyXAgagRZ.jpg",
+  "backdrop_url": "https://image.tmdb.org/t/p/w1280/iJgNOTSBNrC90U2xyYq9ln0b35o.jpg",
+  "directors": [
+   "Paul King"
+  ],
+  "writers": [
+   "Will Smith",
+   "Paul King",
+   "Michael Bond"
+  ],
+  "composer": "Dario Marianelli",
+  "cinematographer": "Erik Wilson",
+  "cast": [
+   {
+    "name": "Ben Whishaw",
+    "character": "Paddington Brown (voice)",
+    "profile_url": "https://image.tmdb.org/t/p/w185/e74Cz65ifeNb9zHfUTvF5rTix0d.jpg"
+   },
+   {
+    "name": "Sally Hawkins",
+    "character": "Mary Brown",
+    "profile_url": "https://image.tmdb.org/t/p/w185/1dtDq82dM2YQ17lBL4ZKPJo5LKw.jpg"
+   },
+   {
+    "name": "Hugh Bonneville",
+    "character": "Henry Brown",
+    "profile_url": "https://image.tmdb.org/t/p/w185/skbxj8MUuNiI39ZkP38uEirU0bC.jpg"
+   },
+   {
+    "name": "Madeleine Harris",
+    "character": "Judy Brown",
+    "profile_url": "https://image.tmdb.org/t/p/w185/tvwnWhlM2M8RTOnnHc2wU7aE3yw.jpg"
+   },
+   {
+    "name": "Samuel Joslin",
+    "character": "Jonathan Brown",
+    "profile_url": "https://image.tmdb.org/t/p/w185/gXthNRK0BN9IqXnhKIc4glxOB7P.jpg"
+   },
+   {
+    "name": "Julie Walters",
+    "character": "Mrs. Bird",
+    "profile_url": "https://image.tmdb.org/t/p/w185/bCTkV2OUgzbJdQEoCk3GesE4DXq.jpg"
+   },
+   {
+    "name": "Hugh Grant",
+    "character": "Phoenix Buchanan",
+    "profile_url": "https://image.tmdb.org/t/p/w185/dvV843fOuzsEPXHtFvdzsHpy1rC.jpg"
+   },
+   {
+    "name": "Imelda Staunton",
+    "character": "Aunt Lucy (voice)",
+    "profile_url": "https://image.tmdb.org/t/p/w185/tABRYOHUQeaUCAqrelJV5ZHjl1W.jpg"
+   },
+   {
+    "name": "Brendan Gleeson",
+    "character": "Knuckles McGinty",
+    "profile_url": "https://image.tmdb.org/t/p/w185/ctPPJu5ZYDZr1IPmzoNpezczrm0.jpg"
+   },
+   {
+    "name": "Jim Broadbent",
+    "character": "Samuel Gruber",
+    "profile_url": "https://image.tmdb.org/t/p/w185/jTyvGwwR1NFpvgDhcmuWZCM241w.jpg"
+   },
+   {
+    "name": "Peter Capaldi",
+    "character": "Reginald Curry",
+    "profile_url": "https://image.tmdb.org/t/p/w185/r5bEXZBOSA89SZvv4jjqa4iSgst.jpg"
+   },
+   {
+    "name": "Ben Miller",
+    "character": "Colonel Lancaster",
+    "profile_url": "https://image.tmdb.org/t/p/w185/ij5nhtBWhCaOl4IEn8XhOYAGqB1.jpg"
+   }
+  ],
+  "trailer_youtube_key": "07Um1PY_P4o",
+  "homepage": "https://www.paddington.com/",
+  "imdb_id": "tt4468740"
+ }
+}

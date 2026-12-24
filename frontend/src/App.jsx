@@ -10,15 +10,19 @@ import PosterCard from './PosterCard.jsx'
 import LoadingSteps from './LoadingSteps.jsx'
 import SearchHero from './SearchHero.jsx'
 import { useMovieDetails } from './MovieDetails.jsx'
+import HomeSections from './HomeSections.jsx'
+import SiteFooter from './SiteFooter.jsx'
 import {
-  ArrowRight,
-  Brain,
+  EmptyState,
+  MoreResults,
+  ResultsHeading,
+  SearchTicket,
+  WatchlistHeading,
+} from './ResultsViews.jsx'
+import './sections.css'
+import {
   Dna,
   Film,
-  Flame,
-  Heart,
-  Laugh,
-  Rocket,
   Search,
   Bookmark,
   BookmarkCheck,
@@ -49,11 +53,6 @@ import {
   needsScrollToResults,
   profileHistoryState,
 } from './viewNavigation.js'
-import {
-  TMDB_ATTRIBUTION_NOTICE,
-  TMDB_HOME_URL,
-  TMDB_LOGO_URL,
-} from './tmdbAttribution.js'
 import {
   focusFirstDialogControl,
   handleDialogKeyDown,
@@ -306,39 +305,6 @@ function App() {
           'Fast sci-fi with huge visuals and strong world building',
         ]
   ), [expandedCatalog, mode])
-
-  const discoveryPrompts = useMemo(() => [
-    {
-      title: 'Mind-bending',
-      subtitle: 'Twists, mystery, cerebral stories',
-      query: 'A mind-bending mystery with huge plot twists and complex ideas',
-      icon: Brain,
-    },
-    {
-      title: 'Indian thrillers',
-      subtitle: 'Dark, tense, unpredictable',
-      query: 'A dark Indian thriller with mystery, crime, and huge plot twists',
-      icon: Flame,
-    },
-    {
-      title: 'Big-screen sci-fi',
-      subtitle: 'Worlds worth getting lost in',
-      query: 'Epic science fiction with huge visuals, action, and strong world building',
-      icon: Rocket,
-    },
-    {
-      title: 'Emotional',
-      subtitle: 'Character-first stories that hit hard',
-      query: 'An emotional character-driven drama with deep relationships',
-      icon: Heart,
-    },
-    {
-      title: 'Actually funny',
-      subtitle: 'Lighter, faster, rewatchable',
-      query: 'A funny fast-paced comedy with high rewatchability',
-      icon: Laugh,
-    },
-  ], [])
 
   useEffect(() => {
     let cancelled = false
@@ -700,42 +666,36 @@ function App() {
 
       {response && !loading && (
         <section ref={resultsSection} className="results">
-          <div className="intent-card">
-            <span>{responseMode === 'title' ? 'Title search summary' : 'How we interpreted your search'}</span>
-            <p>{response.intent.explanation}</p>
-            {intentHighlights.length > 0 && (
-              <ul className="intent-highlights" aria-label="Interpreted search details">
-                {intentHighlights.map(({ label, kind }) => (
-                  <li className={`intent-highlight intent-highlight-${kind}`} key={`${kind}-${label}`}>
-                    {label}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="results-heading">
-            <div>
-              <span className="section-kicker">
-                {responseMode === 'title' ? 'TITLE RESULTS' : 'DNA MATCHES'}
-              </span>
-              <h2 ref={resultsHeading} tabIndex={-1}>
-                {isWatchlist
-                  ? `Your watchlist${response.results.length ? ` (${response.results.length})` : ''}`
-                  : response.results.length > 0
+          {isWatchlist ? (
+            <WatchlistHeading
+              headingRef={resultsHeading}
+              count={response.results.length}
+              note={response.intent.explanation}
+              onStartOver={editSearch}
+            />
+          ) : (
+            <>
+              <SearchTicket
+                label={responseMode === 'title' ? 'Title search summary' : 'How we interpreted your search'}
+                explanation={response.intent.explanation}
+                highlights={intentHighlights}
+              />
+              <ResultsHeading
+                headingRef={resultsHeading}
+                title={response.results.length > 0
                   ? responseMode === 'title'
                     ? `${response.results.length} title ${response.results.length === 1 ? 'match' : 'matches'}`
                     : `${response.results.length} movies ranked for your vibe`
                   : responseMode === 'title'
                     ? 'No matching title found'
                     : 'No strong matches yet'}
-              </h2>
-              {!isWatchlist && responseMode === 'vibe' && response.results.length > INITIAL_VIBE_RESULTS && (
-                <p role="status">Showing {visibleResults.length + (showFeature ? 1 : 0)} of {response.results.length} ranked movies</p>
-              )}
-            </div>
-            <button className="start-over" onClick={editSearch}>Start a new search</button>
-          </div>
+                status={responseMode === 'vibe' && response.results.length > INITIAL_VIBE_RESULTS
+                  ? `Showing ${visibleResults.length + (showFeature ? 1 : 0)} of ${response.results.length} ranked movies`
+                  : ''}
+                onStartOver={editSearch}
+              />
+            </>
+          )}
 
           {showFeature && (
             <FeaturePick
@@ -771,27 +731,13 @@ function App() {
               ))}
             </div>
           ) : (
-            <div className="empty-state">
-              <Dna size={30} />
-              <h3>{emptyResultsCopy.heading}</h3>
-              <p>{emptyResultsCopy.description}</p>
-              {responseMode === 'title' ? (
-                <button onClick={() => chooseMode('vibe')}>
-                  {emptyResultsCopy.action} <ArrowRight size={15} />
-                </button>
-              ) : (
-                <button onClick={editSearch}>
-                  {emptyResultsCopy.action} <ArrowRight size={15} />
-                </button>
-              )}
-            </div>
+            <EmptyState
+              {...emptyResultsCopy}
+              onAction={responseMode === 'title' ? () => chooseMode('vibe') : editSearch}
+            />
           )}
           {remainingResults > 0 && (
-            <div className="more-results">
-              <button className="start-over" onClick={() => setVisibleVibeResults(MAX_VIBE_RESULTS)}>
-                Show {remainingResults} more {remainingResults === 1 ? 'movie' : 'movies'}
-              </button>
-            </div>
+            <MoreResults count={remainingResults} onShow={() => setVisibleVibeResults(MAX_VIBE_RESULTS)} />
           )}
         </section>
       )}
@@ -800,37 +746,7 @@ function App() {
         <>
           <TrendingRow api={API} onOpen={(movie) => openMovie(movie, null, 'Trending on TMDB this week.')} />
 
-          <section className="discover-section" id="discover">
-            <div className="section-heading">
-              <div>
-                <span className="section-kicker">DISCOVER BY FEELING</span>
-                <h2>Not sure what to type?</h2>
-              </div>
-              <p>Pick a lane. CineDNA will do the rest.</p>
-            </div>
-
-            <div className="discovery-grid">
-              {discoveryPrompts.map(({ title, subtitle, query: prompt, icon: Icon }) => (
-                <button className="discovery-card" key={title} onClick={() => runSearch(prompt, 'vibe')}>
-                  <span className="discovery-icon"><Icon size={21} /></span>
-                  <span className="discovery-copy">
-                    <strong>{title}</strong>
-                    <small>{subtitle}</small>
-                  </span>
-                  <ArrowRight size={17} />
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="how-it-works" id="how-it-works" aria-label="How CineDNA works">
-            <span className="section-kicker">HOW IT WORKS</span>
-            <div className="steps">
-              <article><strong>01</strong><h2>Describe a vibe</h2><p>Use normal language, a movie title, a mood, or a mix of all three.</p></article>
-              <article><strong>02</strong><h2>Decode the DNA</h2><p>CineDNA maps your request to traits like mystery, pacing, darkness, humor, and spectacle.</p></article>
-              <article><strong>03</strong><h2>Find your match</h2><p>Explore ranked movies, inspect their DNA, then branch into more movies like them.</p></article>
-            </div>
-          </section>
+          <HomeSections onPick={(prompt) => runSearch(prompt, 'vibe')} />
         </>
       )}
 
@@ -881,16 +797,7 @@ function App() {
         />
       )}
 
-      <footer className="site-footer" aria-label="Credits and site information">
-        <span className="site-footer-tagline">CineDNA · Movie discovery by feeling.</span>
-        <section className="tmdb-attribution" aria-label="TMDB data credits">
-          <strong>Data credits</strong>
-          <a href={TMDB_HOME_URL} target="_blank" rel="noreferrer">
-            <img src={TMDB_LOGO_URL} alt="The Movie Database (TMDB)" />
-          </a>
-          <span>{TMDB_ATTRIBUTION_NOTICE}</span>
-        </section>
-      </footer>
+      <SiteFooter />
     </main>
   )
 }

@@ -28,7 +28,7 @@
 /* A short run of marquee bulbs either side of the lettering. */
 .fp-label::before, .fp-label::after {
   content: ""; flex: 0 1 132px; height: 8px;
-  background: radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px) left center / 22px 8px;
+  background: var(--bulb-rail) left center / 22px 8px;
   background-repeat: space no-repeat;
 }
 .fp-billing { gap: 2px 0; font-weight: 600; font-size: 15px; letter-spacing: 0.04em; color: var(--muted); }
@@ -40,7 +40,7 @@
 .fp-still { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .fp-still img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; animation: fp-fade 500ms ease-out backwards; }
 @keyframes fp-fade { from { opacity: 0; } }
-.fp-still.is-curtain { background: repeating-linear-gradient(90deg, var(--velvet) 0 18px, #5c1b33 34px, #3d1325 46px, var(--velvet) 64px); }
+.fp-still.is-curtain { background: var(--curtain); }
 /* Shade where the words are, and soft edges where the picture meets the bars. */
 .fp-still::after {
   content: ""; position: absolute; inset: 0;

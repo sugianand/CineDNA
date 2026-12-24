@@ -39,16 +39,20 @@
   animation: marquee-on 900ms ease-out both;
 }
 .marquee-bulbs { position: absolute; inset: 11px; pointer-events: none; }
+.bulb-group { position: absolute; inset: 0; }
 .marquee-bulbs i {
   position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
-  background: #d9a84e; box-shadow: 0 0 6px rgba(255, 200, 92, 0.45);
-  animation: bulb-chase 1.5s steps(1, end) infinite;
+  background: #ffe3a6; box-shadow: 0 0 8px 1px rgba(255, 200, 92, 0.65);
 }
-.marquee-bulbs i:nth-child(3n + 2) { animation-delay: -1s; }
-.marquee-bulbs i:nth-child(3n) { animation-delay: -0.5s; }
+/* Three passes (under five seconds), then every bulb stays lit. */
+.bulb-group { animation: bulb-chase 1.5s steps(1, end) 3; }
+.bulb-group:nth-child(2) { animation-delay: -1s; }
+.bulb-group:nth-child(3) { animation-delay: -0.5s; }
+.marquee-bulbs[data-paused] .bulb-group { animation-play-state: paused; }
 @keyframes bulb-chase {
-  0% { background: #ffe3a6; box-shadow: 0 0 10px 2px rgba(255, 200, 92, 0.75); }
-  33.34% { background: #8a6a3c; box-shadow: none; }
+  0% { opacity: 1; }
+  33.34% { opacity: 0.45; }
+  100% { opacity: 0.45; }
 }
 /* The sign warms up while someone is at the search box. */
 .hero:has(.search-box:focus-within) .marquee { border-color: var(--bulb); }
@@ -105,9 +109,12 @@
 .examples button::after {
   content: ""; position: absolute; top: 6px; bottom: 6px; left: 25px; border-left: 2px dotted var(--bulb); opacity: 0.6;
 }
-.examples button:hover { color: var(--plum-950); }
-.examples button:hover::before { background: var(--bulb); }
-.examples button:hover::after { border-color: var(--plum-950); }
+/* Hover only where there is a real pointer, so a tap doesn't leave a ticket stuck lit. */
+@media (hover: hover) {
+  .examples button:hover { color: var(--plum-950); }
+  .examples button:hover::before { background: var(--bulb); }
+  .examples button:hover::after { border-color: var(--plum-950); }
+}
 
 .recent-searches { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 16px; }
 .recent-searches > span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
@@ -149,7 +156,7 @@
 /* A rail of house bulbs lights the top of the strip. */
 .trending::before {
   content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px;
-  background: radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px) center / 22px 8px repeat-x;
+  background: var(--bulb-rail) center / 22px 8px repeat-x;
 }
 .trending-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 14px; }
 .trending-head h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 44px; line-height: 0.95; }
@@ -168,7 +175,8 @@
   list-style: none; display: flex; gap: 16px; overflow-x: auto; margin: 0 -28px; padding: 8px 28px 18px;
   scroll-snap-type: x mandatory; scroll-padding: 0 28px; scroll-behavior: smooth; scrollbar-width: thin;
 }
-.trending-row li { flex: none; width: 150px; scroll-snap-align: start; }
+/* Tiles keep one height (poster, two title lines, year), loading or loaded. */
+.trending-row li { flex: none; width: 150px; min-height: 293px; scroll-snap-align: start; }
 .trending-row button { display: grid; gap: 2px; align-content: start; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
 .trending-row img {
   width: 150px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--radius-poster); margin-bottom: 8px;
@@ -176,7 +184,10 @@
   transition: filter 200ms ease;
 }
 .trending-row button:hover img, .trending-row button:focus-visible img { filter: brightness(1.12); }
-.trending-row strong { font-size: 14px; line-height: 1.25; }
+.trending-row strong {
+  font-size: 14px; line-height: 1.25; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
 .trending-row span { font-size: 13px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   .trending-row { scroll-behavior: auto; }
@@ -198,4 +209,5 @@
   .trending-head h2 { font-size: 36px; }
   .trending-row { margin: 0 -16px; padding: 8px 16px 18px; scroll-padding: 0 16px; }
   .trending-row li, .trending-row img { width: 120px; }
+  .trending-row li { min-height: 248px; }
 }

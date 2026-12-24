@@ -27,7 +27,7 @@
   background: linear-gradient(180deg, transparent 25%, rgba(21, 15, 38, 0.72) 62%, var(--plum-950) 100%);
 }
 /* No backdrop: the house curtain, drawn in folds. */
-.mp-still-empty { background: repeating-linear-gradient(90deg, var(--velvet) 0 18px, #5c1b33 34px, #3d1325 46px, var(--velvet) 64px); }
+.mp-still-empty { background: var(--curtain); }
 
 .mp-billing { width: 100%; padding: 120px var(--gutter) 26px calc(var(--gutter) + var(--poster) + 32px); }
 .mp-title {
@@ -107,7 +107,8 @@ a.mp-provider:hover span { color: var(--bulb); }
 .mp-play:hover img { opacity: 0.85; }
 
 /* Filmstrip */
-.mp-arrows { display: none; gap: 6px; margin-left: auto; align-self: center; }
+/* The right margin keeps the arrows out from under the sticky close button. */
+.mp-arrows { display: none; gap: 6px; margin-left: auto; margin-right: calc(66px - var(--gutter)); align-self: center; }
 .mp-arrows button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; }
 .mp-arrows button:hover { border-color: var(--bulb); color: var(--bulb); }
 .mp-arrows button[aria-disabled="true"] { opacity: 0.35; border-color: var(--line); color: inherit; cursor: default; }

@@ -4,6 +4,9 @@
    Body: Instrument Sans. Posters carry the colour; chrome stays quiet. */
 
 :root {
+  /* Shared paint: a rail of house bulbs (size it where used) and the curtain folds. */
+  --bulb-rail: radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px);
+  --curtain: repeating-linear-gradient(90deg, var(--velvet) 0 18px, #5c1b33 34px, #3d1325 46px, var(--velvet) 64px);
   --plum-950: #150f26;
   --plum-900: #1b1530;
   --plum-800: #251d40;

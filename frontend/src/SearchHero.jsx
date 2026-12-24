@@ -39,6 +39,16 @@ function MarqueeBulbs() {
     return () => observer.disconnect()
   }, [])
 
+  // Hold the chase while the sign is scrolled out of sight.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined
+    const observer = new IntersectionObserver((entries) => {
+      ring.current.toggleAttribute('data-paused', !entries[entries.length - 1].isIntersecting)
+    })
+    observer.observe(ring.current)
+    return () => observer.disconnect()
+  }, [])
+
   const bulbs = []
   const step = (index, count) => `${(index / count) * 100}%`
   for (let i = 0; i < across; i += 1) bulbs.push({ left: step(i, across), top: '0%' })
@@ -48,7 +58,12 @@ function MarqueeBulbs() {
 
   return (
     <span ref={ring} className="marquee-bulbs" aria-hidden="true">
-      {bulbs.map((position, index) => <i key={index} style={position} />)}
+      {/* Every third bulb shares a group, so the chase only animates three layers' opacity. */}
+      {[0, 1, 2].map((group) => (
+        <span key={group} className="bulb-group">
+          {bulbs.map((position, index) => index % 3 === group && <i key={index} style={position} />)}
+        </span>
+      ))}
     </span>
   )
 }
@@ -108,30 +123,26 @@ export default function SearchHero({
         {modeTab('title', Film, 'Find a movie')}
       </div>
 
-      <form
-        id="search-panel"
-        role="tabpanel"
-        aria-labelledby={`search-mode-${mode}`}
-        onSubmit={onSubmit}
-        className="search-box"
-      >
-        <Search size={22} aria-hidden="true" />
-        <input
-          ref={inputRef}
-          value={query}
-          aria-label={mode === 'title' ? 'Search for a movie title' : 'Describe the movie you want'}
-          placeholder={`Try: ${example}`}
-          onChange={(event) => onQueryChange(event.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          autoComplete="off"
-          minLength={minLength}
-          maxLength={MAX_SEARCH_QUERY_LENGTH}
-        />
-        <button disabled={loading || query.trim().length < minLength}>
-          {loading ? 'Analyzing…' : mode === 'title' ? 'Search title' : 'Find my movie'}
-        </button>
-      </form>
+      <div id="search-panel" role="tabpanel" aria-labelledby={`search-mode-${mode}`}>
+        <form onSubmit={onSubmit} className="search-box">
+          <Search size={22} aria-hidden="true" />
+          <input
+            ref={inputRef}
+            value={query}
+            aria-label={mode === 'title' ? 'Search for a movie title' : 'Describe the movie you want'}
+            placeholder={`Try: ${example}`}
+            onChange={(event) => onQueryChange(event.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            autoComplete="off"
+            minLength={minLength}
+            maxLength={MAX_SEARCH_QUERY_LENGTH}
+          />
+          <button disabled={loading || query.trim().length < minLength}>
+            {loading ? 'Analyzing…' : mode === 'title' ? 'Search title' : 'Find my movie'}
+          </button>
+        </form>
+      </div>
 
       <div className="examples" role="group" aria-label="Example searches">
         {examples.map((item) => (

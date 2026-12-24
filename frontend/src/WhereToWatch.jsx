@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react'
 import { parseWatchProviderResponse } from './watchProviders.js'
 
-const KIND_LABEL = { stream: 'Stream', free: 'Free', rent: 'Rent', buy: 'Buy' }
+const GROUPS = [['stream', 'Stream'], ['free', 'Free'], ['rent', 'Rent'], ['buy', 'Buy']]
 
-function WatchChip({ provider, link }) {
+function ProviderTile({ provider, link }) {
   const contents = (
     <>
-      {provider.logo_url && <img src={provider.logo_url} alt="" width="28" height="28" loading="lazy" />}
-      <span className="watch-name">{provider.name}</span>
-      <span className="watch-kind">{KIND_LABEL[provider.kind]}</span>
+      {provider.logo_url
+        ? <img src={provider.logo_url} alt="" width="52" height="52" loading="lazy" />
+        : <span className="mp-provider-initial" aria-hidden="true">{provider.name[0]}</span>}
+      <span>{provider.name}</span>
     </>
   )
-  const className = `watch-chip watch-${provider.kind}`
   return link ? (
-    <a href={link} target="_blank" rel="noreferrer" className={className}>{contents}</a>
+    <a href={link} target="_blank" rel="noreferrer" className="mp-provider">{contents}</a>
   ) : (
-    <span className={className}>{contents}</span>
+    <span className="mp-provider">{contents}</span>
   )
 }
 
@@ -45,25 +45,32 @@ export default function WhereToWatch({ api, movie }) {
   if (status === 'done' && data && data.available === false) return null
 
   return (
-    <section className="watch-section" aria-label="Where to watch">
-      <div className="dna-section-heading">
+    <section className="mp-section" aria-label="Where to watch">
+      <div className="mp-heading">
         <h3>Where to watch</h3>
         <p>In the US, from JustWatch via TMDB</p>
       </div>
-      {status === 'loading' && <p className="watch-note">Checking streaming services…</p>}
-      {status === 'error' && <p className="watch-note">Couldn’t load streaming info right now.</p>}
+      {status === 'loading' && <p className="mp-note">Checking streaming services…</p>}
+      {status === 'error' && <p className="mp-note">Couldn’t load streaming info right now.</p>}
       {status === 'done' && data.providers.length === 0 && (
-        <p className="watch-note">Not streaming, renting or for sale in the US right now.</p>
+        <p className="mp-note">Not streaming, renting or for sale in the US right now.</p>
       )}
-      {status === 'done' && data.providers.length > 0 && (
-        <ul className="watch-list">
-          {data.providers.map((p) => (
-            <li key={p.name}>
-              <WatchChip provider={p} link={data.link} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {status === 'done' && GROUPS.map(([kind, label]) => {
+        const providers = data.providers.filter((p) => p.kind === kind)
+        if (!providers.length) return null
+        return (
+          <div className="mp-watch-row" key={kind}>
+            <h4>{label}</h4>
+            <ul>
+              {providers.map((p) => (
+                <li key={p.name}>
+                  <ProviderTile provider={p} link={data.link} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
     </section>
   )
 }

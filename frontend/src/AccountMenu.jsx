@@ -49,7 +49,29 @@ function SignedOut({ client }) {
   )
 }
 
+/**
+ * Whether Google sign-in is switched on for this Supabase project. Read from
+ * the project's public auth settings, so the button only shows once Google
+ * is configured. Hidden while unknown or if the check fails.
+ */
+function useGoogleEnabled(client) {
+  const [enabled, setEnabled] = useState(false)
+  useEffect(() => {
+    const url = String(client?.supabaseUrl || '')
+    const key = String(client?.supabaseKey || '')
+    if (!url || !key) return undefined
+    const controller = new AbortController()
+    fetch(`${url.replace(/\/$/, '')}/auth/v1/settings`, { headers: { apikey: key }, signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((settings) => setEnabled(settings?.external?.google === true))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [client])
+  return enabled
+}
+
 function SignInDialog({ client, onClose }) {
+  const googleEnabled = useGoogleEnabled(client)
   const [email, setEmail] = useState('')
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
@@ -123,9 +145,11 @@ function SignInDialog({ client, onClose }) {
         <h2 id="account-dialog-title">Sign in</h2>
         <p id="account-dialog-note">Optional. Sign in to keep your watchlist and ratings on every device.</p>
 
-        <button type="button" className="account-primary" onClick={continueWithGoogle}>
-          <LogIn size={17} aria-hidden="true" /> Continue with Google
-        </button>
+        {googleEnabled && (
+          <button type="button" className="account-primary" onClick={continueWithGoogle}>
+            <LogIn size={17} aria-hidden="true" /> Continue with Google
+          </button>
+        )}
 
         <form onSubmit={emailLink}>
           <label htmlFor="account-email">Email address</label>

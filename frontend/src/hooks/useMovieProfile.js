@@ -154,9 +154,12 @@ export function useMovieProfile(onFocusLost) {
 
   /** Drops the open movie without stepping back, for moving on to a new search. */
   function leaveMovie() {
+    // The entry this dialog added is now a copy of the page under it.
+    const spareEntry = canStepBackFromProfile(window.history.state)
     movingOn.current = true
     window.history.replaceState(null, '', getMovieProfileExitHref(window.location.href))
     setSelected(null)
+    return spareEntry
   }
 
   return { selected, details, loading, error, panelRef, openMovie, closeMovie, leaveMovie }

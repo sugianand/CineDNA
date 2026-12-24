@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { API } from '../api.js'
+import { parseMovieProfileLink } from '../movieLinks.js'
 import { createRequestTracker } from '../requestTracker.js'
 import {
   INITIAL_VIBE_RESULTS,
@@ -9,6 +10,7 @@ import {
   WATCHLIST_RESPONSE,
   withSavedMovies,
 } from '../resultsView.js'
+import { getSearchExitHref, getSearchHref, parseSearchLink } from '../searchLinks.js'
 import {
   DEFAULT_VIBE_QUERY,
   getApiSearchMode,
@@ -17,8 +19,28 @@ import {
   getSearchModeFromTabKey,
   validateSearchQuery,
 } from '../searchRouting.js'
-import { needsScrollToResults } from '../viewNavigation.js'
+import { canStepBackFromProfile, needsScrollToResults } from '../viewNavigation.js'
 import { useRecentSearches } from './useRecentSearches.js'
+
+/** The search the current history entry stands for. */
+function readUrlSearch() {
+  const link = parseSearchLink(window.location.search)
+  if (!link) return null
+  // "More like this" also names a movie, which only the history entry holds.
+  return { ...link, referenceMovie: window.history.state?.cinednaSearch?.referenceMovie ?? null }
+}
+
+function searchKey(search) {
+  if (!search) return null
+  const { query, mode, referenceMovie } = search
+  return JSON.stringify([query, mode, referenceMovie?.title ?? null, referenceMovie?.year ?? null])
+}
+
+/** True when the page was opened from a shared movie link, which outranks ?q=. */
+function arrivedByMovieLink() {
+  return Boolean(parseMovieProfileLink(window.location.search))
+    && !canStepBackFromProfile(window.history.state)
+}
 
 /**
  * Everything behind the search box and the results below it: the query, the
@@ -26,8 +48,9 @@ import { useRecentSearches } from './useRecentSearches.js'
  * shown through the same results area, so it lives here too.
  */
 export function useSearch({ watchlist, expandedCatalog }) {
-  const [query, setQuery] = useState(DEFAULT_VIBE_QUERY)
-  const [mode, setMode] = useState('vibe')
+  const [linkedSearch] = useState(() => (arrivedByMovieLink() ? null : readUrlSearch()))
+  const [query, setQuery] = useState(linkedSearch?.query ?? DEFAULT_VIBE_QUERY)
+  const [mode, setMode] = useState(linkedSearch?.mode ?? 'vibe')
   const [loading, setLoading] = useState(false)
   const [storedResponse, setResponse] = useState(null)
   const [responseMode, setResponseMode] = useState('vibe')
@@ -42,6 +65,9 @@ export function useSearch({ watchlist, expandedCatalog }) {
   const modeButtons = useRef({})
   // Set when the control that started a search is about to disappear.
   const focusResultsPending = useRef(false)
+  // The search in the URL that the results area currently reflects.
+  const shownUrlSearch = useRef(null)
+  const onHistoryChange = useRef(null)
 
   if (searchRequests.current === null) {
     searchRequests.current = createRequestTracker()
@@ -59,6 +85,21 @@ export function useSearch({ watchlist, expandedCatalog }) {
   )
 
   useEffect(() => () => searchRequests.current.cancel(), [])
+
+  // Runs the search in a shared link, then keeps up with Back and Forward.
+  useEffect(() => {
+    if (arrivedByMovieLink()) {
+      // Otherwise closing the movie would leave a search in the URL that never ran.
+      window.history.replaceState(window.history.state, '', getSearchExitHref(window.location.href))
+    } else if (!parseMovieProfileLink(window.location.search)) {
+      // Not guarded to once: a remount cancels the first request, so send it again.
+      const search = readUrlSearch()
+      if (search) runUrlSearch(search)
+    }
+    const handlePopState = () => onHistoryChange.current()
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   // Bring the loading state, then the results, into view: they sit below the
   // search form, so on most screens a search would otherwise look ignored.
@@ -83,7 +124,52 @@ export function useSearch({ watchlist, expandedCatalog }) {
     target?.focus({ preventScroll: true })
   }, [loading, storedResponse, error])
 
+  /** Puts a search the person made into the address bar and history. */
+  function recordSearch(search, replace) {
+    const sameEntry = searchKey(readUrlSearch()) === searchKey(search)
+    const state = { cinednaSearch: { referenceMovie: search.referenceMovie } }
+    const href = getSearchHref(window.location.href, search)
+    window.history[replace || sameEntry ? 'replaceState' : 'pushState'](state, '', href)
+    shownUrlSearch.current = searchKey(search)
+  }
+
+  /** For views that are not the search in the URL: take it out, keeping Back. */
+  function leaveSearchUrl() {
+    shownUrlSearch.current = null
+    if (!new URLSearchParams(window.location.search).has('q')) return false
+    window.history.pushState(null, '', getSearchExitHref(window.location.href))
+    return true
+  }
+
+  function runUrlSearch(search) {
+    shownUrlSearch.current = searchKey(search)
+    setMode(search.mode)
+    runSearch(search.query, search.mode, search.referenceMovie, { fromUrl: true })
+  }
+
+  onHistoryChange.current = () => {
+    const search = readUrlSearch()
+    // Opening and closing a movie moves through history without changing this.
+    if (searchKey(search) === shownUrlSearch.current) return
+    // Focus inside the old results would be lost with them.
+    const hadFocus = resultsSection.current?.contains(document.activeElement)
+    if (search) {
+      runUrlSearch(search)
+      if (hadFocus) focusResultsPending.current = true
+      return
+    }
+    shownUrlSearch.current = null
+    searchRequests.current.cancel()
+    setLoading(false)
+    setResponse(null)
+    setError('')
+    setMode('vibe')
+    setQuery(DEFAULT_VIBE_QUERY)
+    if (hadFocus) requestAnimationFrame(() => searchInput.current?.focus({ preventScroll: true }))
+  }
+
   function clearResults() {
+    leaveSearchUrl()
     searchRequests.current.cancel()
     setLoading(false)
     setResponse(null)
@@ -127,7 +213,12 @@ export function useSearch({ watchlist, expandedCatalog }) {
     }
   }
 
-  async function runSearch(searchQuery, searchMode = mode, referenceMovie = null) {
+  async function runSearch(
+    searchQuery,
+    searchMode = mode,
+    referenceMovie = null,
+    { fromUrl = false, replace = false } = {},
+  ) {
     const { query: cleanedQuery, error: validationError } = validateSearchQuery(
       searchQuery,
       searchMode,
@@ -140,6 +231,8 @@ export function useSearch({ watchlist, expandedCatalog }) {
     const apiSearchMode = getApiSearchMode(searchMode, referenceMovie)
 
     setQuery(cleanedQuery)
+    // Written before the request, so the address matches the loading screen.
+    if (!fromUrl) recordSearch({ query: cleanedQuery, mode: searchMode, referenceMovie }, replace)
     await requestResults(
       '/api/search',
       {
@@ -160,6 +253,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
 
   async function runForYou({ liked, disliked }) {
     if (loading || liked.length === 0) return
+    leaveSearchUrl()
     await requestResults(
       '/api/for-you',
       { liked, disliked, limit: MAX_VIBE_RESULTS },
@@ -177,10 +271,10 @@ export function useSearch({ watchlist, expandedCatalog }) {
     await runSearch(query)
   }
 
-  function searchMoreLike(movie) {
+  function searchMoreLike(movie, options) {
     const nextQuery = `Like ${movie.title}, but show me a different movie with similar DNA`
     setMode('vibe')
-    return runSearchThenFocus(nextQuery, 'vibe', movie)
+    return runSearchThenFocus(nextQuery, 'vibe', movie, options)
   }
 
   // For controls that unmount on use: focus follows to the results.
@@ -234,6 +328,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
   }
 
   function editSearch() {
+    leaveSearchUrl()
     setResponse(null)
     setError('')
     focusInput()
@@ -245,7 +340,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
     setResponse(WATCHLIST_RESPONSE)
   }
 
-  function showHomeSections() {
+  function showHomeSections(event) {
     // These links point at sections that results replace. Put the sections back
     // before the browser follows the link.
     searchRequests.current.cancel()
@@ -254,6 +349,11 @@ export function useSearch({ watchlist, expandedCatalog }) {
       setResponse(null)
       setError('')
     })
+    if (leaveSearchUrl()) {
+      // Follow the link onto the entry just added, so Back needs only one press.
+      event.preventDefault()
+      window.location.replace(event.currentTarget.getAttribute('href'))
+    }
   }
 
   // The "Show more" button goes away, so focus moves to the first new title.

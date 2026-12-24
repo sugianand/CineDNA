@@ -54,8 +54,8 @@ function App({ inert = false, focusOnReady = false }) {
   }
 
   function findMoreLike(movie) {
-    profile.leaveMovie()
-    search.searchMoreLike(movie)
+    const replace = profile.leaveMovie()
+    search.searchMoreLike(movie, { replace })
   }
 
   return (

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, X } from 'lucide-react'
 import { DetailsBackdrop, DetailsCast, DetailsCredits, DetailsFacts, DetailsTrailer } from './MovieDetails.jsx'
+import ShareButton from './ShareButton.jsx'
 import WhereToWatch from './WhereToWatch.jsx'
 import { handleDialogKeyDown } from './dialogFocus.js'
+import { getMovieShareUrl } from './shareLinks.js'
 import './movie-page.css'
 
 const DNA_CELLS = 20
@@ -121,7 +123,16 @@ export default function MoviePage({ api, selected, details, panelRef, poster, ac
               </ul>
             )}
           </div>
-          <div className="mp-actions">{actions}</div>
+          <div className="mp-actions">
+            {actions}
+            <ShareButton
+              key={movieKey}
+              title={`${movie.title} on CineDNA`}
+              url={getMovieShareUrl(window.location.href, movie)}
+              label={`Share ${movie.title}`}
+              className="mp-share"
+            />
+          </div>
         </div>
 
         <div className="mp-sheet">

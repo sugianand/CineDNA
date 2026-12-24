@@ -1,3 +1,6 @@
-// Lets `node --test extension/tests` (a folder argument) run every test on Node 22.
-import './format.test.js'
-import './api.test.js'
+// Lets `node --test extension/tests` (a folder argument) run every test file on Node 22.
+import { readdirSync } from 'node:fs'
+
+for (const name of readdirSync(new URL('.', import.meta.url))) {
+  if (name.endsWith('.test.js')) await import(`./${name}`)
+}

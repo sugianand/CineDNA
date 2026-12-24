@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Film } from 'lucide-react'
+import { getPosterInitials } from './posterHelpers.js'
 import './poster-card.css'
 
 const MAX_TILT_DEG = 6
@@ -66,19 +67,11 @@ function PosterImage({ movie, onGlow }) {
   const request = movie.poster_url ? posterAttempts(movie.poster_url)[attempt] : null
 
   if (!request) {
-    const initials = movie.title
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((word) => word[0])
-      .join('')
-      .toUpperCase()
-
     return (
       <div className="movie-poster">
         <div className="poster-fallback" aria-label={`No poster available for ${movie.title}`}>
           <Film size={30} />
-          <strong>{initials || 'CD'}</strong>
+          <strong>{getPosterInitials(movie.title)}</strong>
           <span>CineDNA</span>
         </div>
       </div>

@@ -61,3 +61,11 @@ export function parseMovieProfileLink(search) {
     year,
   }
 }
+
+/** Query string for loading the movie named by a parsed profile link. */
+export function getMovieLookupQuery({ title, source, sourceId, year }) {
+  const params = new URLSearchParams({ title, source })
+  if (sourceId) params.set('source_id', sourceId)
+  if (year) params.set('year', String(year))
+  return params.toString()
+}

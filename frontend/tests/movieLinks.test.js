@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   getAppHomeHref,
+  getMovieLookupQuery,
   getMovieProfileExitHref,
   getMovieProfileHref,
   parseMovieProfileLink,
@@ -62,4 +63,11 @@ test('home links clear profile state and page fragments', () => {
   )
 
   assert.equal(href, '/discover?campaign=shared')
+})
+
+test('a parsed profile link becomes the movie lookup query', () => {
+  const tmdb = parseMovieProfileLink('?movie=Dune&source=tmdb&source_id=438631')
+  assert.equal(getMovieLookupQuery(tmdb), 'title=Dune&source=tmdb&source_id=438631')
+  const local = parseMovieProfileLink('?movie=Dune&year=2021')
+  assert.equal(getMovieLookupQuery(local), 'title=Dune&source=cinedna&year=2021')
 })

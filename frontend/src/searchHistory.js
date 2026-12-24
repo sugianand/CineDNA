@@ -90,3 +90,21 @@ export function updateRecentSearches(current, query, mode, referenceMovie = null
     ...current.filter((entry) => getRecentSearchKey(entry) !== nextKey),
   ].slice(0, MAX_RECENT_SEARCHES)
 }
+
+const RECENT_SEARCHES_KEY = 'cinedna:recent-searches'
+
+export function loadRecentSearches() {
+  try {
+    return parseRecentSearches(localStorage.getItem(RECENT_SEARCHES_KEY))
+  } catch {
+    return []
+  }
+}
+
+export function storeRecentSearches(searches) {
+  try {
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(searches))
+  } catch {
+    // Search still works when browser storage is unavailable.
+  }
+}

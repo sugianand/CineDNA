@@ -4,6 +4,8 @@ import test from 'node:test'
 import {
   getApiSearchMode,
   getEmptyResultsCopy,
+  getExampleSearches,
+  DEFAULT_VIBE_QUERY,
   getIntentHighlights,
   getResponseMode,
   getSearchModeFromTabKey,
@@ -223,4 +225,10 @@ test('empty title results retain title-specific recovery guidance', () => {
 
   assert.match(copy.heading, /movie title/)
   assert.equal(copy.action, 'Describe a vibe')
+})
+
+test('example searches follow the tab and the catalog', () => {
+  assert.equal(getExampleSearches('vibe', false)[0], DEFAULT_VIBE_QUERY)
+  assert.deepEqual(getExampleSearches('title', false), ['Interstellar', 'Dune', '3 Idiots'])
+  assert.deepEqual(getExampleSearches('title', true), ['Baahubali', 'RRR', 'Interstellar'])
 })

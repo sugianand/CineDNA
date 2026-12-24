@@ -15,7 +15,7 @@ import { canStepBackFromProfile, profileHistoryState } from '../viewNavigation.j
  * The movie dialog: which movie is open, how that is mirrored in the ?movie=
  * URL and browser history, and where focus goes when it opens and closes.
  */
-export function useMovieProfile() {
+export function useMovieProfile(onFocusLost) {
   const [selected, setSelected] = useState(null)
   const details = useMovieDetails(API, selected?.movie ?? null)
   const [loading, setLoading] = useState(false)
@@ -23,6 +23,8 @@ export function useMovieProfile() {
   const profileRequests = useRef(null)
   const panelRef = useRef(null)
   const returnFocusTarget = useRef(null)
+  const openedFromLink = useRef(false)
+  const movingOn = useRef(false)
 
   if (profileRequests.current === null) {
     profileRequests.current = createRequestTracker()
@@ -47,7 +49,18 @@ export function useMovieProfile() {
     return () => {
       document.body.style.overflow = previousOverflow
       returnFocusTarget.current = null
-      requestAnimationFrame(() => restoreDialogFocus(returnFocus))
+      const fromLink = openedFromLink.current
+      openedFromLink.current = false
+      // A new search takes focus to its results instead.
+      if (movingOn.current) {
+        movingOn.current = false
+        return
+      }
+      requestAnimationFrame(() => {
+        if (restoreDialogFocus(returnFocus)) return
+        // The opener has gone, or the movie came from a link and never had one.
+        if (returnFocus || fromLink) onFocusLost?.()
+      })
     }
   }, [isOpen])
 
@@ -76,6 +89,7 @@ export function useMovieProfile() {
       }
       const controller = requestTracker.start()
       rememberFocus()
+      openedFromLink.current = true
       setLoading(true)
       setError('')
       try {
@@ -116,6 +130,7 @@ export function useMovieProfile() {
 
   function openMovie(movie, score, why) {
     rememberFocus()
+    openedFromLink.current = false
     profileRequests.current.cancel()
     const target = getMovieProfileHref(movie, window.location.search)
     window.history.pushState(profileHistoryState(), '', target)
@@ -139,6 +154,7 @@ export function useMovieProfile() {
 
   /** Drops the open movie without stepping back, for moving on to a new search. */
   function leaveMovie() {
+    movingOn.current = true
     window.history.replaceState(null, '', getMovieProfileExitHref(window.location.href))
     setSelected(null)
   }

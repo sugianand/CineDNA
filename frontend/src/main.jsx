@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { startTransition, useCallback, useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import Intro from './Intro'
@@ -7,6 +7,8 @@ import './styles.css'
 import './hero.css'
 
 const SEEN_KEY = 'cinedna-started'
+// Mounting the app is heavy, so it waits until the intro is under way.
+const APP_MOUNT_DELAY_MS = 300
 
 function shouldShowLanding() {
   // Deep links (a shared movie or search) skip straight into the app, and so
@@ -22,8 +24,20 @@ function shouldShowLanding() {
 }
 
 function Root() {
-  // landing -> intro (app loads underneath) -> app
+  // landing -> intro (app loads underneath, inert) -> app
   const [stage, setStage] = useState(shouldShowLanding() ? 'landing' : 'app')
+
+  const [appReady, setAppReady] = useState(false)
+  const [cameFromLanding, setCameFromLanding] = useState(false)
+
+  useEffect(() => {
+    if (stage !== 'intro') return undefined
+    const timer = window.setTimeout(
+      () => startTransition(() => setAppReady(true)),
+      APP_MOUNT_DELAY_MS,
+    )
+    return () => window.clearTimeout(timer)
+  }, [stage])
 
   function start() {
     try {
@@ -32,6 +46,7 @@ function Root() {
       // Fine: the landing page will just show again next visit.
     }
     window.scrollTo(0, 0)
+    setCameFromLanding(true)
     setStage('intro')
   }
 
@@ -40,7 +55,9 @@ function Root() {
   if (stage === 'landing') return <Landing onStart={start} />
   return (
     <>
-      <App />
+      {(stage === 'app' || appReady) && (
+        <App inert={stage === 'intro'} focusOnReady={cameFromLanding && stage === 'app'} />
+      )}
       {stage === 'intro' && <Intro onDone={finishIntro} />}
     </>
   )

@@ -40,6 +40,8 @@ export function useSearch({ watchlist, expandedCatalog }) {
   const resultsHeading = useRef(null)
   const errorMessage = useRef(null)
   const modeButtons = useRef({})
+  // Set when the control that started a search is about to disappear.
+  const focusResultsPending = useRef(false)
 
   if (searchRequests.current === null) {
     searchRequests.current = createRequestTracker()
@@ -72,6 +74,15 @@ export function useSearch({ watchlist, expandedCatalog }) {
     if (error) errorMessage.current?.scrollIntoView({ block: 'nearest' })
   }, [error])
 
+  useEffect(() => {
+    if (!focusResultsPending.current || loading || !(storedResponse || error)) return
+    focusResultsPending.current = false
+    // Leave focus alone if the person has moved on while waiting.
+    if (document.activeElement !== document.body) return
+    const target = storedResponse ? resultsHeading.current : searchInput.current
+    target?.focus({ preventScroll: true })
+  }, [loading, storedResponse, error])
+
   function clearResults() {
     searchRequests.current.cancel()
     setLoading(false)
@@ -86,6 +97,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
   async function requestResults(path, payload, failureMessage, onResults) {
     const requestTracker = searchRequests.current
     const controller = requestTracker.start()
+    focusResultsPending.current = false
     setLoading(true)
     setError('')
     setResponse(null)
@@ -166,12 +178,24 @@ export function useSearch({ watchlist, expandedCatalog }) {
   function searchMoreLike(movie) {
     const nextQuery = `Like ${movie.title}, but show me a different movie with similar DNA`
     setMode('vibe')
-    return runSearch(nextQuery, 'vibe', movie)
+    return runSearchThenFocus(nextQuery, 'vibe', movie)
+  }
+
+  // For controls that unmount on use: focus follows to the results.
+  function runSearchThenFocus(...args) {
+    const request = runSearch(...args)
+    // Set after the request starts, which clears any earlier claim.
+    focusResultsPending.current = true
+    return request
+  }
+
+  function runProgramme(prompt) {
+    return runSearchThenFocus(prompt, 'vibe')
   }
 
   function replaySearch(item) {
     setMode(item.mode)
-    runSearch(item.query, item.mode, item.referenceMovie || null)
+    runSearchThenFocus(item.query, item.mode, item.referenceMovie || null)
   }
 
   function chooseMode(nextMode) {
@@ -220,8 +244,12 @@ export function useSearch({ watchlist, expandedCatalog }) {
     })
   }
 
+  // The "Show more" button goes away, so focus moves to the first new title.
   function showAllResults() {
-    setVisibleVibeResults(MAX_VIBE_RESULTS)
+    const titleLinks = () => resultsSection.current?.querySelectorAll('.movie-grid .movie-title-link') ?? []
+    const shownBefore = titleLinks().length
+    flushSync(() => setVisibleVibeResults(MAX_VIBE_RESULTS))
+    titleLinks()[shownBefore]?.focus()
   }
 
   // Removing a watchlist card also removes its focused button.
@@ -251,6 +279,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
     runForYou,
     submitSearch,
     searchMoreLike,
+    runProgramme,
     replaySearch,
     chooseMode,
     selectMode,

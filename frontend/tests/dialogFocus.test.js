@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   focusFirstDialogControl,
+  focusSearchArea,
   handleDialogKeyDown,
   restoreDialogFocus,
 } from '../src/dialogFocus.js'
@@ -94,4 +95,21 @@ test('Escape closes every dialog state', () => {
   assert.equal(event.prevented, true)
   assert.equal(closes, 1)
   assert.equal(handleDialogKeyDown(createKeyEvent('Enter'), container, () => {}), false)
+})
+
+test('lost focus goes to the search box, or the headline on touch screens', () => {
+  let focused = null
+  const heading = { focus() { focused = this } }
+  const input = {
+    isConnected: true,
+    ownerDocument: { querySelector: () => heading },
+    focus() { focused = this },
+  }
+
+  assert.equal(focusSearchArea(input), true)
+  assert.equal(focused, input)
+  assert.equal(focusSearchArea(input, true), true)
+  assert.equal(focused, heading)
+  assert.equal(heading.tabIndex, -1)
+  assert.equal(focusSearchArea(null), false)
 })

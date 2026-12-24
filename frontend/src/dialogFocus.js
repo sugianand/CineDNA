@@ -29,6 +29,19 @@ export function restoreDialogFocus(element) {
   return true
 }
 
+/**
+ * Puts focus at the search box after whatever held it has gone. Touch screens
+ * get the headline above it instead, so the on-screen keyboard stays away.
+ */
+export function focusSearchArea(input, coarsePointer = false) {
+  if (!input?.isConnected) return false
+  const heading = coarsePointer ? input.ownerDocument?.querySelector('.hero h1') : null
+  if (heading) heading.tabIndex = -1
+  const target = heading || input
+  target.focus({ preventScroll: true })
+  return true
+}
+
 export function handleDialogKeyDown(event, container, closeDialog) {
   if (event.key === 'Escape') {
     event.preventDefault()

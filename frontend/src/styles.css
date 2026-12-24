@@ -204,3 +204,10 @@ h1, h2, h3 { margin: 0; }
   .account-sign-in { width: 36px; height: 36px; justify-content: center; padding: 0; }
   .account-sign-in span { display: none; }
 }
+
+/* Skip link: off screen until it takes keyboard focus. */
+.skip-link {
+  position: fixed; top: 8px; left: 8px; z-index: 70; padding: 10px 16px; transform: translateY(-200%);
+  background: var(--bulb); color: var(--plum-950); border-radius: var(--radius-control); font-weight: 700;
+}
+.skip-link:focus { transform: none; }

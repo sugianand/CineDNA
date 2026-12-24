@@ -200,41 +200,6 @@ h1, h2, h3 { margin: 0; }
 @media (max-width: 760px) {
 }
 
-/* Landing page: one screen, one button */
-.landing {
-  position: relative; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
-  overflow: hidden; padding: 40px 24px;
-}
-.landing-wall {
-  position: absolute; inset: -8%; display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px;
-  transform: rotate(-8deg) scale(1.15); opacity: 0.28; filter: saturate(0.85);
-  animation: wall-drift 60s linear infinite alternate;
-}
-.landing-wall img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; }
-@keyframes wall-drift { to { transform: rotate(-8deg) scale(1.15) translateY(-6%); } }
-.landing::after {
-  content: ""; position: absolute; inset: 0;
-  background: radial-gradient(ellipse at center, rgba(27, 21, 48, 0.55) 0%, var(--plum-900) 72%);
-}
-.landing-content { position: relative; z-index: 1; max-width: 760px; text-align: center; }
-.landing-brand { font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: 0.04em; color: var(--muted); }
-.landing h1 {
-  margin: 14px 0 18px; font-family: var(--display); font-weight: 900; text-transform: uppercase;
-  font-size: clamp(54px, 10vw, 128px); line-height: 0.86; color: var(--bulb);
-  text-shadow: 0 0 34px rgba(255, 200, 92, 0.35); animation: marquee-on 900ms ease-out both;
-}
-.landing p { margin: 0 auto 34px; max-width: 44ch; font-size: 19px; color: var(--screen); }
-.landing-start {
-  display: inline-flex; align-items: center; gap: 12px; padding: 18px 34px; border: 0; border-radius: var(--radius-control);
-  background: var(--bulb); color: var(--plum-950); font-size: 19px; font-weight: 700;
-  box-shadow: 0 16px 50px rgba(255, 200, 92, 0.25); transition: transform 160ms ease;
-}
-.landing-start:hover { transform: translateY(-2px); }
-@media (max-width: 760px) {
-  .landing-wall { grid-template-columns: repeat(4, 1fr); }
-  .landing p { font-size: 17px; }
-}
-
 /* Top pick ----------------------------------------------------------- */
 .feature-pick {
   position: relative; overflow: hidden; margin: 0 0 40px; border-radius: var(--radius-panel);
@@ -284,8 +249,6 @@ h1, h2, h3 { margin: 0; }
 /* Logo */
 .logo-mark { display: block; flex: none; border-radius: 10px; box-shadow: 0 0 22px rgba(255, 200, 92, 0.3); }
 .brand:hover .logo-mark { transform: rotate(-6deg); transition: transform 200ms ease; }
-.landing-brand { display: inline-flex; flex-direction: column; align-items: center; gap: 12px; color: var(--screen); font-size: 26px; }
-.landing-brand .logo-mark { border-radius: 16px; }
 
 /* Opening transition (drawn on canvas; see Intro.jsx) */
 .intro {
@@ -298,20 +261,6 @@ h1, h2, h3 { margin: 0; }
 .intro-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); will-change: transform, opacity; }
 .intro-logo-mark { border-radius: 30px; box-shadow: 0 0 60px rgba(255, 200, 92, 0.45); }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
-
-/* Slow helix behind the landing headline */
-.landing-helix {
-  position: absolute; z-index: 1; left: -10%; width: 120%; top: 50%; height: 46vh; transform: translateY(-50%);
-  opacity: 0.22; pointer-events: none; animation: helix-drift 18s linear infinite;
-}
-.landing-helix path { fill: none; stroke-width: 10; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.landing-helix-a { stroke: var(--bulb); }
-.landing-helix-b { stroke: var(--velvet); }
-@keyframes helix-drift {
-  from { transform: translate(0, -50%); }
-  to { transform: translate(-8.33%, -50%); }
-}
-.landing-content { z-index: 2; }
 
 /* Optional account ---------------------------------------------------- */
 .account { position: relative; flex: none; }

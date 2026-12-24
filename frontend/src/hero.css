@@ -156,7 +156,7 @@
 /* A rail of house bulbs lights the top of the strip. */
 .trending::before {
   content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px;
-  background: radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px) center / 22px 8px repeat-x;
+  background: var(--bulb-rail) center / 22px 8px repeat-x;
 }
 .trending-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 14px; }
 .trending-head h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 44px; line-height: 0.95; }

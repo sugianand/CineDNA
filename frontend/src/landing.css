@@ -27,7 +27,7 @@
 /* Aisle lights run along the floor under each wall. */
 .landing-wall::after {
   content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 3vh); height: 12px;
-  background: radial-gradient(circle, #ffe3a6 0 3px, rgba(255, 200, 92, 0.3) 3.5px, transparent 6px) left / 40px 12px repeat-x;
+  background: var(--bulb-rail) left / 40px 12px repeat-x;
 }
 
 /* A lightbox frame. Its inner panel is what shows when there's no poster. */

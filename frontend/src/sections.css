@@ -96,8 +96,8 @@
   padding: 22px 4px 20px;
   /* Bulb rails above and below, like the Now showing strip. */
   background:
-    radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px) top / 22px 8px repeat-x,
-    radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px) bottom / 22px 8px repeat-x;
+    var(--bulb-rail) top / 22px 8px repeat-x,
+    var(--bulb-rail) bottom / 22px 8px repeat-x;
 }
 .watchlist-marquee h2 {
   font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(40px, 7vw, 76px); line-height: 0.95; color: var(--bulb);

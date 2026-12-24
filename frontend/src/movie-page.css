@@ -27,7 +27,7 @@
   background: linear-gradient(180deg, transparent 25%, rgba(21, 15, 38, 0.72) 62%, var(--plum-950) 100%);
 }
 /* No backdrop: the house curtain, drawn in folds. */
-.mp-still-empty { background: repeating-linear-gradient(90deg, var(--velvet) 0 18px, #5c1b33 34px, #3d1325 46px, var(--velvet) 64px); }
+.mp-still-empty { background: var(--curtain); }
 
 .mp-billing { width: 100%; padding: 120px var(--gutter) 26px calc(var(--gutter) + var(--poster) + 32px); }
 .mp-title {

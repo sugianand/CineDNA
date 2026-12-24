@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { introPixelRatio } from './introSettings.js'
 import Logo from './Logo.jsx'
 
 const DURATION = 2400
@@ -48,7 +49,7 @@ export default function Intro({ onDone }) {
     let finished = false
 
     function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = introPixelRatio(window.devicePixelRatio, window.matchMedia('(max-width: 760px)').matches)
       width = window.innerWidth
       height = window.innerHeight
       for (const [c, cx2] of [[canvas, trailCtx], [crisp, crispCtx]]) {

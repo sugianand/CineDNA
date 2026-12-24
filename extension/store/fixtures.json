@@ -1,0 +1,470 @@
+{
+ "cozy rainy day movie": [
+  {
+   "movie": {
+    "title": "Paddington 2",
+    "year": 2017,
+    "genres": [
+     "Adventure",
+     "Comedy",
+     "Family"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/1OJ9vkD5xPt3skC6KguyXAgagRZ.jpg",
+    "source": "tmdb",
+    "source_id": "346648"
+   },
+   "score": 98,
+   "why": "This delightfully warm and joyous film offers ultimate comfort viewing for a gloomy afternoon."
+  },
+  {
+   "movie": {
+    "title": "Amélie",
+    "year": 2001,
+    "genres": [
+     "Comedy",
+     "Romance"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/nSxDa3M9aMvGVLoItzWTepQ5h5d.jpg",
+    "source": "tmdb",
+    "source_id": "194"
+   },
+   "score": 95,
+   "why": "Its whimsical charm and vibrant Parisian aesthetic provide a thoroughly heartwarming escape."
+  },
+  {
+   "movie": {
+    "title": "My Neighbor Totoro",
+    "year": 1988,
+    "genres": [
+     "Fantasy",
+     "Animation",
+     "Family"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/rtGDOeG9LzoerkDGZF9dnVeLppL.jpg",
+    "source": "tmdb",
+    "source_id": "8392"
+   },
+   "score": 95,
+   "why": "Gentle, magical, and deeply nostalgic, this is the quintessential cozy animated masterpiece."
+  },
+  {
+   "movie": {
+    "title": "The Princess Bride",
+    "year": 1987,
+    "genres": [
+     "Fantasy",
+     "Comedy",
+     "Romance",
+     "Adventure"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/2FC9L9MrjBoGHYjYZjdWQdopVYb.jpg",
+    "source": "tmdb",
+    "source_id": "2493"
+   },
+   "score": 93,
+   "why": "A timeless, comforting fairy tale full of wit, romance, and swashbuckling charm."
+  },
+  {
+   "movie": {
+    "title": "You've Got Mail",
+    "year": 1998,
+    "genres": [
+     "Comedy",
+     "Romance"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/rJLUSpmdxSMqqEsyzeCni3vy1ca.jpg",
+    "source": "tmdb",
+    "source_id": "9489"
+   },
+   "score": 88,
+   "why": "Autumn streets, a little bookshop and gentle banter make an easy rainy-day watch."
+  }
+ ],
+ "mind-bending sci-fi like Arrival": [
+  {
+   "movie": {
+    "title": "Interstellar",
+    "year": 2014,
+    "genres": [
+     "Adventure",
+     "Drama",
+     "Science Fiction"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg",
+    "source": "tmdb",
+    "source_id": "157336"
+   },
+   "score": 95,
+   "why": "It combines deep emotional stakes with grand scientific concepts and space exploration."
+  },
+  {
+   "movie": {
+    "title": "Annihilation",
+    "year": 2018,
+    "genres": [
+     "Science Fiction",
+     "Horror"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/4YRplSk6BhH6PRuE9gfyw9byUJ6.jpg",
+    "source": "tmdb",
+    "source_id": "300668"
+   },
+   "score": 90,
+   "why": "Features an eerie, inexplicable anomaly and scientists trying to decipher its strange rules."
+  },
+  {
+   "movie": {
+    "title": "Contact",
+    "year": 1997,
+    "genres": [
+     "Drama",
+     "Science Fiction",
+     "Mystery"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/bCpMIywuNZeWt3i5UMLEIc0VSwM.jpg",
+    "source": "tmdb",
+    "source_id": "686"
+   },
+   "score": 90,
+   "why": "A dedicated scientist makes first contact with an extraterrestrial signal, mirroring Arrival's tone."
+  },
+  {
+   "movie": {
+    "title": "Blade Runner 2049",
+    "year": 2017,
+    "genres": [
+     "Science Fiction",
+     "Drama"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/gajva2L0rPYkEWjzgFlBXCAVBE5.jpg",
+    "source": "tmdb",
+    "source_id": "335984"
+   },
+   "score": 88,
+   "why": "Directed by Denis Villeneuve, it offers the same atmospheric, visually stunning sci-fi mystery."
+  },
+  {
+   "movie": {
+    "title": "Sunshine",
+    "year": 2007,
+    "genres": [
+     "Thriller",
+     "Science Fiction",
+     "Horror"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/oKGGeJ8qvm0UmClz43VJ31fzPP7.jpg",
+    "source": "tmdb",
+    "source_id": "1272"
+   },
+   "score": 85,
+   "why": "A thoughtful sci-fi journey that blends existential dread with high-concept scientific missions."
+  },
+  {
+   "movie": {
+    "title": "Moon",
+    "year": 2009,
+    "genres": [
+     "Science Fiction",
+     "Drama"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/35IU0Mq0zFsN1mYwDGts5mKc77n.jpg",
+    "source": "tmdb",
+    "source_id": "17431"
+   },
+   "score": 85,
+   "why": "A quiet, psychological sci-fi mystery centered on identity and isolation in space."
+  },
+  {
+   "movie": {
+    "title": "Inception",
+    "year": 2010,
+    "genres": [
+     "Action",
+     "Science Fiction",
+     "Crime"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg",
+    "source": "tmdb",
+    "source_id": "27205"
+   },
+   "score": 85,
+   "why": "A grand, cerebral sci-fi masterpiece exploring the architecture of the human mind."
+  },
+  {
+   "movie": {
+    "title": "Predestination",
+    "year": 2014,
+    "genres": [
+     "Science Fiction",
+     "Thriller"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/38Xr1JnV1ZcLQ55zmdSp6n475cZ.jpg",
+    "source": "tmdb",
+    "source_id": "206487"
+   },
+   "score": 83,
+   "why": "A complex time-travel narrative filled with philosophical dilemmas and surprising twists."
+  }
+ ],
+ "movies like Paddington 2": [
+  {
+   "movie": {
+    "title": "Paddington",
+    "year": 2014,
+    "genres": [
+     "Comedy",
+     "Adventure",
+     "Family"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/wpchRGhRhvhtU083PfX2yixXtiw.jpg",
+    "source": "tmdb",
+    "source_id": "116149"
+   },
+   "score": 98,
+   "why": "The delightful predecessor featuring the same heartwarming tone, gentle humor, and lovely London setting."
+  },
+  {
+   "movie": {
+    "title": "Babe",
+    "year": 1995,
+    "genres": [
+     "Fantasy",
+     "Drama",
+     "Comedy",
+     "Family"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/zKuQMtnbVTz9DsOnOJmlW71v4qH.jpg",
+    "source": "tmdb",
+    "source_id": "9598"
+   },
+   "score": 92,
+   "why": "A charming, exceptionally wholesome story about a polite pig defying expectations with kindness."
+  },
+  {
+   "movie": {
+    "title": "Wallace & Gromit: The Curse of the Were-Rabbit",
+    "year": 2005,
+    "genres": [
+     "Adventure",
+     "Animation",
+     "Comedy",
+     "Family"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/cMQ2lNd7sBe6PCf6zF5QxrKzbRG.jpg",
+    "source": "tmdb",
+    "source_id": "533"
+   },
+   "score": 89,
+   "why": "Brilliant British slapstick humor with lovable characters and delightful handmade stop-motion charm."
+  },
+  {
+   "movie": {
+    "title": "Christopher Robin",
+    "year": 2018,
+    "genres": [
+     "Adventure",
+     "Comedy",
+     "Family",
+     "Fantasy"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/i6Ytex4d3CdfIKJFxB5v5vh24vb.jpg",
+    "source": "tmdb",
+    "source_id": "420814"
+   },
+   "score": 88,
+   "why": "A warm, cozy tale of childhood innocence restored by beloved classic storybook characters."
+  },
+  {
+   "movie": {
+    "title": "My Neighbor Totoro",
+    "year": 1988,
+    "genres": [
+     "Fantasy",
+     "Animation",
+     "Family"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/rtGDOeG9LzoerkDGZF9dnVeLppL.jpg",
+    "source": "tmdb",
+    "source_id": "8392"
+   },
+   "score": 88,
+   "why": "An endlessly comforting, magical slice-of-life film brimming with pure warmth and imagination."
+  },
+  {
+   "movie": {
+    "title": "Kiki's Delivery Service",
+    "year": 1989,
+    "genres": [
+     "Animation",
+     "Family",
+     "Fantasy"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/Aufa4YdZIv4AXpR9rznwVA5SEfd.jpg",
+    "source": "tmdb",
+    "source_id": "16859"
+   },
+   "score": 87,
+   "why": "A cozy, wonderfully optimistic story about a gentle soul finding her place in a warm community."
+  },
+  {
+   "movie": {
+    "title": "Matilda",
+    "year": 1996,
+    "genres": [
+     "Comedy",
+     "Family",
+     "Fantasy"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/wYoDpWInsBEVSmWStnRH06ddoyk.jpg",
+    "source": "tmdb",
+    "source_id": "10830"
+   },
+   "score": 86,
+   "why": "Blends whimsical humor, mischievous villains, and a heartwarming story of a bright young hero."
+  },
+  {
+   "movie": {
+    "title": "The Peanuts Movie",
+    "year": 2015,
+    "genres": [
+     "Animation",
+     "Comedy",
+     "Family"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/aiwdwnl7RFs1vcBanOKr13ye3wE.jpg",
+    "source": "tmdb",
+    "source_id": "227973"
+   },
+   "score": 85,
+   "why": "A sweet, visually gorgeous animation capturing pure childhood innocence and gentle comedy."
+  }
+ ],
+ "movies like Amélie (2001)": [
+  {
+   "movie": {
+    "title": "Midnight in Paris",
+    "year": 2011,
+    "genres": [
+     "Fantasy",
+     "Comedy",
+     "Romance"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/4wBG5kbfagTQclETblPRRGihk0I.jpg",
+    "source": "tmdb",
+    "source_id": "59436"
+   },
+   "score": 92,
+   "why": "It shares Amélie's romantic, magical realism-infused celebration of Paris and its artistic charm."
+  },
+  {
+   "movie": {
+    "title": "Micmacs",
+    "year": 2009,
+    "genres": [
+     "Action",
+     "Comedy",
+     "Crime"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/yiqooJWNDEVsp8lbdTrTBvLAk0m.jpg",
+    "source": "tmdb",
+    "source_id": "27936"
+   },
+   "score": 90,
+   "why": "Directed by Jean-Pierre Jeunet, it features the exact same quirky humor and whimsical visual style."
+  },
+  {
+   "movie": {
+    "title": "Delicatessen",
+    "year": 1991,
+    "genres": [
+     "Comedy",
+     "Science Fiction",
+     "Fantasy"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/gNtOgQHxE5B8e08zuNRAdDpmK5Z.jpg",
+    "source": "tmdb",
+    "source_id": "892"
+   },
+   "score": 88,
+   "why": "Another visually distinct comedy from Jean-Pierre Jeunet filled with eccentric characters."
+  },
+  {
+   "movie": {
+    "title": "Mood Indigo",
+    "year": 2013,
+    "genres": [
+     "Drama",
+     "Fantasy"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/y41mndWYov3oPSZdHUtyjEdALvF.jpg",
+    "source": "tmdb",
+    "source_id": "157820"
+   },
+   "score": 88,
+   "why": "A visually inventive French romance bursting with colorful imagination and whimsical aesthetic."
+  },
+  {
+   "movie": {
+    "title": "The Grand Budapest Hotel",
+    "year": 2014,
+    "genres": [
+     "Comedy",
+     "Drama"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg",
+    "source": "tmdb",
+    "source_id": "120467"
+   },
+   "score": 87,
+   "why": "Matches the meticulous framing, colorful palette, and fairytale-like comedic tone."
+  },
+  {
+   "movie": {
+    "title": "Chocolat",
+    "year": 2000,
+    "genres": [
+     "Comedy",
+     "Drama",
+     "Romance"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/lnwPvyj8UR7MetG2pQ92453IIoR.jpg",
+    "source": "tmdb",
+    "source_id": "392"
+   },
+   "score": 86,
+   "why": "Features a magical newcomer transforming a quaint European village with warmth and charm."
+  },
+  {
+   "movie": {
+    "title": "The City of Lost Children",
+    "year": 1995,
+    "genres": [
+     "Fantasy",
+     "Science Fiction",
+     "Adventure"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/zwTqStZ0wCDoi5hD1wZjJjUKtFq.jpg",
+    "source": "tmdb",
+    "source_id": "902"
+   },
+   "score": 85,
+   "why": "This fantasy film brings the same distinct visual authorship and whimsical storytelling."
+  },
+  {
+   "movie": {
+    "title": "Paddington 2",
+    "year": 2017,
+    "genres": [
+     "Adventure",
+     "Comedy",
+     "Family"
+    ],
+    "poster_url": "https://image.tmdb.org/t/p/w500/1OJ9vkD5xPt3skC6KguyXAgagRZ.jpg",
+    "source": "tmdb",
+    "source_id": "346648"
+   },
+   "score": 85,
+   "why": "Brings the same infectious optimism, vibrant city aesthetic, and heartwarming kindness."
+  }
+ ]
+}

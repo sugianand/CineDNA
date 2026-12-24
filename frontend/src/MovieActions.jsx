@@ -29,16 +29,21 @@ export function RateButtons({ movie, rating, onRate }) {
 
 export function SaveButton({ movie, saved, onToggle, labelled = false }) {
   const Icon = saved ? BookmarkCheck : Bookmark
+  const visibleText = saved ? 'On your watchlist' : 'Save to watchlist'
+  // A spoken name has to contain the visible text, so voice control can find it.
+  const name = labelled
+    ? `${visibleText}: ${movie.title}`
+    : saved ? `Remove ${movie.title} from watchlist` : `Save ${movie.title} to watchlist`
   return (
     <button
       type="button"
       className={`save-button${saved ? ' is-saved' : ''}${labelled ? ' save-button-labelled' : ''}`}
       aria-pressed={saved}
-      aria-label={saved ? `Remove ${movie.title} from watchlist` : `Save ${movie.title} to watchlist`}
+      aria-label={name}
       onClick={(event) => { event.stopPropagation(); onToggle(movie) }}
     >
       <Icon size={16} />
-      {labelled && <span>{saved ? 'On your watchlist' : 'Save to watchlist'}</span>}
+      {labelled && <span>{visibleText}</span>}
     </button>
   )
 }

@@ -211,3 +211,6 @@ h1, h2, h3 { margin: 0; }
   background: var(--bulb); color: var(--plum-950); border-radius: var(--radius-control); font-weight: 700;
 }
 .skip-link:focus { transform: none; }
+
+/* Keeps the footer from jumping up and back while results load. */
+.results[aria-busy="true"] { min-height: 100vh; }

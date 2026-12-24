@@ -6,6 +6,7 @@ import Logo from './Logo.jsx'
 import AccountMenu from './AccountMenu.jsx'
 import { createLibrarySync, getSupabase, loadAuthConfig } from './account.js'
 import FeaturePick from './FeaturePick.jsx'
+import PosterCard from './PosterCard.jsx'
 import LoadingSteps from './LoadingSteps.jsx'
 import { DetailsBackdrop, DetailsBody, DetailsFacts, useMovieDetails } from './MovieDetails.jsx'
 import {
@@ -842,52 +843,24 @@ function App() {
           {response.results.length > 0 ? (
             <div className="movie-grid">
               {visibleResults.map(({ movie, score, why }, index) => (
-                <article
-                  className="movie-card movie-card-clickable"
+                <PosterCard
                   key={`${movie.source || 'cinedna'}-${movie.source_id || movie.title}`}
-                  onClick={() => openMovie(movie, score, why)}
-                >
-                  <div className="poster-shell">
-                    <MoviePoster movie={movie} />
-                    {why && <div className="poster-why" aria-hidden="true"><p>{why}</p></div>}
-                    <div className="poster-rank">#{index + (showFeature ? 2 : 1)}</div>
-                    {score != null && (
-                      <div className="poster-score">
-                        {score}% {responseMode === 'title' ? 'title match' : 'match'}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="movie-card-body">
-                    <div className="movie-card-heading">
-                      <div>
-                        <h2>
-                          <a
-                            href={getMovieProfileHref(movie, window.location.search)}
-                            className="movie-title-link"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-                              event.preventDefault()
-                              openMovie(movie, score, why)
-                            }}
-                          >
-                            {movie.title}
-                          </a>
-                        </h2>
-                        <div className="meta">{movie.year || 'Year unknown'} · {movie.country} · {movie.genres.join(' / ')}</div>
-                      </div>
-                      <div className="card-actions">
-                        <SaveButton saved={isSaved(watchlist, movie)} movie={movie} onToggle={toggleWatchlist} />
-                        <RateButtons movie={movie} rating={ratingFor(taste, movie)} onRate={rate} />
-                      </div>
-                    </div>
-
-
-                                        {why && <p className="why">{why}</p>}
-
-                  </div>
-                </article>
+                  movie={movie}
+                  score={score}
+                  why={why}
+                  matchLabel={responseMode === 'title' ? 'title match' : 'match'}
+                  rank={index + (showFeature ? 2 : 1)}
+                  index={index}
+                  batch={isWatchlist ? null : storedResponse}
+                  href={getMovieProfileHref(movie, window.location.search)}
+                  onOpen={() => openMovie(movie, score, why)}
+                  actions={(
+                    <>
+                      <SaveButton saved={isSaved(watchlist, movie)} movie={movie} onToggle={toggleWatchlist} />
+                      <RateButtons movie={movie} rating={ratingFor(taste, movie)} onRate={rate} />
+                    </>
+                  )}
+                />
               ))}
             </div>
           ) : (

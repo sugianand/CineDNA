@@ -206,7 +206,7 @@ export default function PosterCard({
                 {movie.title}
               </a>
             </h2>
-            <div className="meta">{movie.year || 'Year unknown'} · {movie.country} · {movie.genres.join(' / ')}</div>
+            <div className="meta">{[movie.year || 'Year unknown', movie.country, movie.genres.join(' / ')].filter(Boolean).join(' · ')}</div>
           </div>
           <div className="card-actions">{actions}</div>
         </div>

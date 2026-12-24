@@ -1,3 +1,4 @@
+import { buildInfoUrl, parseDetails, parseProviders } from './details.js'
 import { posterThumb } from './format.js'
 
 export const TIMEOUT_MS = 60000
@@ -54,3 +55,12 @@ export async function fetchTrending(base, options = {}) {
   const data = await request(`${base}/api/trending?limit=8`, options)
   return Array.isArray(data) ? data.filter(isMovie).map((movie) => ({ movie: slimMovie(movie) })) : []
 }
+
+async function fetchInfo(base, endpoint, parse, movie, options) {
+  const info = parse(await request(buildInfoUrl(base, endpoint, movie), options))
+  if (!info) throw new ApiError('The server sent an unexpected answer. Please try again.')
+  return info
+}
+
+export const fetchProviders = (base, movie, options) => fetchInfo(base, 'providers', parseProviders, movie, options)
+export const fetchDetails = (base, movie, options) => fetchInfo(base, 'details', parseDetails, movie, options)

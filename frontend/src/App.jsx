@@ -1,801 +1,108 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import MoviePage from './MoviePage.jsx'
+// Import order here sets the order of the component stylesheets in the bundle.
+import MovieProfileDialog from './MovieProfileDialog.jsx'
 import TrendingRow from './TrendingRow.jsx'
-import Logo from './Logo.jsx'
-import AccountMenu from './AccountMenu.jsx'
-import { createLibrarySync, getSupabase, loadAuthConfig } from './account.js'
-import FeaturePick from './FeaturePick.jsx'
-import PosterCard from './PosterCard.jsx'
-import LoadingSteps from './LoadingSteps.jsx'
+import SiteHeader from './SiteHeader.jsx'
+import SearchResults from './SearchResults.jsx'
+import LoadingResults from './LoadingResults.jsx'
 import SearchHero from './SearchHero.jsx'
-import { useMovieDetails } from './MovieDetails.jsx'
 import HomeSections from './HomeSections.jsx'
 import SiteFooter from './SiteFooter.jsx'
-import {
-  EmptyState,
-  MoreResults,
-  ResultsHeading,
-  SearchTicket,
-  WatchlistHeading,
-} from './ResultsViews.jsx'
 import './sections.css'
-import {
-  Dna,
-  Film,
-  Search,
-  Bookmark,
-  BookmarkCheck,
-  ThumbsDown,
-  ThumbsUp,
-  X,
-} from 'lucide-react'
-import { clearTaste, loadTaste, rateMovie, ratingFor, storeTaste } from './taste.js'
-import { isSaved, loadWatchlist, storeWatchlist, toggleSaved } from './watchlist.js'
-import { getRecentSearchKey, parseRecentSearches, updateRecentSearches } from './searchHistory.js'
-import {
-  getAppHomeHref,
-  getMovieProfileExitHref,
-  getMovieProfileHref,
-  parseMovieProfileLink,
-} from './movieLinks.js'
-import {
-  getApiSearchMode,
-  getEmptyResultsCopy,
-  getIntentHighlights,
-  getResponseMode,
-  getSearchModeFromTabKey,
-  validateSearchQuery,
-} from './searchRouting.js'
-import { createRequestTracker } from './requestTracker.js'
-import {
-  canStepBackFromProfile,
-  needsScrollToResults,
-  profileHistoryState,
-} from './viewNavigation.js'
-import {
-  focusFirstDialogControl,
-  handleDialogKeyDown,
-  restoreDialogFocus,
-} from './dialogFocus.js'
-
-const API = import.meta.env.VITE_API_URL || ''
-const RECENT_SEARCHES_KEY = 'cinedna:recent-searches'
-
-function loadRecentSearches() {
-  try {
-    return parseRecentSearches(localStorage.getItem(RECENT_SEARCHES_KEY))
-  } catch {
-    return []
-  }
-}
-
-const SAVE_DELAY_MS = 800
-const SIGN_OUT_SAVE_LIMIT_MS = 3000
-
-// Optional accounts. `client` stays null unless the backend has auth set up.
-function useAccountSync(watchlist, setWatchlist, taste, setTaste) {
-  const [client, setClient] = useState(null)
-  const [user, setUser] = useState(null)
-  const [syncStatus, setSyncStatus] = useState('syncing')
-  const library = useRef(null)
-  const librarySync = useRef(null)
-  const userId = user?.id ?? null
-
-  useEffect(() => {
-    let active = true
-    let subscription
-
-    async function connect() {
-      const config = await loadAuthConfig(API)
-      if (!config || !active) return
-      const supabase = await getSupabase(config)
-      if (!active) return
-      subscription = supabase.auth.onAuthStateChange((_event, session) => {
-        if (active) setUser(session?.user ?? null)
-      }).data.subscription
-      setClient(supabase)
-      const { data } = await supabase.auth.getSession()
-      if (active) setUser(data.session?.user ?? null)
-    }
-
-    // If accounts cannot load, the app carries on without them.
-    connect().catch(() => {})
-    return () => {
-      active = false
-      subscription?.unsubscribe()
-    }
-  }, [])
-
-  // Declared before the sync effects, so they always read the latest lists.
-  useEffect(() => {
-    library.current = { watchlist, liked: taste.liked, disliked: taste.disliked }
-  }, [watchlist, taste])
-
-  useEffect(() => {
-    if (!client || !userId) return undefined
-    setSyncStatus('syncing')
-    const sync = createLibrarySync({
-      client,
-      userId,
-      getLibrary: () => library.current,
-      applyLibrary: (merged) => {
-        const saved = storeWatchlist(merged.watchlist)
-        const rated = storeTaste({ liked: merged.liked, disliked: merged.disliked })
-        library.current = { watchlist: saved, liked: rated.liked, disliked: rated.disliked }
-        setWatchlist(saved)
-        setTaste(rated)
-      },
-      onStatus: setSyncStatus,
-    })
-    librarySync.current = sync
-    sync.sync()
-    return () => {
-      sync.stop()
-      librarySync.current = null
-    }
-  }, [client, userId, setWatchlist, setTaste])
-
-  useEffect(() => {
-    if (!librarySync.current) return undefined
-    const timer = setTimeout(() => librarySync.current?.sync(), SAVE_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [watchlist, taste])
-
-  async function onSignOut() {
-    // Send any change still waiting to be saved, without hanging when offline.
-    await Promise.race([
-      librarySync.current?.sync(),
-      new Promise((resolve) => setTimeout(resolve, SIGN_OUT_SAVE_LIMIT_MS)),
-    ])
-    // Only this device; the watchlist and ratings stay here.
-    await client.auth.signOut({ scope: 'local' })
-  }
-
-  return { client, user, syncStatus, onSignOut }
-}
-
-function MoviePoster({ movie, large = false }) {
-  const [failed, setFailed] = useState(false)
-  const canShowPoster = Boolean(movie.poster_url) && !failed
-  const initials = movie.title
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase()
-
-  return (
-    <div className={`movie-poster${large ? ' movie-poster-large' : ''}`}>
-      {canShowPoster ? (
-        <img
-          src={movie.poster_url}
-          alt={`${movie.title} poster`}
-          loading="lazy"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <div className="poster-fallback" aria-label={`No poster available for ${movie.title}`}>
-          <Film size={large ? 42 : 30} />
-          <strong>{initials || 'CD'}</strong>
-          <span>CineDNA</span>
-        </div>
-      )}
-    </div>
-  )
-}
-
-const INITIAL_VIBE_RESULTS = 12
-const MAX_VIBE_RESULTS = 20
-const TITLE_RESULT_LIMIT = 6
+import { API } from './api.js'
+import { useAccountSync } from './hooks/useAccountSync.js'
+import { useCatalogStatus } from './hooks/useCatalogStatus.js'
+import { useLibrary } from './hooks/useLibrary.js'
+import { useMovieProfile } from './hooks/useMovieProfile.js'
+import { useSearch } from './hooks/useSearch.js'
 
 function App() {
-  const [query, setQuery] = useState('Like Interstellar, but darker and less complicated')
-  const [mode, setMode] = useState('vibe')
-  const [loading, setLoading] = useState(false)
-  const [storedResponse, setResponse] = useState(null)
-  const [taste, setTaste] = useState(loadTaste)
-
-  const [watchlist, setWatchlist] = useState(loadWatchlist)
-  const account = useAccountSync(watchlist, setWatchlist, taste, setTaste)
-
-  // The watchlist view reads the live list, so removing a movie drops its card.
-  const isWatchlist = storedResponse?.kind === 'watchlist'
-  const response = useMemo(() => (
-    isWatchlist
-      ? { ...storedResponse, results: watchlist.map((movie) => ({ movie, score: null, why: '' })) }
-      : storedResponse
-  ), [isWatchlist, storedResponse, watchlist])
+  const library = useLibrary()
+  const { watchlist, taste } = library
+  const account = useAccountSync(watchlist, library.setWatchlist, taste, library.setTaste)
+  const expandedCatalog = useCatalogStatus()
+  const search = useSearch({ watchlist, expandedCatalog })
+  const profile = useMovieProfile()
+  const { loading, response } = search
 
   function toggleWatchlist(movie) {
-    setWatchlist((current) => toggleSaved(current, movie))
-    if (isWatchlist) {
-      // Removing a card also removes the focused button; keep keyboard focus nearby.
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body) {
-          resultsHeading.current?.focus({ preventScroll: true })
-        }
-      })
-    }
+    library.toggleWatchlist(movie)
+    if (search.isWatchlist) search.keepResultsFocus()
   }
 
-  function showWatchlist() {
-    searchRequests.current?.cancel?.()
-    setLoading(false)
-    setError('')
-    setResponseMode('vibe')
-    setResponse({
-      query: 'Watchlist',
-      kind: 'watchlist',
-      intent: { explanation: 'Movies you saved to watch later. Tap the bookmark again to remove one.' },
-    })
+  function findMoreLike(movie) {
+    profile.leaveMovie()
+    search.searchMoreLike(movie)
   }
-
-  function rate(movie, rating) {
-    setTaste((current) => rateMovie(current, movie, rating))
-  }
-
-  async function runForYou() {
-    if (taste.liked.length === 0) return
-    const requestTracker = searchRequests.current
-    const controller = requestTracker.start()
-    setLoading(true)
-    setError('')
-    setResponse(null)
-    try {
-      const res = await fetch(`${API}/api/for-you`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ liked: taste.liked, disliked: taste.disliked, limit: MAX_VIBE_RESULTS }),
-        signal: controller.signal,
-      })
-      if (!res.ok) throw new Error('For you failed')
-      const body = await res.json()
-      if (!requestTracker.isActive(controller)) return
-      setVisibleVibeResults(INITIAL_VIBE_RESULTS)
-      setResponse(body)
-      setResponseMode('vibe')
-    } catch (forYouError) {
-      if (forYouError.name !== 'AbortError' && requestTracker.isActive(controller)) {
-        setError('We could not build your picks right now. Try again in a moment.')
-      }
-    } finally {
-      if (requestTracker.isActive(controller)) {
-        requestTracker.finish(controller)
-        setLoading(false)
-      }
-    }
-  }
-  const [visibleVibeResults, setVisibleVibeResults] = useState(INITIAL_VIBE_RESULTS)
-  const [responseMode, setResponseMode] = useState('vibe')
-  const [selected, setSelected] = useState(null)
-  const selectedDetails = useMovieDetails(API, selected?.movie ?? null)
-  const [profileLoading, setProfileLoading] = useState(false)
-  const [profileError, setProfileError] = useState('')
-  const [error, setError] = useState('')
-  const [expandedCatalog, setExpandedCatalog] = useState(false)
-  const [recentSearches, setRecentSearches] = useState(loadRecentSearches)
-  const searchRequests = useRef(null)
-  const profileRequests = useRef(null)
-  const searchInput = useRef(null)
-  const resultsSection = useRef(null)
-  const resultsHeading = useRef(null)
-  const errorMessage = useRef(null)
-  const modeButtons = useRef({})
-  const profilePanel = useRef(null)
-  const profileReturnFocus = useRef(null)
-
-  if (searchRequests.current === null) {
-    searchRequests.current = createRequestTracker()
-  }
-
-  if (profileRequests.current === null) {
-    profileRequests.current = createRequestTracker()
-  }
-
-  const examples = useMemo(() => (
-    mode === 'title'
-      ? expandedCatalog
-        ? ['Baahubali', 'RRR', 'Interstellar']
-        : ['Interstellar', 'Dune', '3 Idiots']
-      : [
-          'Like Interstellar, but darker and less complicated',
-          'A twisty Indian mystery with dark humor',
-          'Fast sci-fi with huge visuals and strong world building',
-        ]
-  ), [expandedCatalog, mode])
-
-  useEffect(() => {
-    let cancelled = false
-
-    fetch(`${API}/api/health`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body) => {
-        if (!cancelled) setExpandedCatalog(Boolean(body?.tmdb_enabled))
-      })
-      .catch(() => {
-        if (!cancelled) setExpandedCatalog(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  useEffect(() => () => searchRequests.current.cancel(), [])
-
-  // Bring the loading state, then the results, into view: they sit below the
-  // search form, so on most screens a search would otherwise look ignored.
-  useEffect(() => {
-    if (!loading && !storedResponse) return
-    const section = resultsSection.current
-    if (section && needsScrollToResults(section.getBoundingClientRect().top, window.innerHeight)) {
-      section.scrollIntoView({ block: 'start' })
-    }
-  }, [loading, storedResponse])
-
-  useEffect(() => {
-    if (error) errorMessage.current?.scrollIntoView({ block: 'nearest' })
-  }, [error])
-
-  const profileOpen = Boolean(selected || profileLoading || profileError)
-  const profileState = selected
-    ? 'profile'
-    : profileLoading
-      ? 'loading'
-      : profileError
-        ? 'error'
-        : 'closed'
-
-  useEffect(() => {
-    if (!profileOpen) return undefined
-
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const returnFocus = profileReturnFocus.current
-
-    return () => {
-      document.body.style.overflow = previousOverflow
-      profileReturnFocus.current = null
-      requestAnimationFrame(() => restoreDialogFocus(returnFocus))
-    }
-  }, [profileOpen])
-
-  useEffect(() => {
-    if (profileState === 'closed') return undefined
-
-    const focusFrame = requestAnimationFrame(() => {
-      focusFirstDialogControl(profilePanel.current)
-    })
-    return () => cancelAnimationFrame(focusFrame)
-  }, [profileState])
-
-  useEffect(() => {
-    let active = true
-    const requestTracker = profileRequests.current
-
-    async function restoreMovieLink() {
-      requestTracker.cancel()
-      const link = parseMovieProfileLink(window.location.search)
-      if (!link) {
-        setSelected(null)
-        setProfileLoading(false)
-        setProfileError('')
-        return
-      }
-      const nextController = requestTracker.start()
-      rememberProfileFocus()
-      setProfileLoading(true)
-      setProfileError('')
-      try {
-        const params = new URLSearchParams({ title: link.title, source: link.source })
-        if (link.sourceId) params.set('source_id', link.sourceId)
-        if (link.year) params.set('year', String(link.year))
-        const res = await fetch(`${API}/api/movie?${params}`, { signal: nextController.signal })
-        if (!res.ok) throw new Error('Movie not found')
-        const movie = await res.json()
-        if (active && requestTracker.isActive(nextController)) {
-          setSelected({ movie, score: null, why: 'Movie DNA profile' })
-        }
-      } catch (error) {
-        if (error.name !== 'AbortError' && active && requestTracker.isActive(nextController)) {
-          setSelected(null)
-          setProfileError('Could not load this movie. Try searching for its title again.')
-        }
-      } finally {
-        if (active && requestTracker.isActive(nextController)) {
-          requestTracker.finish(nextController)
-          setProfileLoading(false)
-        }
-      }
-    }
-
-    window.addEventListener('popstate', restoreMovieLink)
-    restoreMovieLink()
-    return () => {
-      active = false
-      requestTracker.cancel()
-      window.removeEventListener('popstate', restoreMovieLink)
-    }
-  }, [])
-
-  function openMovie(movie, score, why) {
-    rememberProfileFocus()
-    profileRequests.current.cancel()
-    const target = getMovieProfileHref(movie, window.location.search)
-    window.history.pushState(profileHistoryState(), '', target)
-    setProfileError('')
-    setProfileLoading(false)
-    setSelected({ movie, score, why })
-  }
-
-  function closeMovie() {
-    profileRequests.current.cancel()
-    if (canStepBackFromProfile(window.history.state)) {
-      // Leave no extra entry behind, so the next Back press does something.
-      window.history.back()
-    } else {
-      window.history.replaceState(null, '', getMovieProfileExitHref(window.location.href))
-    }
-    setSelected(null)
-    setProfileError('')
-    setProfileLoading(false)
-  }
-
-  function rememberProfileFocus() {
-    if (profilePanel.current) return
-    const active = document.activeElement
-    if (active && active !== document.body) profileReturnFocus.current = active
-  }
-
-  function rememberSearch(searchQuery, searchMode, referenceMovie = null) {
-    setRecentSearches((current) => {
-      const next = updateRecentSearches(current, searchQuery, searchMode, referenceMovie)
-      try {
-        localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next))
-      } catch {
-        // Search still works when browser storage is unavailable.
-      }
-      return next
-    })
-  }
-
-  async function runSearch(searchQuery, searchMode = mode, referenceMovie = null) {
-    const { query: cleanedQuery, error: validationError } = validateSearchQuery(
-      searchQuery,
-      searchMode,
-    )
-    if (validationError) {
-      searchRequests.current.cancel()
-      setLoading(false)
-      setResponse(null)
-      setError(validationError)
-      return
-    }
-    const apiSearchMode = getApiSearchMode(searchMode, referenceMovie)
-
-    const requestTracker = searchRequests.current
-    const controller = requestTracker.start()
-
-    setQuery(cleanedQuery)
-    setLoading(true)
-    setError('')
-    setResponse(null)
-
-    try {
-      const res = await fetch(`${API}/api/search`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: cleanedQuery,
-          limit: apiSearchMode === 'vibe' ? MAX_VIBE_RESULTS : TITLE_RESULT_LIMIT,
-          mode: apiSearchMode,
-          ...(referenceMovie ? { reference_movie: referenceMovie } : {}),
-        }),
-        signal: controller.signal,
-      })
-
-      if (!res.ok) throw new Error('Search failed')
-      const body = await res.json()
-      if (!requestTracker.isActive(controller)) return
-      const resolvedMode = getResponseMode(searchMode, body.ai_provider)
-      setVisibleVibeResults(INITIAL_VIBE_RESULTS)
-      setResponse(body)
-      setResponseMode(resolvedMode)
-      setMode(resolvedMode)
-      rememberSearch(cleanedQuery, resolvedMode, referenceMovie)
-    } catch (searchError) {
-      if (searchError.name !== 'AbortError' && requestTracker.isActive(controller)) {
-        setError('We could not search CineDNA right now. Try again in a moment.')
-      }
-    } finally {
-      if (requestTracker.isActive(controller)) {
-        requestTracker.finish(controller)
-        setLoading(false)
-      }
-    }
-  }
-
-  async function searchMovies(event) {
-    event?.preventDefault()
-    // Put the on-screen keyboard away so it does not cover the results.
-    if (window.matchMedia('(pointer: coarse)').matches) searchInput.current?.blur()
-    await runSearch(query)
-  }
-
-  async function findMoreLike(movie) {
-    const nextQuery = `Like ${movie.title}, but show me a different movie with similar DNA`
-    setMode('vibe')
-    window.history.replaceState(null, '', getMovieProfileExitHref(window.location.href))
-    setSelected(null)
-    await runSearch(nextQuery, 'vibe', movie)
-  }
-
-  function replaySearch(item) {
-    setMode(item.mode)
-    runSearch(item.query, item.mode, item.referenceMovie || null)
-  }
-
-  function selectMode(nextMode) {
-    // Tapping the tab that is already open should not erase what was typed.
-    if (nextMode !== mode) chooseMode(nextMode)
-  }
-
-  function chooseMode(nextMode) {
-    searchRequests.current.cancel()
-    setLoading(false)
-    setMode(nextMode)
-    setResponse(null)
-    setError('')
-    if (nextMode === 'title') {
-      setQuery('')
-    } else {
-      setQuery('Like Interstellar, but darker and less complicated')
-    }
-  }
-
-  function handleModeKeyDown(event) {
-    const nextMode = getSearchModeFromTabKey(mode, event.key)
-    if (!nextMode) return
-
-    event.preventDefault()
-    selectMode(nextMode)
-    requestAnimationFrame(() => modeButtons.current[nextMode]?.focus())
-  }
-
-  function editSearch() {
-    setResponse(null)
-    setError('')
-    requestAnimationFrame(() => {
-      searchInput.current?.focus()
-      searchInput.current?.select()
-    })
-  }
-
-  function showHomeSections() {
-    // These links point at sections that results replace. Put the sections back
-    // before the browser follows the link.
-    searchRequests.current.cancel()
-    flushSync(() => {
-      setLoading(false)
-      setResponse(null)
-      setError('')
-    })
-  }
-
-  const showFeature = responseMode === 'vibe' && !isWatchlist && (response?.results.length ?? 0) > 1
-  const visibleResults = responseMode === 'vibe' && !isWatchlist
-    ? response?.results.slice(showFeature ? 1 : 0, visibleVibeResults)
-    : response?.results
-  const remainingResults = (response?.results.length ?? 0) - (visibleResults?.length ?? 0) - (showFeature ? 1 : 0)
-
-  const emptyResultsCopy = isWatchlist
-    ? { heading: 'Your watchlist is empty', description: 'Tap the bookmark on any movie to save it here for later.', action: 'Find something to watch' }
-    : response
-    ? getEmptyResultsCopy(responseMode, response.intent)
-    : null
-  const intentHighlights = responseMode === 'vibe' && response && !isWatchlist
-    ? getIntentHighlights(response.intent)
-    : []
 
   return (
     <main className="app-shell">
-      <header className="site-header">
-        <a
-          className="brand"
-          href={getAppHomeHref(window.location.href)}
-          aria-label="CineDNA home"
-        >
-          <Logo size={36} />
-          <span>CineDNA</span>
-        </a>
-        <nav className="top-nav" aria-label="Primary navigation">
-          <a href="#discover" onClick={showHomeSections}>Discover</a>
-          <a href="#how-it-works" onClick={showHomeSections}>How it works</a>
-        </nav>
-        <button type="button" className="watchlist-link" onClick={showWatchlist}>
-          <Bookmark size={16} /> Watchlist{watchlist.length > 0 ? ` (${watchlist.length})` : ''}
-        </button>
-        {account.client && <AccountMenu {...account} />}
-        <span className="catalog-pill">
-          <span className={`catalog-dot ${expandedCatalog ? 'catalog-dot-live' : ''}`} />
-          {expandedCatalog ? 'Expanded catalog live' : 'CineDNA catalog'}
-        </span>
-      </header>
-
-      <SearchHero
-        mode={mode}
-        query={query}
-        loading={loading}
-        examples={examples}
-        inputRef={searchInput}
-        modeButtons={modeButtons}
-        errorRef={errorMessage}
-        error={error}
-        recentSearches={!response && !loading ? recentSearches : []}
-        taste={taste}
-        onQueryChange={setQuery}
-        onSubmit={searchMovies}
-        onSelectMode={selectMode}
-        onModeKeyDown={handleModeKeyDown}
-        onExample={runSearch}
-        onReplay={replaySearch}
-        onForYou={runForYou}
-        onResetTaste={() => setTaste(clearTaste())}
+      <SiteHeader
+        account={account}
+        watchlistCount={watchlist.length}
+        expandedCatalog={expandedCatalog}
+        onShowHomeSections={search.showHomeSections}
+        onShowWatchlist={search.showWatchlist}
       />
 
-      {loading && (
-        <section ref={resultsSection} className="results" aria-live="polite" aria-busy="true">
-          <LoadingSteps />
-          <div className="movie-grid">
-            {[0, 1, 2].map((item) => (
-              <div className="movie-card skeleton-card" key={item} aria-hidden="true">
-                <div className="skeleton skeleton-poster" />
-                <div className="movie-card-body">
-                  <div className="skeleton skeleton-title" />
-                  <div className="skeleton skeleton-line" />
-                  <div className="skeleton skeleton-line short" />
-                  <div className="skeleton skeleton-tags" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <SearchHero
+        mode={search.mode}
+        query={search.query}
+        loading={loading}
+        examples={search.examples}
+        inputRef={search.refs.searchInput}
+        modeButtons={search.refs.modeButtons}
+        errorRef={search.refs.errorMessage}
+        error={search.error}
+        recentSearches={!response && !loading ? search.recentSearches : []}
+        taste={taste}
+        onQueryChange={search.setQuery}
+        onSubmit={search.submitSearch}
+        onSelectMode={search.selectMode}
+        onModeKeyDown={search.handleModeKeyDown}
+        onExample={search.runSearch}
+        onReplay={search.replaySearch}
+        onForYou={() => search.runForYou(taste)}
+        onResetTaste={library.resetTaste}
+      />
+
+      {loading && <LoadingResults sectionRef={search.refs.resultsSection} />}
 
       {response && !loading && (
-        <section ref={resultsSection} className="results">
-          {isWatchlist ? (
-            <WatchlistHeading
-              headingRef={resultsHeading}
-              count={response.results.length}
-              note={response.intent.explanation}
-              onStartOver={editSearch}
-            />
-          ) : (
-            <>
-              <SearchTicket
-                label={responseMode === 'title' ? 'Title search summary' : 'How we interpreted your search'}
-                explanation={response.intent.explanation}
-                highlights={intentHighlights}
-              />
-              <ResultsHeading
-                headingRef={resultsHeading}
-                title={response.results.length > 0
-                  ? responseMode === 'title'
-                    ? `${response.results.length} title ${response.results.length === 1 ? 'match' : 'matches'}`
-                    : `${response.results.length} movies ranked for your vibe`
-                  : responseMode === 'title'
-                    ? 'No matching title found'
-                    : 'No strong matches yet'}
-                status={responseMode === 'vibe' && response.results.length > INITIAL_VIBE_RESULTS
-                  ? `Showing ${visibleResults.length + (showFeature ? 1 : 0)} of ${response.results.length} ranked movies`
-                  : ''}
-                onStartOver={editSearch}
-              />
-            </>
-          )}
-
-          {showFeature && (
-            <FeaturePick
-              api={API}
-              result={response.results[0]}
-              saved={isSaved(watchlist, response.results[0].movie)}
-              onOpen={() => openMovie(response.results[0].movie, response.results[0].score, response.results[0].why)}
-              onToggleSave={toggleWatchlist}
-            />
-          )}
-
-          {response.results.length > 0 ? (
-            <div className="movie-grid">
-              {visibleResults.map(({ movie, score, why }, index) => (
-                <PosterCard
-                  key={`${movie.source || 'cinedna'}-${movie.source_id || movie.title}`}
-                  movie={movie}
-                  score={score}
-                  why={why}
-                  matchLabel={responseMode === 'title' ? 'title match' : 'match'}
-                  rank={index + (showFeature ? 2 : 1)}
-                  index={index}
-                  batch={isWatchlist ? null : storedResponse}
-                  href={getMovieProfileHref(movie, window.location.search)}
-                  onOpen={() => openMovie(movie, score, why)}
-                  actions={(
-                    <>
-                      <SaveButton saved={isSaved(watchlist, movie)} movie={movie} onToggle={toggleWatchlist} />
-                      <RateButtons movie={movie} rating={ratingFor(taste, movie)} onRate={rate} />
-                    </>
-                  )}
-                />
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              {...emptyResultsCopy}
-              onAction={responseMode === 'title' ? () => chooseMode('vibe') : editSearch}
-            />
-          )}
-          {remainingResults > 0 && (
-            <MoreResults count={remainingResults} onShow={() => setVisibleVibeResults(MAX_VIBE_RESULTS)} />
-          )}
-        </section>
+        <SearchResults
+          sectionRef={search.refs.resultsSection}
+          headingRef={search.refs.resultsHeading}
+          response={response}
+          batch={search.isWatchlist ? null : search.storedResponse}
+          responseMode={search.responseMode}
+          isWatchlist={search.isWatchlist}
+          visibleLimit={search.visibleVibeResults}
+          watchlist={watchlist}
+          taste={taste}
+          onOpen={profile.openMovie}
+          onToggleSave={toggleWatchlist}
+          onRate={library.rate}
+          onStartOver={search.editSearch}
+          onDescribeVibe={() => search.chooseMode('vibe')}
+          onShowAll={search.showAllResults}
+        />
       )}
 
       {!response && !loading && (
         <>
-          <TrendingRow api={API} onOpen={(movie) => openMovie(movie, null, 'Trending on TMDB this week.')} />
+          <TrendingRow api={API} onOpen={(movie) => profile.openMovie(movie, null, 'Trending on TMDB this week.')} />
 
-          <HomeSections onPick={(prompt) => runSearch(prompt, 'vibe')} />
+          <HomeSections onPick={(prompt) => search.runSearch(prompt, 'vibe')} />
         </>
       )}
 
-      {!selected && (profileLoading || profileError) && (
-        <div className="profile-backdrop">
-          <section
-            ref={profilePanel}
-            className="profile-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Movie details"
-            onKeyDown={(event) => handleDialogKeyDown(event, event.currentTarget, closeMovie)}
-          >
-            <button className="profile-close" aria-label="Close movie details" onClick={closeMovie}>
-              <X size={20} />
-            </button>
-            <div className="movie-profile-status" role="status">
-              <Dna size={28} />
-              <h2>{profileLoading ? 'Loading movie details…' : 'Movie unavailable'}</h2>
-              {profileError && <p>{profileError}</p>}
-            </div>
-          </section>
-        </div>
-      )}
-
-      {selected && (
-        <MoviePage
-          api={API}
-          selected={selected}
-          details={selectedDetails}
-          panelRef={profilePanel}
-          onClose={closeMovie}
-          onFindMore={findMoreLike}
-          poster={(
-            <MoviePoster
-              key={selected.movie.source_id || selected.movie.title}
-              movie={selected.movie.poster_url || !selectedDetails?.poster_url ? selected.movie : { ...selected.movie, poster_url: selectedDetails.poster_url }}
-              large
-            />
-          )}
-          actions={(
-            <>
-              <SaveButton saved={isSaved(watchlist, selected.movie)} movie={selected.movie} onToggle={toggleWatchlist} labelled />
-              <span>Seen it? Rate it to tune your picks</span>
-              <RateButtons movie={selected.movie} rating={ratingFor(taste, selected.movie)} onRate={rate} />
-            </>
-          )}
-        />
-      )}
+      <MovieProfileDialog
+        profile={profile}
+        watchlist={watchlist}
+        taste={taste}
+        onToggleSave={toggleWatchlist}
+        onRate={library.rate}
+        onFindMore={findMoreLike}
+      />
 
       <SiteFooter />
     </main>
@@ -803,45 +110,3 @@ function App() {
 }
 
 export default App
-
-function RateButtons({ movie, rating, onRate }) {
-  return (
-    <div className="rate-buttons" role="group" aria-label={`Rate ${movie.title}`}>
-      <button
-        type="button"
-        className={rating === 'up' ? 'rated-up' : ''}
-        aria-pressed={rating === 'up'}
-        aria-label={`Like ${movie.title}`}
-        onClick={(event) => { event.stopPropagation(); onRate(movie, 'up') }}
-      >
-        <ThumbsUp size={16} />
-      </button>
-      <button
-        type="button"
-        className={rating === 'down' ? 'rated-down' : ''}
-        aria-pressed={rating === 'down'}
-        aria-label={`Not for me: ${movie.title}`}
-        onClick={(event) => { event.stopPropagation(); onRate(movie, 'down') }}
-      >
-        <ThumbsDown size={16} />
-      </button>
-    </div>
-  )
-}
-
-
-function SaveButton({ movie, saved, onToggle, labelled = false }) {
-  const Icon = saved ? BookmarkCheck : Bookmark
-  return (
-    <button
-      type="button"
-      className={`save-button${saved ? ' is-saved' : ''}${labelled ? ' save-button-labelled' : ''}`}
-      aria-pressed={saved}
-      aria-label={saved ? `Remove ${movie.title} from watchlist` : `Save ${movie.title} to watchlist`}
-      onClick={(event) => { event.stopPropagation(); onToggle(movie) }}
-    >
-      <Icon size={16} />
-      {labelled && <span>{saved ? 'On your watchlist' : 'Save to watchlist'}</span>}
-    </button>
-  )
-}

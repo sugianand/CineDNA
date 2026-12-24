@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import WhereToWatch from './WhereToWatch.jsx'
+import MoviePage from './MoviePage.jsx'
 import TrendingRow from './TrendingRow.jsx'
 import Logo from './Logo.jsx'
 import AccountMenu from './AccountMenu.jsx'
@@ -9,7 +9,7 @@ import FeaturePick from './FeaturePick.jsx'
 import PosterCard from './PosterCard.jsx'
 import LoadingSteps from './LoadingSteps.jsx'
 import SearchHero from './SearchHero.jsx'
-import { DetailsBackdrop, DetailsBody, DetailsFacts, useMovieDetails } from './MovieDetails.jsx'
+import { useMovieDetails } from './MovieDetails.jsx'
 import {
   ArrowRight,
   Brain,
@@ -62,13 +62,6 @@ import {
 
 const API = import.meta.env.VITE_API_URL || ''
 const RECENT_SEARCHES_KEY = 'cinedna:recent-searches'
-
-function prettyTrait(name) {
-  return name
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
-}
 
 function loadRecentSearches() {
   try {
@@ -864,92 +857,28 @@ function App() {
       )}
 
       {selected && (
-        <div
-          className="profile-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeMovie()
-          }}
-        >
-          <section
-            ref={profilePanel}
-            className="profile-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="movie-dna-title"
-            onKeyDown={(event) => handleDialogKeyDown(event, event.currentTarget, closeMovie)}
-          >
-            <button className="profile-close" aria-label="Close Movie DNA profile" onClick={closeMovie}>
-              <X size={20} />
-            </button>
-
-            <DetailsBackdrop details={selectedDetails} />
-
-            <div className="profile-hero">
-              <MoviePoster
-                key={selected.movie.source_id || selected.movie.title}
-                movie={selected.movie.poster_url || !selectedDetails?.poster_url ? selected.movie : { ...selected.movie, poster_url: selectedDetails.poster_url }}
-                large
-              />
-              <div className="profile-copy">
-                {selected.score != null && (
-                  <p className="profile-match"><strong>{Math.round(selected.score)}%</strong> match for your search</p>
-                )}
-
-                <div className="profile-title-row">
-                  <h2 id="movie-dna-title">{selected.movie.title}</h2>
-                  <p className="meta">
-                    {selected.movie.year || 'Year unknown'} · {selected.movie.country} · {selected.movie.genres.join(' / ')}
-                  </p>
-                </div>
-
-                <DetailsFacts details={selectedDetails} />
-                <p className="profile-summary">{selectedDetails?.overview || selected.movie.summary}</p>
-                <p className="profile-why">{selected.why}</p>
-
-                <div className="theme-row">
-                  {selected.movie.themes.map((theme) => (
-                    <span key={theme}>{theme}</span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="profile-rate">
+        <MoviePage
+          api={API}
+          selected={selected}
+          details={selectedDetails}
+          panelRef={profilePanel}
+          onClose={closeMovie}
+          onFindMore={findMoreLike}
+          poster={(
+            <MoviePoster
+              key={selected.movie.source_id || selected.movie.title}
+              movie={selected.movie.poster_url || !selectedDetails?.poster_url ? selected.movie : { ...selected.movie, poster_url: selectedDetails.poster_url }}
+              large
+            />
+          )}
+          actions={(
+            <>
               <SaveButton saved={isSaved(watchlist, selected.movie)} movie={selected.movie} onToggle={toggleWatchlist} labelled />
               <span>Seen it? Rate it to tune your picks</span>
               <RateButtons movie={selected.movie} rating={ratingFor(taste, selected.movie)} onRate={rate} />
-            </div>
-
-            <WhereToWatch api={API} movie={selected.movie} />
-
-            <DetailsBody details={selectedDetails} title={selected.movie.title} />
-
-            <div className="dna-section-heading">
-              <h3>Movie DNA</h3>
-              <p>How strongly each trait shows up, from 0 to 100.</p>
-            </div>
-
-            <div className="dna-grid">
-              {Object.entries(selected.movie.dimensions)
-                .sort((a, b) => b[1] - a[1])
-                .map(([name, value]) => (
-                  <div className="dna-trait" key={name}>
-                    <div className="dna-trait-label">
-                      <span>{prettyTrait(name)}</span>
-                      <strong>{value}</strong>
-                    </div>
-                    <div className="dna-track" aria-label={`${prettyTrait(name)}: ${value} out of 100`}>
-                      <div className="dna-fill" style={{ width: `${value}%` }} />
-                    </div>
-                  </div>
-                ))}
-            </div>
-
-            <button className="similar-button" onClick={() => findMoreLike(selected.movie)}>
-              Find more like {selected.movie.title} <ArrowRight size={17} />
-            </button>
-          </section>
-        </div>
+            </>
+          )}
+        />
       )}
 
       <footer className="site-footer" aria-label="Credits and site information">

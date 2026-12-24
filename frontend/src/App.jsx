@@ -7,11 +7,11 @@ import AccountMenu from './AccountMenu.jsx'
 import { createLibrarySync, getSupabase, loadAuthConfig } from './account.js'
 import FeaturePick from './FeaturePick.jsx'
 import LoadingSteps from './LoadingSteps.jsx'
+import SearchHero from './SearchHero.jsx'
 import { DetailsBackdrop, DetailsBody, DetailsFacts, useMovieDetails } from './MovieDetails.jsx'
 import {
   ArrowRight,
   Brain,
-  Clock3,
   Dna,
   Film,
   Flame,
@@ -19,12 +19,10 @@ import {
   Laugh,
   Rocket,
   Search,
-  Sparkles,
   Bookmark,
   BookmarkCheck,
   ThumbsDown,
   ThumbsUp,
-  Wand2,
   X,
 } from 'lucide-react'
 import { clearTaste, loadTaste, rateMovie, ratingFor, storeTaste } from './taste.js'
@@ -42,7 +40,6 @@ import {
   getIntentHighlights,
   getResponseMode,
   getSearchModeFromTabKey,
-  MAX_SEARCH_QUERY_LENGTH,
   validateSearchQuery,
 } from './searchRouting.js'
 import { createRequestTracker } from './requestTracker.js'
@@ -667,109 +664,26 @@ function App() {
         </span>
       </header>
 
-      <section className="hero">
-        <h1>What do you feel like watching?</h1>
-        <p>Describe a mood, a vibe or a movie you loved. CineDNA reads what you’re after and finds films that feel the same.</p>
-
-        <div className="search-mode-switch" role="tablist" aria-label="Search type">
-          <button
-            id="search-mode-vibe"
-            ref={(button) => { modeButtons.current.vibe = button }}
-            type="button"
-            role="tab"
-            aria-selected={mode === 'vibe'}
-            aria-controls="search-panel"
-            tabIndex={mode === 'vibe' ? 0 : -1}
-            className={mode === 'vibe' ? 'active' : ''}
-            onClick={() => selectMode('vibe')}
-            onKeyDown={handleModeKeyDown}
-          >
-            <Sparkles size={15} /> Describe a vibe
-          </button>
-          <button
-            id="search-mode-title"
-            ref={(button) => { modeButtons.current.title = button }}
-            type="button"
-            role="tab"
-            aria-selected={mode === 'title'}
-            aria-controls="search-panel"
-            tabIndex={mode === 'title' ? 0 : -1}
-            className={mode === 'title' ? 'active' : ''}
-            onClick={() => selectMode('title')}
-            onKeyDown={handleModeKeyDown}
-          >
-            <Film size={15} /> Find a movie
-          </button>
-        </div>
-
-        <form
-          id="search-panel"
-          role="tabpanel"
-          aria-labelledby={`search-mode-${mode}`}
-          onSubmit={searchMovies}
-          className="search-box"
-        >
-          <Search size={20} />
-          <input
-            ref={searchInput}
-            value={query}
-            aria-label={mode === 'title' ? 'Search for a movie title' : 'Describe the movie you want'}
-            placeholder={mode === 'title' ? 'Search Baahubali, RRR, Parasite…' : 'Try: a dark Indian mystery with huge plot twists'}
-            onChange={(event) => setQuery(event.target.value)}
-            autoComplete="off"
-            minLength={mode === 'vibe' ? 3 : 1}
-            maxLength={MAX_SEARCH_QUERY_LENGTH}
-          />
-          <button disabled={loading || query.trim().length < (mode === 'vibe' ? 3 : 1)}>
-            {loading ? 'Analyzing…' : mode === 'title' ? 'Search title' : 'Find my movie'}
-          </button>
-        </form>
-
-        <div className="examples" aria-label="Example searches">
-          {examples.map((example) => (
-            <button key={example} onClick={() => runSearch(example)}>{example}</button>
-          ))}
-        </div>
-
-        {recentSearches.length > 0 && !response && !loading && (
-          <div className="recent-searches">
-            <span><Clock3 size={13} /> Recent</span>
-            <div>
-              {recentSearches.slice(0, 3).map((item) => (
-                <button
-                  key={getRecentSearchKey(item)}
-                  onClick={() => replaySearch(item)}
-                  title={`${item.query} · ${item.mode === 'title' ? 'Title search' : 'Vibe search'}`}
-                >
-                  {item.referenceMovie?.year > 0
-                    ? `Like ${item.referenceMovie.title} (${item.referenceMovie.year})`
-                    : item.query}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="taste-bar">
-          <span className="taste-count">
-            <ThumbsUp size={14} /> {taste.liked.length} liked · <ThumbsDown size={14} /> {taste.disliked.length} passed
-          </span>
-          <button
-            type="button"
-            className="for-you-button"
-            disabled={loading || taste.liked.length === 0}
-            onClick={runForYou}
-            title={taste.liked.length === 0 ? 'Thumbs-up a few movies to unlock picks for you' : 'Recommendations from your ratings'}
-          >
-            <Wand2 size={15} /> {taste.liked.length === 0 ? 'Like movies to unlock For you' : 'For you'}
-          </button>
-          {(taste.liked.length > 0 || taste.disliked.length > 0) && (
-            <button type="button" className="taste-reset" onClick={() => setTaste(clearTaste())}>Reset</button>
-          )}
-        </div>
-
-        {error && <p ref={errorMessage} className="error" role="alert">{error}</p>}
-      </section>
+      <SearchHero
+        mode={mode}
+        query={query}
+        loading={loading}
+        examples={examples}
+        inputRef={searchInput}
+        modeButtons={modeButtons}
+        errorRef={errorMessage}
+        error={error}
+        recentSearches={!response && !loading ? recentSearches : []}
+        taste={taste}
+        onQueryChange={setQuery}
+        onSubmit={searchMovies}
+        onSelectMode={selectMode}
+        onModeKeyDown={handleModeKeyDown}
+        onExample={runSearch}
+        onReplay={replaySearch}
+        onForYou={runForYou}
+        onResetTaste={() => setTaste(clearTaste())}
+      />
 
       {loading && (
         <section ref={resultsSection} className="results" aria-live="polite" aria-busy="true">

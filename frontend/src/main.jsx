@@ -4,6 +4,7 @@ import App from './App'
 import Intro from './Intro'
 import Landing from './Landing'
 import './styles.css'
+import './hero.css'
 
 const SEEN_KEY = 'cinedna-started'
 

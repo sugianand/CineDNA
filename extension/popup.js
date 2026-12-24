@@ -2,7 +2,7 @@ import { cleanQuery, MIN_QUERY } from './lib/format.js'
 import { createSearchApp } from './lib/search-app.js'
 import { setPendingQuery } from './lib/storage.js'
 
-const app = createSearchApp()
+const app = createSearchApp({ singleOpen: true })
 
 // Looked up ahead of time: sidePanel.open must run inside the click, with no await before it.
 let windowId = null

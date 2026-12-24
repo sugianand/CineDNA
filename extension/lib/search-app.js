@@ -1,12 +1,13 @@
 /** The search screen shared by the popup and the side panel. */
 import { fetchTrending, searchMovies } from './api.js'
+import { createDisclosures } from './disclosure.js'
 import { MIN_QUERY, buildSearchUrl, cleanQuery } from './format.js'
 import { renderResults } from './results.js'
 import { getApiBase, getLastSearch, saveLastSearch } from './storage.js'
 
 const HINT_AFTER_MS = 8000
 
-export function createSearchApp(doc = document) {
+export function createSearchApp({ doc = document, singleOpen = false } = {}) {
   const $ = (id) => doc.getElementById(id)
   const form = $('search-form')
   const input = $('query')
@@ -17,6 +18,7 @@ export function createSearchApp(doc = document) {
   const heading = $('results-heading')
   const list = $('results')
   const seeAll = $('see-all')
+  createDisclosures(list, { singleOpen })
 
   // Only the newest search (or trending request) may touch the screen.
   let current = null

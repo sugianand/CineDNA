@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CineDNA — movies by vibe",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Describe a vibe or a movie you loved and get recommendations from CineDNA, right from your toolbar.",
   "minimum_chrome_version": "116",
   "icons": {

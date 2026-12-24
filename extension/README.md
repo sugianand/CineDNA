@@ -4,8 +4,10 @@ Movie recommendations by vibe, from the Chrome toolbar. Manifest V3, plain HTML/
 
 ## What it does
 
-- **Popup** (toolbar icon, or `Alt+Shift+M`): describe a vibe or a movie you loved and get up to 12 picks with a match score and the reason. Clicking one opens it on CineDNA. The last search is remembered until you close the browser.
+- **Popup** (toolbar icon, or `Alt+Shift+M`): describe a vibe or a movie you loved and get up to 12 picks with a match score and the reason. Clicking a title opens it on CineDNA; clicking anywhere else on a result shows its details (below). The last search is remembered until you close the browser.
 - **Side panel**: the same search with more room. Use "Open in side panel" in the popup.
+- **Result details**: where to stream, rent or buy it in the United States (from JustWatch via TMDB), runtime, rating, certification, director, top cast, a short overview and a trailer link. The popup shows one at a time; the side panel any number. Loaded when first opened and kept until you close the browser.
+- **Keyboard**: with focus in the results, Up and Down move between them, Enter shows or hides details and Escape closes them.
 - **Right-click selected text** → "Find movies like “…” on CineDNA".
 - **IMDb and Letterboxd** movie pages get a "Movies like this" button (`content/`).
 
@@ -30,7 +32,7 @@ Open **Settings** from the popup and enter an `https://` address, or `http://loc
 
 | Permission | Why |
 | --- | --- |
-| `storage` | Saves the server address (synced) and the last search (this browser session only). |
+| `storage` | Saves the server address (synced), and the last search and opened movie details (this browser session only). |
 | `sidePanel` | Shows the search in Chrome's side panel. |
 | `contextMenus` | Adds the right-click item for selected text. |
 | `https://cinedna-hpji.onrender.com/*` | The CineDNA API. |
@@ -38,7 +40,7 @@ Open **Settings** from the popup and enter an `https://` address, or `http://loc
 | `https://*/*` (optional) | Not granted at install. Only the one host you enter in Settings is requested. |
 | IMDb title and Letterboxd film pages | Where the content scripts add their button. |
 
-**Data sent:** the text you search for (including text you right-click, or a movie title when you press the button on IMDb or Letterboxd) goes to the configured CineDNA server. Nothing is sent until you ask. Poster thumbnails load from `image.tmdb.org`. There are no analytics.
+**Data sent:** the text you search for (including text you right-click, or a movie title when you press the button on IMDb or Letterboxd) goes to the configured CineDNA server, as do the title, year and TMDB ID of a result whose details you open. Nothing is sent until you ask. Poster thumbnails and streaming service logos load from `image.tmdb.org`. There are no analytics. Trailer and streaming links open YouTube or TMDB only when you click them.
 
 ## Develop
 

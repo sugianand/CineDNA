@@ -39,16 +39,20 @@
   animation: marquee-on 900ms ease-out both;
 }
 .marquee-bulbs { position: absolute; inset: 11px; pointer-events: none; }
+.bulb-group { position: absolute; inset: 0; }
 .marquee-bulbs i {
   position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
-  background: #d9a84e; box-shadow: 0 0 6px rgba(255, 200, 92, 0.45);
-  animation: bulb-chase 1.5s steps(1, end) infinite;
+  background: #ffe3a6; box-shadow: 0 0 8px 1px rgba(255, 200, 92, 0.65);
 }
-.marquee-bulbs i:nth-child(3n + 2) { animation-delay: -1s; }
-.marquee-bulbs i:nth-child(3n) { animation-delay: -0.5s; }
+/* Three passes (under five seconds), then every bulb stays lit. */
+.bulb-group { animation: bulb-chase 1.5s steps(1, end) 3; }
+.bulb-group:nth-child(2) { animation-delay: -1s; }
+.bulb-group:nth-child(3) { animation-delay: -0.5s; }
+.marquee-bulbs[data-paused] .bulb-group { animation-play-state: paused; }
 @keyframes bulb-chase {
-  0% { background: #ffe3a6; box-shadow: 0 0 10px 2px rgba(255, 200, 92, 0.75); }
-  33.34% { background: #8a6a3c; box-shadow: none; }
+  0% { opacity: 1; }
+  33.34% { opacity: 0.45; }
+  100% { opacity: 0.45; }
 }
 /* The sign warms up while someone is at the search box. */
 .hero:has(.search-box:focus-within) .marquee { border-color: var(--bulb); }
@@ -105,9 +109,12 @@
 .examples button::after {
   content: ""; position: absolute; top: 6px; bottom: 6px; left: 25px; border-left: 2px dotted var(--bulb); opacity: 0.6;
 }
-.examples button:hover { color: var(--plum-950); }
-.examples button:hover::before { background: var(--bulb); }
-.examples button:hover::after { border-color: var(--plum-950); }
+/* Hover only where there is a real pointer, so a tap doesn't leave a ticket stuck lit. */
+@media (hover: hover) {
+  .examples button:hover { color: var(--plum-950); }
+  .examples button:hover::before { background: var(--bulb); }
+  .examples button:hover::after { border-color: var(--plum-950); }
+}
 
 .recent-searches { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 16px; }
 .recent-searches > span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }

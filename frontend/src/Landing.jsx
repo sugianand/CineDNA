@@ -86,10 +86,13 @@ export default function Landing({ onStart }) {
         <span className="landing-brand"><Logo size={56} /> CineDNA</span>
         <div className="landing-title">
           {/* The helix is drawn as motes of dust caught in the projector light. */}
-          <svg className="landing-helix" viewBox="0 0 1600 400" preserveAspectRatio="none" aria-hidden="true">
-            <path d={STRAND_B} className="landing-helix-b" />
-            <path d={STRAND_A} className="landing-helix-a" />
-          </svg>
+          {/* The wrapper drifts, so the browser only composites and never redraws the path. */}
+          <div className="landing-helix" aria-hidden="true">
+            <svg viewBox="0 0 1600 400" preserveAspectRatio="none">
+              <path d={STRAND_B} className="landing-helix-b" />
+              <path d={STRAND_A} className="landing-helix-a" />
+            </svg>
+          </div>
           <h1>Find a movie <span>by how it feels.</span></h1>
         </div>
         <p>Type a mood or a movie you loved. Get picks, trailers and where to stream them.</p>

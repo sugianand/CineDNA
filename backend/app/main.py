@@ -5,12 +5,12 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 
 from app.data.movies import MOVIES
 from app.models import MovieDNA, SearchIntent, SearchRequest, SearchResponse, SearchResult, TasteRequest
 from app.services.taste import build_taste_intent
 from app.services.ai_search import ai_search
+from app.services.link_previews import mount_frontend
 from app.services.llm import llm_enabled
 from app.services.ai import (
     build_match_reason,
@@ -475,7 +475,7 @@ def for_you(request: TasteRequest):
 
 frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if frontend_dist.is_dir():
-    app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
+    mount_frontend(app, frontend_dist)
 else:
     @app.get("/")
     def root():

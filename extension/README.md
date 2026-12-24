@@ -54,7 +54,7 @@ node --test extension/tests
 4. Register at the [Chrome Web Store developer dashboard](https://chrome.google.com/webstore/devconsole) (one-time US$5 fee, 2-step verification required).
 5. **Add new item** and upload the zip.
 6. Store listing: description, category, language, at least one screenshot at 1280×800 or 640×400, a 440×280 small promo tile, and the 128px icon (`icons/icon128.png`).
-7. Privacy practices tab: state the single purpose ("find movie recommendations on CineDNA"), justify each permission using the table above, answer No to remote code, declare that search text and website content (the selected text or movie title) are sent to your server, and link a privacy policy URL.
+7. Privacy practices tab: state the single purpose ("find movie recommendations on CineDNA"), justify each permission using the table above, answer No to remote code, declare that search text and website content (the selected text or movie title) are sent to your server, and link a privacy policy URL: https://github.com/sugianand/CineDNA/blob/main/extension/PRIVACY.md (the store build made by `package.sh` drops the localhost permission).
 8. Submit for review.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Include that notice in the store listing.

@@ -43,6 +43,16 @@ function usePointerParallax(ref) {
   }, [ref])
 }
 
+/** Holds the lobby's animations while the tab is hidden, so their run time is not spent unseen. */
+function usePauseWhenHidden(ref) {
+  useEffect(() => {
+    const update = () => ref.current?.classList.toggle('landing-paused', document.hidden)
+    update()
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [ref])
+}
+
 /** One wall of framed one-sheets. A frame with no poster stays a lit, empty lightbox. */
 function Wall({ side, posters, offset }) {
   return (
@@ -64,6 +74,7 @@ export default function Landing({ onStart }) {
   const [posters, setPosters] = useState([])
   const root = useRef(null)
   usePointerParallax(root)
+  usePauseWhenHidden(root)
 
   useEffect(() => {
     const controller = new AbortController()

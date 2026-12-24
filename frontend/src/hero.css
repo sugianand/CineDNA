@@ -89,7 +89,8 @@
   background: var(--plum-950); color: var(--bulb); font-weight: 700;
 }
 .search-box button:focus-visible { outline-color: var(--plum-950); outline-offset: 2px; }
-.search-box button:disabled { opacity: 0.45; cursor: default; }
+.search-box button:disabled,
+.search-box button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 
 /* Example searches, printed as admission tickets --------------------- */
 .examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
@@ -131,7 +132,8 @@
   display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px;
   border: 0; border-radius: var(--radius-control); background: var(--bulb); color: var(--plum-950); font-weight: 700;
 }
-.for-you-button:disabled { background: var(--plum-800); color: var(--muted); cursor: default; }
+.for-you-button:disabled,
+.for-you-button[aria-disabled="true"] { background: var(--plum-800); color: var(--muted); cursor: default; }
 .taste-reset { border: 0; background: none; color: var(--muted); text-decoration: underline; font-size: 14px; }
 
 /* Loading: projector countdown leader -------------------------------- */

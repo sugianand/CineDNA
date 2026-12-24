@@ -33,6 +33,8 @@ export function getMovieProfileExitHref(currentHref) {
 
 export function getAppHomeHref(currentHref) {
   const url = new URL(currentHref, 'http://localhost')
+  url.searchParams.delete('q')
+  url.searchParams.delete('mode')
   url.searchParams.delete('movie')
   url.searchParams.delete('source')
   url.searchParams.delete('source_id')

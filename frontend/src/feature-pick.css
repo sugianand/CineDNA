@@ -1,0 +1,140 @@
+/* The top pick as a title card: house lights down, a scope frame between
+   black bars, and the film's one-sheet lit beside its name. */
+
+.feature-pick {
+  --house: #07050d;
+  --poster: 244px;
+  margin: 0 0 44px; overflow: hidden; border-radius: 6px; background: var(--house);
+  border: 1px solid var(--plum-700); box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.75);
+  container-type: inline-size;
+  animation: projector-on 900ms linear backwards;
+}
+/* The lamp catches, stutters twice, then holds. */
+@keyframes projector-on {
+  0% { filter: brightness(0); }
+  18% { filter: brightness(1); }
+  28% { filter: brightness(0.45); }
+  42% { filter: brightness(1.1); }
+  54% { filter: brightness(0.78); }
+  72%, 100% { filter: brightness(1); }
+}
+
+/* Black bars ---------------------------------------------------------- */
+.fp-bar {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; min-height: 48px;
+  margin: 0; padding: 8px 20px; font-family: var(--display); text-transform: uppercase; text-align: center;
+}
+.fp-label { flex-wrap: nowrap; gap: 16px; font-weight: 800; font-size: 19px; letter-spacing: 0.2em; color: var(--bulb); white-space: nowrap; }
+/* A short run of marquee bulbs either side of the lettering. */
+.fp-label::before, .fp-label::after {
+  content: ""; flex: 0 1 132px; height: 8px;
+  background: radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px) left center / 22px 8px;
+  background-repeat: space no-repeat;
+}
+.fp-billing { gap: 2px 0; font-weight: 600; font-size: 15px; letter-spacing: 0.04em; color: var(--muted); }
+.fp-billing span { margin-left: 10px; font-weight: 800; font-size: 20px; color: var(--screen); }
+.fp-billing span:not(:last-child)::after { content: "·"; margin-left: 10px; color: var(--bulb); }
+
+/* The frame: 2.39 to 1, and taller only if the copy needs it ---------- */
+.fp-frame { position: relative; display: flex; align-items: center; min-height: calc(100cqw / 2.39); isolation: isolate; }
+.fp-still { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.fp-still img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; animation: fp-fade 500ms ease-out backwards; }
+@keyframes fp-fade { from { opacity: 0; } }
+.fp-still.is-curtain { background: repeating-linear-gradient(90deg, var(--velvet) 0 18px, #5c1b33 34px, #3d1325 46px, var(--velvet) 64px); }
+/* Shade where the words are, and soft edges where the picture meets the bars. */
+.fp-still::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(7, 5, 13, 0.9) 0%, rgba(7, 5, 13, 0.8) 50%, rgba(7, 5, 13, 0.68) 76%, rgba(7, 5, 13, 0.08) 100%);
+  box-shadow: inset 0 18px 18px -6px var(--house), inset 0 -18px 18px -6px var(--house);
+}
+
+.fp-inner { display: flex; align-items: center; gap: 36px; width: 100%; padding: 30px 36px; }
+
+/* One-sheet in its lit case ------------------------------------------- */
+.fp-sheet { position: relative; flex: none; width: var(--poster); }
+.fp-poster {
+  display: block; width: 100%; padding: 5px; border: 1px solid var(--bulb); border-radius: 6px; background: var(--plum-950);
+  box-shadow: 0 0 38px rgba(255, 200, 92, 0.28), 0 24px 50px rgba(0, 0, 0, 0.7);
+}
+.fp-poster img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 2px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .fp-poster { transition: transform 250ms cubic-bezier(.2, .7, .2, 1); }
+  .fp-poster:hover { transform: translateY(-5px); }
+}
+
+/* Match score: the same ticket stub as the result cards. */
+.fp-ticket {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; margin: 0; padding: 0 14px; border-radius: 3px;
+  background: var(--bulb); color: var(--plum-950); pointer-events: none;
+  -webkit-mask:
+    radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100% no-repeat;
+}
+.fp-sheet .fp-ticket { position: absolute; left: -10px; bottom: 16px; }
+.fp-ticket strong { font-family: var(--display); font-weight: 900; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+.fp-ticket span {
+  align-self: stretch; display: flex; align-items: center; padding-left: 8px;
+  border-left: 2px dashed rgba(21, 15, 38, 0.45); font-weight: 700; font-size: 13px;
+}
+
+/* Title card ----------------------------------------------------------- */
+.fp-copy { position: relative; min-width: 0; max-width: min(620px, 52cqw); }
+.fp-title {
+  font-family: var(--display); font-weight: 900; text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word;
+  font-size: clamp(44px, 8cqw, 100px); line-height: 0.86;
+}
+.fp-title.is-long { font-size: clamp(40px, 6cqw, 74px); line-height: 0.9; }
+.fp-title.is-very-long { font-size: clamp(32px, 4.4cqw, 54px); line-height: 0.94; }
+.fp-facts { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 14px 0 0; font-weight: 600; font-size: 15px; }
+.fp-facts > span { padding: 0 12px; border-left: 2px solid var(--bulb); line-height: 1.25; }
+.fp-rating { display: inline-flex; align-items: center; gap: 5px; }
+.fp-rating svg { color: var(--bulb); }
+.fp-copy > .fp-ticket { margin-top: 14px; }
+
+/* Why it fits, as a pull quote. The mark hangs beside the words. */
+.fp-quote { position: relative; margin: 18px 0 0; padding-left: 36px; }
+.fp-quote::before {
+  content: "\201C"; position: absolute; left: -2px; top: -6px;
+  font-family: var(--display); font-weight: 900; font-size: 76px; line-height: 1; color: var(--bulb);
+}
+.fp-quote p { margin: 0; max-width: 46ch; font-size: 20px; font-style: italic; line-height: 1.4; }
+
+.fp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.fp-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px;
+  padding: 0 22px; border-radius: 4px; font-weight: 700;
+}
+.fp-primary { border: 0; background: var(--bulb); color: var(--plum-950); }
+.fp-primary:hover { filter: brightness(1.08); }
+.fp-secondary { border: 1px solid var(--muted); background: var(--house); }
+.fp-secondary:hover { border-color: var(--bulb); }
+.fp-secondary.is-saved { border-color: var(--bulb); color: var(--bulb); }
+
+/* Narrower screens: less room beside the words, so shade the whole frame. */
+@container (max-width: 960px) {
+  .fp-still::after { background: rgba(7, 5, 13, 0.76); }
+  .fp-inner { --poster: 184px; gap: 28px; padding: 26px; }
+  .fp-copy { max-width: none; }
+  .fp-quote p { font-size: 18px; }
+}
+
+/* Phones: the still plays on its own strip, everything else stacks under it. */
+@container (max-width: 640px) {
+  .fp-label { gap: 10px; font-size: 16px; letter-spacing: 0.14em; }
+  .fp-frame { display: block; min-height: 0; }
+  .fp-still { position: relative; z-index: 0; aspect-ratio: 2.39 / 1; }
+  .fp-still::after { background: none; }
+  .fp-inner { --poster: 132px; position: relative; flex-direction: column; align-items: stretch; gap: 18px; padding: 0 18px 14px; }
+  .fp-sheet { align-self: flex-start; margin-top: -44px; }
+  .fp-sheet .fp-ticket { left: calc(100% - 22px); bottom: 12px; }
+  .fp-inner > .fp-copy:first-child { padding-top: 20px; }
+  .fp-title { font-size: clamp(44px, 15cqw, 76px); }
+  .fp-title.is-long { font-size: clamp(38px, 11.5cqw, 60px); }
+  .fp-title.is-very-long { font-size: clamp(32px, 9cqw, 46px); }
+  .fp-quote { padding-left: 28px; }
+  .fp-quote::before { font-size: 60px; }
+  .fp-actions { flex-direction: column; }
+}

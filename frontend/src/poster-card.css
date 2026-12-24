@@ -97,7 +97,8 @@
 
 /* Text under the sheet */
 .movie-card-body { padding-top: 12px; }
-.movie-card-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+.movie-card-heading { display: flex; flex-direction: column; align-items: start; gap: 8px; }
+.movie-card-heading > div { max-width: 100%; overflow-wrap: anywhere; }
 .movie-card h2 { font-size: 17px; font-weight: 700; line-height: 1.25; }
 .movie-title-link { text-decoration: none; }
 .movie-title-link:hover { color: var(--bulb); }
@@ -127,12 +128,6 @@
 .skeleton-line.short { width: 55%; }
 .skeleton-tags { height: 22px; width: 80%; margin-top: 10px; }
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-
-@media (max-width: 760px) {
-  /* Two narrow columns: give the title the full width, buttons underneath. */
-  .movie-card-heading { flex-direction: column; }
-  .movie-card-heading > div { max-width: 100%; overflow-wrap: anywhere; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   /* styles.css removes transitions and animations; the lift goes too. */

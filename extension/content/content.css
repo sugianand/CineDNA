@@ -1,0 +1,82 @@
+/* CineDNA "Movies like this" control. Everything is scoped to .cinedna-*; the
+   doubled class raises specificity above the host site's button and span rules. */
+div.cinedna-root.cinedna-root {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: auto;
+  margin: 8px 0 4px;
+  padding: 0;
+  clear: both;
+  text-align: left;
+}
+
+div.cinedna-root.cinedna-root button.cinedna-button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 14px 5px 7px;
+  border: 1px solid rgba(255, 200, 92, 0.55);
+  border-radius: 10px;
+  background: #1b1530;
+  color: #ffe4ae;
+  font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+div.cinedna-root.cinedna-root button.cinedna-button:hover {
+  background: #2a2148;
+  border-color: #ffc85c;
+}
+
+/* Two rings, so focus shows on both light and dark page themes. */
+div.cinedna-root.cinedna-root button.cinedna-button:focus-visible {
+  outline: 2px solid #ffc85c;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #1b1530;
+}
+
+div.cinedna-root.cinedna-root button.cinedna-button[aria-busy="true"] {
+  cursor: progress;
+}
+
+div.cinedna-root.cinedna-root svg.cinedna-mark {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+div.cinedna-root.cinedna-root span.cinedna-label {
+  all: unset;
+}
+
+div.cinedna-root.cinedna-root span.cinedna-status {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #1b1530;
+  color: #ffd2c4;
+  font: 500 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Stays in the accessibility tree while empty so later errors are announced. */
+div.cinedna-root.cinedna-root span.cinedna-status:empty {
+  padding: 0;
+  background: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  div.cinedna-root.cinedna-root button.cinedna-button {
+    transition: none;
+  }
+}

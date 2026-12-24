@@ -1,0 +1,126 @@
+/* The CineDNA web app's "house lights down" theme, sized for extension surfaces.
+   Fonts are whatever is installed: nothing is fetched from a remote server. */
+:root {
+  --plum-950: #150f26;
+  --plum-900: #1b1530;
+  --plum-800: #251d40;
+  --plum-700: #342a55;
+  --velvet: #7a2443;
+  --bulb: #ffc85c;
+  --screen: #eeeaf7;
+  --muted: #a49dbd;
+  --line: rgba(238, 234, 247, 0.12);
+  --bad: #ff7a8a;
+  --display: "Big Shoulders Display", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--plum-900); }
+[hidden] { display: none !important; }
+body {
+  margin: 0; font: 14px/1.45 var(--body); color: var(--screen);
+  background: radial-gradient(520px 260px at 0 0, rgba(122, 36, 67, 0.45), transparent 70%), var(--plum-900);
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--bulb); outline-offset: 2px; }
+h1, h2, p, ol { margin: 0; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 8px; }
+h1 {
+  display: flex; align-items: center; gap: 8px; color: var(--bulb);
+  font: 900 24px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em;
+}
+.bar-actions { display: flex; gap: 6px; }
+.ghost {
+  padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: none;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.ghost:hover { border-color: var(--bulb); color: var(--bulb); }
+.rail {
+  height: 8px; background: radial-gradient(circle, #ffe3a6 0 2px, rgba(255, 200, 92, 0.35) 3px, transparent 4px) 0 0 / 16px 8px repeat-x;
+}
+
+main { padding: 10px 14px 4px; }
+label { display: block; margin-bottom: 6px; font-weight: 600; }
+.search-box {
+  display: flex; gap: 6px; padding: 4px; border-radius: 12px;
+  background: var(--screen); color: var(--plum-950); box-shadow: 0 0 0 1px var(--bulb);
+}
+.search-box:focus-within { box-shadow: 0 0 0 3px var(--bulb); }
+.search-box input {
+  flex: 1; min-width: 0; padding: 7px 8px; border: 0; background: none; color: var(--plum-950); outline: 0;
+}
+.search-box input::placeholder { color: #625b7d; }
+.search-box button {
+  padding: 7px 14px; border: 0; border-radius: 9px; background: var(--plum-950); color: var(--bulb); font-weight: 700;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chips button {
+  padding: 4px 10px; border: 1px solid var(--plum-700); border-radius: 999px;
+  background: var(--plum-800); font-size: 12px;
+}
+.chips button:hover { border-color: var(--bulb); }
+
+.feedback { display: flex; align-items: center; gap: 10px; margin: 10px 0 8px; color: var(--muted); }
+.feedback:not(:has(p:not(:empty), button:not([hidden]))) { margin-block: 6px; }
+.feedback [role="status"] { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.error { color: var(--bad); }
+.loader { display: inline-flex; gap: 4px; }
+.loader i { width: 8px; height: 8px; border-radius: 50%; background: var(--bulb); animation: chase 1.2s ease-in-out infinite; }
+.loader i:nth-child(2) { animation-delay: 0.2s; }
+.loader i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes chase { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+
+h2 { margin: 2px 0 8px; font: 800 20px/1 var(--display); text-transform: uppercase; }
+#results { display: grid; gap: 8px; padding: 0; list-style: none; }
+.result {
+  display: flex; align-items: stretch; gap: 10px; min-height: 100px; padding: 8px; border-radius: 10px;
+  background: var(--plum-800); border: 1px solid var(--line); text-decoration: none;
+}
+.result:hover { border-color: var(--bulb); }
+.poster {
+  flex: none; display: grid; place-items: center; width: 56px; height: 84px; overflow: hidden;
+  border-radius: 6px; background: var(--plum-700);
+}
+.poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.poster-fallback { font: 800 20px/1 var(--display); color: var(--screen); }
+.result-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.result-title { font-weight: 700; line-height: 1.25; }
+.result:hover .result-title { color: var(--bulb); }
+.result-meta { color: var(--muted); font-size: 12px; }
+.result-why {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden;
+  font-size: 12.5px; word-break: break-word;
+}
+/* Match score as a marquee ticket stub, torn off along the dashed line. */
+.stub {
+  flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 54px; height: 52px; border-left: 2px dashed rgba(21, 15, 38, 0.45); border-radius: 4px;
+  background: var(--bulb); color: var(--plum-950);
+  -webkit-mask:
+    radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100% no-repeat;
+}
+.stub strong { font: 900 20px/1 var(--display); font-variant-numeric: tabular-nums; }
+.stub span { font-size: 10px; font-weight: 700; text-transform: uppercase; }
+
+footer { padding: 6px 14px 12px; text-align: center; }
+footer a { color: var(--bulb); font-weight: 700; }
+
+/* Settings page */
+body:has(.settings) { min-height: 100vh; }
+.settings { max-width: 520px; margin: 0 auto; padding: 24px 16px; }
+.settings h1 { margin-bottom: 16px; }
+.settings p { margin-top: 10px; color: var(--muted); }
+.settings .row { display: flex; gap: 8px; margin-top: 12px; }
+.settings input { flex: 1; min-width: 0; }
+.settings #message { color: var(--screen); }
+.settings #message.error { color: var(--bad); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

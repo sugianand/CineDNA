@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CineDNA settings</title>
+  <link rel="stylesheet" href="lib/ui.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <main class="settings">
+    <h1>CineDNA settings</h1>
+    <form id="settings-form" novalidate>
+      <label for="api-base">CineDNA server address</label>
+      <div class="search-box">
+        <input id="api-base" type="url" spellcheck="false" autocomplete="off" aria-describedby="api-help">
+        <button type="submit">Save</button>
+      </div>
+      <p id="api-help">An https:// address, or http://localhost for development. Searches are sent here, and movie links open here.</p>
+      <div class="row">
+        <button type="button" class="ghost" id="reset">Use the default server</button>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+</body>
+</html>

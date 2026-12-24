@@ -1,0 +1,8 @@
+@import url("lib/ui.css");
+
+/* The header and footer stay put; only the middle scrolls, so its scrollbar never widens the popup. */
+body { width: 380px; max-height: 580px; display: flex; flex-direction: column; overflow: hidden; }
+.bar, .rail, footer { flex: none; }
+main { min-height: 0; overflow-y: auto; padding-bottom: 8px; }
+footer { padding-block: 8px; background: var(--plum-950); }
+footer:not(:has(a:not([hidden]))) { display: none; }

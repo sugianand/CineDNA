@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CineDNA</title>
+  <link rel="stylesheet" href="sidepanel.css">
+  <script type="module" src="sidepanel.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <h1><img src="icons/icon32.png" alt="" width="24" height="24">CineDNA</h1>
+    <div class="bar-actions">
+      <button type="button" class="ghost" id="open-options">Settings</button>
+    </div>
+  </header>
+  <div class="rail" aria-hidden="true"></div>
+  <main>
+    <form id="search-form" role="search" novalidate>
+      <label for="query">Describe a vibe or a movie you loved</label>
+      <div class="search-box">
+        <input id="query" name="q" type="text" maxlength="500" autocomplete="off" placeholder="rainy, tender, a little strange" autofocus>
+        <button type="submit">Search</button>
+      </div>
+    </form>
+    <div class="chips" id="examples" role="group" aria-label="Example searches">
+      <button type="button">cozy autumn mystery</button>
+      <button type="button">mind-bending sci-fi like Arrival</button>
+      <button type="button">feel-good road trip</button>
+    </div>
+    <div class="feedback">
+      <span class="loader" id="loader" aria-hidden="true" hidden><i></i><i></i><i></i></span>
+      <div role="status" aria-live="polite">
+        <p id="status"></p>
+        <p id="hint"></p>
+      </div>
+      <button type="button" class="ghost" id="retry" hidden>Retry</button>
+    </div>
+    <h2 id="results-heading" hidden>Now showing</h2>
+    <ol id="results" aria-label="Movies"></ol>
+  </main>
+  <footer><a id="see-all" target="_blank" rel="noreferrer" hidden>See all on CineDNA</a></footer>
+</body>
+</html>

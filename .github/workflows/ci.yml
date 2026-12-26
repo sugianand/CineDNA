@@ -112,3 +112,10 @@ jobs:
         uses: actions/checkout@v4
       - name: Build production image
         run: docker build --tag cinedna-ci .
+      - name: Smoke-test the production image
+        timeout-minutes: 2
+        run: |
+          container=$(docker run -d -e PORT=8123 -e RENDER_GIT_COMMIT="$GITHUB_SHA" \
+            -p 127.0.0.1:18100:8123 cinedna-ci)
+          trap 'docker logs "$container"; docker rm -f "$container" >/dev/null' EXIT
+          bash tests/smoke_deployment.sh http://127.0.0.1:18100 "$GITHUB_SHA"

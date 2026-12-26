@@ -107,10 +107,8 @@ test('parseRecentSearches rejects incomplete reference movie profiles', () => {
   const incompleteFields = [
     { title: '  ' },
     { country: '\t' },
-    { genres: [] },
     { genres: ['Drama', '\n'] },
     { themes: ['family', ' '] },
-    { summary: '\n' },
   ]
 
   for (const incompleteField of incompleteFields) {
@@ -122,6 +120,24 @@ test('parseRecentSearches rejects incomplete reference movie profiles', () => {
       },
     ])), [])
   }
+})
+
+test('similarity searches with sparse TMDB metadata are saved and restored', () => {
+  const referenceMovie = {
+    title: 'Sparse Film',
+    year: 2024,
+    country: 'International',
+    genres: [],
+    themes: [],
+    dimensions: { mystery: 70 },
+    summary: '',
+    source: 'tmdb',
+    source_id: '12345',
+  }
+  const entry = { query: 'Like Sparse Film', mode: 'vibe', referenceMovie }
+
+  assert.deepEqual(updateRecentSearches([], entry.query, entry.mode, referenceMovie), [entry])
+  assert.deepEqual(parseRecentSearches(JSON.stringify([entry])), [entry])
 })
 
 test('parseRecentSearches rejects negative reference movie years', () => {

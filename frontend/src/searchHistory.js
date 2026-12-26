@@ -8,16 +8,14 @@ function isNonBlankString(value) {
   return typeof value === 'string' && value.trim().length > 0
 }
 
-// A reference movie drives a search, so it also needs real content to match on.
+// Match the search API: usable DNA is required, but TMDB metadata can be sparse.
 function isValidReferenceMovie(movie) {
   return Boolean(
     isStoredMovie(movie)
     && isNonBlankString(movie.country)
-    && movie.genres.length > 0
     && movie.genres.every(isNonBlankString)
     && movie.themes.every(isNonBlankString)
     && Object.keys(movie.dimensions).length > 0
-    && isNonBlankString(movie.summary)
   )
 }
 

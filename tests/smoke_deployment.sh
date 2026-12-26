@@ -4,8 +4,9 @@ set -euo pipefail
 base=${1%/}
 revision=$2
 
-curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 3 "$base/api/health" |
-  python3 -c '
+# Docker's forwarded socket can reset connections before Uvicorn starts.
+health_json=$(curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 "$base/api/health")
+python3 -c '
 import json
 import sys
 
@@ -13,7 +14,7 @@ health = json.load(sys.stdin)
 if health.get("status") != "ok" or health.get("revision") != sys.argv[1] or not health.get("movies"):
     raise SystemExit(f"Unexpected deployment health: {health}")
 print("API health, catalog and revision verified")
-' "$revision"
+' "$revision" <<< "$health_json"
 
 page=$(curl -fsS --max-time 5 "$base/")
 bundle_pattern='src="(/assets/[^"]+\.js)"'

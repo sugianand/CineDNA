@@ -263,11 +263,16 @@ def _intent_from(
     model_min_year = year(understanding.get("min_year"))
     model_max_year = year(understanding.get("max_year"))
 
-    exclude_themes = _unique_strings(model_excludes, explicit_excludes, limit=8)
+    # Model list limits must never crowd out deterministic user filters.
+    exclude_themes = _unique_strings(
+        explicit_excludes, model_excludes, limit=max(8, len(explicit_excludes)),
+    )
     excluded_theme_keys = _excluded_theme_keys(exclude_themes)
     include_themes = [
         preference
-        for preference in _unique_strings(include, explicit_includes, limit=10)
+        for preference in _unique_strings(
+            explicit_includes, include, limit=max(10, len(explicit_includes)),
+        )
         if _term_key(preference) not in excluded_theme_keys
     ]
     excluded_titles = list(explicit_intent.excluded_titles) if explicit_intent else []

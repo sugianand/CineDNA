@@ -7,7 +7,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.models import MovieDNA
+from app.models import MovieDNA, SearchIntent
 from app.services import ai_search
 
 
@@ -409,6 +409,23 @@ class AiSearchTests(unittest.TestCase):
             (intent.min_year, intent.max_year),
             (explicit.min_year, explicit.max_year),
         )
+
+    def test_model_theme_lists_cannot_crowd_out_explicit_hard_constraints(self):
+        explicit = SearchIntent(
+            target_dimensions={}, include_themes=["family friendly"], exclude_themes=["horror"],
+        )
+        understanding = {
+            **UNDERSTANDING,
+            "keywords": [f"model theme {i}" for i in range(10)],
+            "exclude_genres": [f"model exclusion {i}" for i in range(8)],
+        }
+
+        intent = ai_search._intent_from(understanding, explicit)
+
+        self.assertIn("family friendly", intent.include_themes)
+        self.assertIn("horror", intent.exclude_themes)
+        self.assertFalse(ai_search.matches_hard_constraints(_movie("Spooky", 2020, ("Family", "Horror")), intent))
+        self.assertFalse(ai_search.matches_hard_constraints(_movie("Quiet Drama", 2020, ("Drama",)), intent))
 
     def test_deterministic_genre_request_overrides_model_exclusion(self):
         understanding = {

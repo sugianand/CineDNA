@@ -521,6 +521,30 @@ if __name__ == "__main__":
 
 
 class LlmFallbackTests(unittest.TestCase):
+    def test_fallback_requests_share_one_timeout_budget(self):
+        from app.services import llm
+
+        unavailable = unittest.mock.MagicMock(status_code=429)
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "k", "GEMINI_MODEL": ""}), \
+             patch.object(llm, "monotonic", side_effect=[0.0, 0.0, 7.0, 12.0]), \
+             patch.object(llm, "_post", return_value=unavailable) as post:
+            self.assertIsNone(llm.generate_json("x", {"type": "OBJECT"}, timeout=12.0))
+
+        self.assertEqual([call.args[-1] for call in post.call_args_list], [12.0, 5.0])
+
+    def test_thinking_compatibility_retry_also_uses_remaining_time(self):
+        from app.services import llm
+
+        incompatible = unittest.mock.MagicMock(status_code=400, text="Unsupported thinking config")
+        ok = unittest.mock.MagicMock(status_code=200)
+        ok.json.return_value = {"candidates": [{"content": {"parts": [{"text": "{}"}]}}]}
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "k", "GEMINI_MODEL": ""}), \
+             patch.object(llm, "monotonic", side_effect=[0.0, 0.0, 9.0]), \
+             patch.object(llm, "_post", side_effect=[incompatible, ok]) as post:
+            self.assertEqual(llm.generate_json("x", {"type": "OBJECT"}), {})
+
+        self.assertEqual([call.args[-1] for call in post.call_args_list], [12.0, 3.0])
+
     def test_configured_default_model_is_not_retried_twice(self):
         from app.services import llm
 

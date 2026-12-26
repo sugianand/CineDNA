@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from time import monotonic
 from typing import Any
 
 import httpx
@@ -33,7 +34,11 @@ def generate_json(prompt: str, schema: dict, *, timeout: float = 12.0, temperatu
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         return None
+    deadline = monotonic() + timeout
     for model in _models():
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            break
         generation = {
             "temperature": temperature,
             "responseMimeType": "application/json",
@@ -46,10 +51,13 @@ def generate_json(prompt: str, schema: dict, *, timeout: float = 12.0, temperatu
             generation["thinkingConfig"] = {"thinkingLevel": "minimal"}
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": generation}
         try:
-            response = _post(model, key, body, timeout)
+            response = _post(model, key, body, remaining)
             if response.status_code == 400 and "thinking" in response.text.lower():
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    break
                 generation.pop("thinkingConfig", None)
-                response = _post(model, key, body, timeout)
+                response = _post(model, key, body, remaining)
             if response.status_code in (404, 429) or response.status_code >= 500:
                 log.warning("Gemini %s unavailable (%s); trying next model", model, response.status_code)
                 continue

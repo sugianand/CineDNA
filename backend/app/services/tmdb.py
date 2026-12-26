@@ -239,7 +239,7 @@ def _dimensions_for(genres: List[str], overview: str, rating: float) -> Dict[str
 
     for genre in genres:
         for trait, delta in boosts.get(genre, {}).items():
-            dimensions[trait] = _clamp(dimensions[trait] + delta)
+            dimensions[trait] += delta
 
     text_boosts = {
         "family": ("emotional_intensity", 12),
@@ -252,11 +252,12 @@ def _dimensions_for(genres: List[str], overview: str, rating: float) -> Dict[str
     }
     for word, (trait, delta) in text_boosts.items():
         if _contains_term(overview, word):
-            dimensions[trait] = _clamp(dimensions[trait] + delta)
+            dimensions[trait] += delta
     if any(_contains_term(overview, term) for term in SURVIVAL_TERMS):
-        dimensions["pacing"] = _clamp(dimensions["pacing"] + 10)
+        dimensions["pacing"] += 10
 
-    return dimensions
+    # Intermediate clipping would make the result depend on genre order.
+    return {trait: _clamp(value) for trait, value in dimensions.items()}
 
 
 def _themes_for(overview: str, genres: List[str]) -> List[str]:
@@ -474,7 +475,7 @@ def _from_tmdb(
 ) -> MovieDNA:
     genres = [
         GENRES[genre_id]
-        for genre_id in _genre_ids(item.get("genre_ids"))
+        for genre_id in dict.fromkeys(_genre_ids(item.get("genre_ids")))
         if genre_id in GENRES
     ]
     overview = _clean_title(item.get("overview")) or ""

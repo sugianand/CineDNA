@@ -20,6 +20,16 @@ from app.services.tmdb import (
 
 class TMDBProfileTests(unittest.TestCase):
 
+    def test_generated_dna_does_not_depend_on_genre_order_or_duplicates(self):
+        item = {"id": 42, "title": "Horror Comedy", "overview": "A strange evening."}
+        # Horror and thriller add darkness, comedy subtracts it. The total
+        # should be capped after all three contributions are counted.
+        original = _from_tmdb({**item, "genre_ids": [27, 53, 35]})
+        reordered = _from_tmdb({**item, "genre_ids": [35, 53, 27, 27]})
+        self.assertEqual(original.dimensions["darkness"], 100)
+        self.assertEqual(reordered.dimensions, original.dimensions)
+        self.assertEqual(reordered.genres.count("Horror"), 1)
+
     @patch("app.services.tmdb._tmdb_get")
     def test_lookup_movie_ignores_malformed_result_collections(self, get):
         for results in (42, {"unexpected": "mapping"}, "unexpected"):

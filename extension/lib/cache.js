@@ -1,4 +1,7 @@
-/** Keep answers in memory and in chrome.storage.session. Failures are never kept. */
+// The API can report a temporary upstream failure as a missing details record.
+export const isCacheableInfo = (result) => Boolean(result && result.available !== false && result.found !== false)
+
+/** Keep successful answers in memory and in chrome.storage.session. */
 export function createCache(storage) {
   const memory = new Map()
   return function cached(key, load) {
@@ -7,18 +10,17 @@ export function createCache(storage) {
       const value = (async () => {
         try {
           const stored = (await storage.get(storageKey))[storageKey]
-          if (stored) return stored
+          if (isCacheableInfo(stored)) return stored
         } catch {
           // An unreadable cache only costs a request.
         }
         const fresh = await load()
-        // A server without a TMDB token answers "unavailable": ask again next time.
-        if (fresh.available !== false) Promise.resolve(storage.set({ [storageKey]: fresh })).catch(() => {})
+        if (isCacheableInfo(fresh)) Promise.resolve(storage.set({ [storageKey]: fresh })).catch(() => {})
         return fresh
       })()
       memory.set(key, value)
       value.then(
-        (result) => { if (result.available === false) memory.delete(key) },
+        (result) => { if (!isCacheableInfo(result)) memory.delete(key) },
         () => memory.delete(key),
       )
     }

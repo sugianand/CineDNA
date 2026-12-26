@@ -1,6 +1,6 @@
 /** Expandable result details: where to stream, plus runtime, cast and trailer. */
 import { fetchDetails, fetchProviders } from './api.js'
-import { createCache } from './cache.js'
+import { createCache, isCacheableInfo } from './cache.js'
 import { REGION_LABEL, buildInfoUrl } from './details.js'
 import { element, movies } from './results.js'
 
@@ -89,8 +89,9 @@ export function createDisclosures(list, { singleOpen = false } = {}) {
   async function fill(section, { base, movie }, endpoint, fetcher, render, failure) {
     const url = buildInfoUrl(base, endpoint, movie)
     try {
-      section.replaceChildren(...render(await cached(url, () => fetcher(base, movie))))
-      return true
+      const result = await cached(url, () => fetcher(base, movie))
+      section.replaceChildren(...render(result))
+      return isCacheableInfo(result)
     } catch (error) {
       console.warn(`CineDNA ${endpoint} failed:`, error.message)
       section.replaceChildren(...(failure ? [note(failure)] : []))

@@ -107,3 +107,15 @@ test('the cache shares requests, persists answers and forgets failures', async (
   await cached('u', async () => ({ available: false }))
   assert.deepEqual(await cached('u', load), { n: 3 })
 })
+
+test('a missing details response does not hide a later successful lookup', async () => {
+  const data = { 'cache:old': { found: false } }
+  const storage = { get: async (key) => ({ [key]: data[key] }), set: async (items) => Object.assign(data, items) }
+  const cached = createCache(storage)
+  const recovered = { found: true, facts: '1h 40m' }
+
+  assert.deepEqual(await cached('new', async () => ({ found: false })), { found: false })
+  assert.equal(data['cache:new'], undefined)
+  assert.deepEqual(await cached('new', async () => recovered), recovered)
+  assert.deepEqual(await cached('old', async () => recovered), recovered)
+})

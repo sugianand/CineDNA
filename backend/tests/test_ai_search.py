@@ -27,6 +27,25 @@ UNDERSTANDING = {
 
 
 class AiSearchTests(unittest.TestCase):
+    def test_search_cache_distinguishes_us_pronoun_from_country(self):
+        def resolve_intent(query, _limit, catalog):
+            return ai_search.parse_search_intent(query, list(catalog)), []
+
+        cases = (
+            ("show us movies with plot twists", []),
+            ("show US movies with plot twists", ["USA"]),
+        )
+        self.addCleanup(ai_search._CACHE.clear)
+        for order in (cases, cases[::-1]):
+            ai_search._CACHE.clear()
+            with patch.object(ai_search, "_ai_search", side_effect=resolve_intent) as run:
+                for query, countries in order:
+                    intent, _ = ai_search.ai_search(query, 5, [])
+                    self.assertEqual(intent.preferred_countries, countries)
+                    replay, _ = ai_search.ai_search(query.replace(" movies", "   movies"), 5, [])
+                    self.assertEqual(replay.preferred_countries, countries)
+                self.assertEqual(run.call_count, 2)
+
     def _run(self, rerank_rows):
         responses = iter([UNDERSTANDING, rerank_rows])
         lookups = {"Ocean's Eleven": _movie("Ocean's Eleven", 2001), "Logan Lucky": _movie("Logan Lucky", 2017)}

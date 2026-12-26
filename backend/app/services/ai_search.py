@@ -426,7 +426,9 @@ _CACHE_SECONDS = 6 * 60 * 60
 
 def ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[tuple[SearchIntent, List[SearchResult]]]:
     """Cached wrapper: repeat searches (example chips, shared links) are instant."""
-    key = (" ".join(query.casefold().split()), limit)
+    # Capitalization can change the intent: "US movies" specifies a country,
+    # while "show us movies" makes no country request.
+    key = (" ".join(query.split()), limit)
     hit = _CACHE.get(key)
     if hit and time.monotonic() - hit[0] < _CACHE_SECONDS:
         _CACHE.move_to_end(key)

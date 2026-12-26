@@ -141,6 +141,17 @@ class TMDBProfileTests(unittest.TestCase):
         self.assertIsNone(resolve_tmdb_id("Dune", 2000))
 
     @patch("app.services.tmdb._tmdb_get")
+    def test_resolve_tmdb_id_checks_year_even_for_non_exact_titles(self, get):
+        get.return_value = {"results": [
+            {"id": 693134, "title": "Dune: Part Two", "release_date": "2024-02-27"},
+            {"id": 438631, "title": "Dune: Part One", "release_date": "2021-09-15"},
+            {"id": 42, "title": "Dune: Additional Footage"},
+        ]}
+
+        self.assertEqual(resolve_tmdb_id("Dune", 2021), "438631")
+        self.assertIsNone(resolve_tmdb_id("Dune", 1984))
+
+    @patch("app.services.tmdb._tmdb_get")
     def test_watch_providers_skip_malformed_upstream_entries(self, get):
         get.return_value = {
             "results": {

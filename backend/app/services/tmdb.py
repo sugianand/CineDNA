@@ -938,6 +938,14 @@ def resolve_tmdb_id(title: str, year: int | None = None) -> str | None:
             best = matching_year or unknown_year
             return _positive_tmdb_id(best.get("id")) if best else None
         return _positive_tmdb_id(matches[0].get("id"))
+
+    if year:
+        # A loose title match, unlike an exact alias, needs a confirmed year
+        # before it can provide details or streaming data for this release.
+        results = [
+            item for item in results
+            if _release_year(item.get("release_date")) == year
+        ]
     return _positive_tmdb_id(results[0].get("id")) if results else None
 
 

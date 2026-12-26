@@ -207,7 +207,10 @@ def mount_frontend(app: FastAPI, dist: Path) -> None:
 
     @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     async def front_page(request: Request):
-        page = await run_in_threadpool(rewritten, request.query_params)
+        # URLSearchParams.get on the client uses the first occurrence; Starlette's
+        # mapping uses the last. Match the client when generating crawler tags.
+        params = dict(reversed(request.query_params.multi_items()))
+        page = await run_in_threadpool(rewritten, params)
         if page is None:
             return await static.get_response(".", request.scope)
         return HTMLResponse(page, headers={"Cache-Control": "no-cache"})

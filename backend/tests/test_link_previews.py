@@ -76,6 +76,27 @@ class LinkPreviewTests(unittest.TestCase):
             {"q": ["slow rainy mystery"], "mode": ["vibe"]},
         )
 
+    def test_repeated_link_parameters_use_the_first_value_like_the_frontend(self):
+        cases = (
+            (
+                "/?q=Up&q=crime+thrillers&mode=title&mode=vibe",
+                "“Up” — CineDNA search",
+                {"q": ["Up"], "mode": ["title"]},
+            ),
+            (
+                "/?movie=Interstellar&movie=Coco",
+                "Interstellar (2014) — CineDNA",
+                {"movie": ["Interstellar"], "year": ["2014"]},
+            ),
+        )
+        for url, title, params in cases:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                tags = _Tags(response.text)
+                self.assertEqual(tags.meta["og:title"], title)
+                self.assertEqual(parse_qs(urlsplit(tags.meta["og:url"]).query), params)
+
     def test_query_is_escaped_everywhere(self):
         page, tags = self.get(q=ATTACK)
         self.assertNotIn("<script>alert", page)

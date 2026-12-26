@@ -16,6 +16,18 @@ class ProviderTests(unittest.TestCase):
         self.assertFalse(body["available"])
         self.assertEqual(body["providers"], [])
 
+    def test_provider_lookup_failure_is_not_an_empty_availability_result(self):
+        with patch("app.main.tmdb_is_configured", return_value=True), patch(
+            "app.services.tmdb._tmdb_get", side_effect=[None, {"results": {}}]
+        ):
+            failed = self.client.get("/api/providers", params={"source_id": "42"})
+            empty = self.client.get("/api/providers", params={"source_id": "42"})
+
+        self.assertEqual(failed.status_code, 503)
+        self.assertEqual(empty.status_code, 200)
+        self.assertTrue(empty.json()["available"])
+        self.assertEqual(empty.json()["providers"], [])
+
     def test_resolves_title_and_returns_providers(self):
         payload = {"region": "US", "link": "https://x", "providers": [{"name": "Max", "kind": "stream", "logo_url": None}]}
         with patch("app.main.tmdb_is_configured", return_value=True), \

@@ -239,7 +239,10 @@ def watch_providers(
         movie_id = resolve_tmdb_id(title.strip(), year)
     if movie_id is None:
         return {"region": region, "link": None, "providers": [], "available": True}
-    return {**get_watch_providers(movie_id, region), "available": True}
+    providers = get_watch_providers(movie_id, region)
+    if providers is None:
+        raise HTTPException(status_code=503, detail="Streaming data is temporarily unavailable")
+    return {**providers, "available": True}
 
 
 @app.post("/api/search", response_model=SearchResponse)

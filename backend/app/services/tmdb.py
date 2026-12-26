@@ -940,8 +940,8 @@ def resolve_tmdb_id(title: str, year: int | None = None) -> str | None:
     return _positive_tmdb_id(results[0].get("id")) if results else None
 
 
-def get_watch_providers(movie_id: str, region: str = "US") -> dict:
-    """Where a movie can be streamed, rented or bought (JustWatch data via TMDB)."""
+def get_watch_providers(movie_id: str, region: str = "US") -> dict | None:
+    """Return JustWatch listings via TMDB, or None when the lookup fails."""
     empty = {"region": region, "link": None, "providers": []}
     canonical_id = normalize_tmdb_id(movie_id)
     if canonical_id is None or not re.fullmatch(r"[A-Z]{2}", region):
@@ -949,10 +949,10 @@ def get_watch_providers(movie_id: str, region: str = "US") -> dict:
     data = _tmdb_get(f"/movie/{canonical_id}/watch/providers")
     results = (data or {}).get("results")
     if not isinstance(results, dict):
-        return empty
-    info = results.get(region)
+        return None
+    info = results.get(region, {})
     if not isinstance(info, dict):
-        return empty
+        return None
     seen: set[str] = set()
     providers = []
     for key, kind in _PROVIDER_KINDS:

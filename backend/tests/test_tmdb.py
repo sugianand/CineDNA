@@ -208,18 +208,16 @@ class TMDBProfileTests(unittest.TestCase):
 
     @patch("app.services.tmdb._tmdb_get")
     def test_watch_providers_require_mapping_results_and_safe_link(self, get):
-        for payload in (
-            {"results": ["invalid"]},
-            {"results": {"US": ["invalid"]}},
-            {"results": {"US": {"link": "javascript:alert(1)"}}},
-        ):
+        for payload in ({"results": ["invalid"]}, {"results": {"US": ["invalid"]}}):
             with self.subTest(payload=payload):
                 get.return_value = payload
+                self.assertIsNone(get_watch_providers("42", "US"))
 
-                self.assertEqual(
-                    get_watch_providers("42", "US"),
-                    {"region": "US", "link": None, "providers": []},
-                )
+        get.return_value = {"results": {"US": {"link": "javascript:alert(1)"}}}
+        self.assertEqual(
+            get_watch_providers("42", "US"),
+            {"region": "US", "link": None, "providers": []},
+        )
 
     @patch("app.services.tmdb._tmdb_get")
     def test_watch_providers_only_expose_official_tmdb_links(self, get):

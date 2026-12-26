@@ -775,8 +775,9 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
         keyword_id = _keyword_id(theme)
         if keyword_id:
             keyword_ids[theme] = keyword_id
-    if keyword_ids:
-        params["with_keywords"] = "|".join(keyword_ids.values())
+    distinct_keyword_ids = list(dict.fromkeys(keyword_ids.values()))
+    if distinct_keyword_ids:
+        params["with_keywords"] = "|".join(distinct_keyword_ids)
     if not intent.prefer_recent:
         # Popularity alone surfaces brand-new, barely rated releases. Require
         # a real audience so vibe results are films people actually rate well.
@@ -821,10 +822,15 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
         except (TypeError, ValueError):
             continue
         if keyword_ids:
-            # TMDB matched these via keyword tags the overview may not mention;
-            # record them so ranking treats the movie as on-topic.
+            # One filter ID proves the keyword matched. OR discovery does not
+            # reveal which ID matched, so only credit themes evidenced by text.
+            confirmed_themes = [
+                theme for theme in keyword_ids
+                if len(distinct_keyword_ids) == 1
+                or _contains_term(movie.summary.casefold(), theme.casefold())
+            ]
             movie = movie.model_copy(update={
-                "themes": list(dict.fromkeys([*movie.themes, *keyword_ids]))
+                "themes": list(dict.fromkeys([*movie.themes, *confirmed_themes]))
             })
         if matches_year_range(movie, intent):
             movies.append(movie)

@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from app.models import SearchIntent
 from app.services import tmdb
+from app.services.scoring import score_movie
 
 
 class KeywordDiscoveryTests(unittest.TestCase):
@@ -56,6 +57,23 @@ class KeywordDiscoveryTests(unittest.TestCase):
         self.assertEqual(params["with_keywords"], "10051")
         self.assertGreaterEqual(params["vote_count.gte"], 100)
         self.assertIn("heist", movies[0].themes)
+
+    def test_or_keyword_discovery_does_not_credit_unconfirmed_themes(self):
+        response = MagicMock()
+        response.json.return_value = {"results": [{
+            "id": 161, "title": "Ocean's Eleven", "release_date": "2001-12-07",
+            "genre_ids": [80], "overview": "A crew stages a casino heist.",
+        }]}
+        intent = SearchIntent(target_dimensions={}, include_themes=["heist", "time travel"])
+        with patch.dict(os.environ, {"TMDB_READ_TOKEN": "t"}), \
+             patch.object(tmdb, "_keyword_id", side_effect=["10051", "4379"]), \
+             patch.object(tmdb.httpx, "get", return_value=response) as get:
+            movie, = tmdb.discover_tmdb_movies(intent)
+
+        self.assertEqual(get.call_args.kwargs["params"]["with_keywords"], "10051|4379")
+        self.assertIn("heist", movie.themes)
+        self.assertNotIn("time travel", movie.themes)
+        self.assertEqual(score_movie(movie, intent), 50.0)
 
 
 if __name__ == "__main__":

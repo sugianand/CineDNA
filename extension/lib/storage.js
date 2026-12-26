@@ -24,21 +24,26 @@ export function saveLastSearch(lastSearch) {
 }
 
 /** Ask the side panel of one window to run (or, with restore, show) a search. */
-export function setPendingQuery(query, { windowId, restore = false } = {}) {
-  const pendingQuery = { query, windowId: windowId ?? null, restore, at: Date.now() }
-  return chrome.storage.session.set({ pendingQuery })
+export const pendingQueryKey = (windowId) => `pendingQuery:${windowId}`
+
+export async function setPendingQuery(query, { windowId, restore = false } = {}) {
+  if (!Number.isInteger(windowId) || windowId < 0) return
+  const pendingQuery = { query, windowId, restore, at: Date.now() }
+  await chrome.storage.session.set({ [pendingQueryKey(windowId)]: pendingQuery })
 }
 
 export function isPendingFor(pending, windowId, now = Date.now()) {
   if (!pending || typeof pending.query !== 'string') return false
   if (now - pending.at > PENDING_TTL_MS) return false
-  return pending.windowId == null || windowId == null || pending.windowId === windowId
+  return pending.windowId === windowId
 }
 
 /** Read and remove the pending search meant for this window, if there is one. */
 export async function takePendingQuery(windowId) {
-  const { pendingQuery } = await chrome.storage.session.get('pendingQuery')
+  if (!Number.isInteger(windowId) || windowId < 0) return null
+  const key = pendingQueryKey(windowId)
+  const { [key]: pendingQuery } = await chrome.storage.session.get(key)
   if (!isPendingFor(pendingQuery, windowId)) return null
-  await chrome.storage.session.remove('pendingQuery')
+  await chrome.storage.session.remove(key)
   return pendingQuery
 }

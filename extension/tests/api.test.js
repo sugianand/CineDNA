@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ApiError, fetchTrending, searchMovies } from '../lib/api.js'
-import { PENDING_TTL_MS, isPendingFor } from '../lib/storage.js'
+import { PENDING_TTL_MS, isPendingFor, setPendingQuery, takePendingQuery } from '../lib/storage.js'
 
 const respond = (body, status = 200) => async () => new Response(JSON.stringify(body), { status })
 
@@ -53,4 +53,26 @@ test('pending searches are per window and expire', () => {
   assert.equal(isPendingFor(pending, 2, 2000), false)
   assert.equal(isPendingFor(pending, 1, 1001 + PENDING_TTL_MS), false)
   assert.equal(isPendingFor(undefined, 1), false)
+})
+
+test('two windows can hand off searches before either panel consumes them', async (t) => {
+  const data = {}
+  const session = {
+    set: async (items) => Object.assign(data, items),
+    get: async (key) => ({ [key]: data[key] }),
+    remove: async (key) => { delete data[key] },
+  }
+  t.mock.method(Date, 'now', () => 1000)
+  globalThis.chrome = { storage: { session } }
+  t.after(() => { delete globalThis.chrome })
+
+  await setPendingQuery('movies like Dune', { windowId: 1 })
+  await setPendingQuery('cozy mysteries', { windowId: 2, restore: true })
+  assert.deepEqual(await takePendingQuery(1), {
+    query: 'movies like Dune', windowId: 1, restore: false, at: 1000,
+  })
+  assert.deepEqual(await takePendingQuery(2), {
+    query: 'cozy mysteries', windowId: 2, restore: true, at: 1000,
+  })
+  assert.equal(await takePendingQuery(1), null)
 })

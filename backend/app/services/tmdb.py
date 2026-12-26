@@ -684,6 +684,8 @@ def search_local_movies(
             if candidate
             for variant in _normalized_title_variants(candidate)
         ]
+        if not normalized_candidates:
+            continue
         best_similarity = max(
             SequenceMatcher(None, normalized_query, candidate).ratio()
             for candidate in normalized_candidates

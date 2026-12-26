@@ -741,6 +741,15 @@ class TMDBProfileTests(unittest.TestCase):
 
     @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
     @patch("app.services.tmdb.httpx.get")
+    def test_title_search_skips_punctuation_only_results_without_losing_matches(self, get):
+        get.return_value.json.return_value = {"results": [
+            {"id": 7, "title": "!!!", "original_title": "…"},
+            {"id": 8, "title": "Coco", "release_date": "2017-10-27"},
+        ]}
+        self.assertEqual([movie.title for movie in search_tmdb_movies("Coco")], ["Coco"])
+
+    @patch.dict(os.environ, {"TMDB_READ_TOKEN": "test-token"})
+    @patch("app.services.tmdb.httpx.get")
     def test_title_search_skips_irrelevant_results_before_applying_limit(self, get):
         response = Mock()
         response.raise_for_status.return_value = None

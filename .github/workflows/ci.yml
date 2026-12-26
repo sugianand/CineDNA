@@ -59,6 +59,50 @@ jobs:
       - name: Build production frontend
         run: npm run build
 
+  extension:
+    name: Chrome extension checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run extension tests
+        run: npm test
+      - name: Build and validate the store ZIP
+        run: |
+          bash package.sh
+          python3 - <<'PY'
+          import json
+          from zipfile import ZipFile
+
+          with ZipFile("dist/cinedna-extension.zip") as archive:
+              if (bad_file := archive.testzip()) is not None:
+                  raise SystemExit(f"Corrupt ZIP entry: {bad_file}")
+              manifest = json.loads(archive.read("manifest.json"))
+              entry_points = [
+                  manifest["background"]["service_worker"],
+                  manifest["action"]["default_popup"],
+                  manifest["side_panel"]["default_path"],
+                  manifest["options_ui"]["page"],
+                  *manifest["icons"].values(),
+                  *manifest["action"]["default_icon"].values(),
+              ]
+              for script in manifest["content_scripts"]:
+                  entry_points.extend(script.get("js", []))
+                  entry_points.extend(script.get("css", []))
+              missing = set(entry_points) - set(archive.namelist())
+              if missing:
+                  raise SystemExit(f"Missing manifest entry points: {sorted(missing)}")
+              if any("localhost" in host for host in manifest["host_permissions"]):
+                  raise SystemExit("Store ZIP still includes localhost permissions")
+          PY
+
   docker:
     name: Deployment image build
     runs-on: ubuntu-latest

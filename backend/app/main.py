@@ -24,6 +24,7 @@ from app.services.tmdb import (
     with_tmdb_artwork,
     get_watch_providers,
     resolve_tmdb_id,
+    resolve_local_movie_profile,
     discover_tmdb_movies,
     get_tmdb_movie,
     has_exact_local_title,
@@ -163,17 +164,9 @@ def get_movie_profile(
         # unavailable.
         raise HTTPException(status_code=404, detail="Movie profile not found")
 
-    # Titles are not stable identities on their own: remakes commonly reuse
-    # the exact display title. New profile links include a release year, while
-    # older title-only links keep their previous best-match behaviour.
-    local_catalog = (
-        [movie for movie in MOVIES if movie.year == year]
-        if year is not None
-        else MOVIES
-    )
-    local_matches = search_local_movies(title, local_catalog, limit=1)
-    if local_matches:
-        return local_matches[0]
+    movie = resolve_local_movie_profile(title, MOVIES, year)
+    if movie is not None:
+        return movie
     # A CineDNA link identifies the bundled catalog just as a TMDB link
     # identifies one external record. Do not silently replace a removed,
     # renamed, or misspelled local profile with a different external movie.

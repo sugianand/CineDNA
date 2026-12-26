@@ -122,6 +122,7 @@ class LinkPreviewTests(unittest.TestCase):
             {"movie": "x" * 201},
             {"movie": "Coco", "source": "elsewhere"},
             {"movie": "Coco", "year": "soon"},
+            {"movie": "Interstella", "year": "2014"},
             {"movie": "Coco", "source": "tmdb", "source_id": "1/../2"},
         ):
             with self.subTest(params=params):

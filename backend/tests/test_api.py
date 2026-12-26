@@ -71,6 +71,18 @@ class CineDNAAPITests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()["title"], expected_title)
 
+    def test_year_qualified_movie_profile_requires_an_exact_title_or_alias(self):
+        wrong = self.client.get(
+            "/api/movie", params={"title": "Interstella", "year": 2014},
+        )
+        self.assertEqual(wrong.status_code, 404)
+
+        exact = self.client.get(
+            "/api/movie", params={"title": "Amelie", "year": 2001},
+        )
+        self.assertEqual(exact.status_code, 200)
+        self.assertEqual(exact.json()["title"], "Amélie")
+
     @patch("app.main.get_tmdb_movie")
     def test_movie_profile_resolves_external_id(self, get_movie):
         get_movie.return_value = MovieDNA(

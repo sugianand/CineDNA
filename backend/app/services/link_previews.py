@@ -98,11 +98,9 @@ def _movie_preview(params) -> dict | None:
         year = _year(raw_year)
         if raw_year is not None and year is None:
             return None
-        catalog = [m for m in MOVIES if m.year == year] if year else MOVIES
-        matches = tmdb.search_local_movies(title, catalog, limit=1)
-        if not matches:
+        movie = tmdb.resolve_local_movie_profile(title, MOVIES, year)
+        if movie is None:
             return None
-        movie = matches[0]
         link = {"movie": movie.title, "year": movie.year}
         poster = movie.poster_url
         if not poster:

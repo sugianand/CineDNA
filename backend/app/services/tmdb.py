@@ -703,6 +703,19 @@ def search_local_movies(
     return [movie for movie, _score, _exact in matches[:limit]]
 
 
+def resolve_local_movie_profile(
+    title: str, movies: Sequence[MovieDNA], year: int | None = None,
+) -> MovieDNA | None:
+    """Resolve a year-qualified identity, or a legacy title-only link."""
+    if year is not None:
+        return next(
+            (movie for movie in movies if movie.year == year and matches_full_title(title, movie)),
+            None,
+        )
+    matches = search_local_movies(title, movies, limit=1)
+    return matches[0] if matches else None
+
+
 def title_match_score(query: str, movie: MovieDNA) -> float:
     normalized_query = _normalize_title(query)
     candidates = [movie.title, movie.original_title or ""]

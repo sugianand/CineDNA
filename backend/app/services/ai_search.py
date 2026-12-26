@@ -285,7 +285,7 @@ def _intent_from(
             max_year = None
         elif explicit_max_year is not None and explicit_min_year is None:
             min_year = None
-        else:
+        elif explicit_min_year is None and explicit_max_year is None:
             min_year = max_year = None
 
     summary = understanding.get("summary")
@@ -463,10 +463,17 @@ def fast_results(understanding: dict, intent: SearchIntent, limit: int) -> Optio
 
 
 def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[tuple[SearchIntent, List[SearchResult]]]:
+    explicit_intent = parse_search_intent(query, list(catalog))
+    if (
+        explicit_intent.min_year is not None
+        and explicit_intent.max_year is not None
+        and explicit_intent.min_year > explicit_intent.max_year
+    ):
+        # Let the deterministic path report these unsatisfiable filters.
+        return None
     understanding = understand(query)
     if not understanding:
         return None
-    explicit_intent = parse_search_intent(query, list(catalog))
     intent = _intent_from(understanding, explicit_intent)
 
     quick = fast_results(understanding, intent, limit)

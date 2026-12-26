@@ -359,6 +359,16 @@ class AiSearchTests(unittest.TestCase):
 
         self.assertEqual((intent.min_year, intent.max_year), (None, None))
 
+    def test_impossible_explicit_year_range_never_calls_the_model(self):
+        query = "comedies after 2020 and before 2000"
+        explicit = ai_search.parse_search_intent(query, [])
+        intent = ai_search._intent_from(UNDERSTANDING, explicit)
+        self.assertEqual((intent.min_year, intent.max_year), (2021, 1999))
+
+        with patch("app.services.ai_search.understand") as understand:
+            self.assertIsNone(ai_search._ai_search(query, 5, []))
+        understand.assert_not_called()
+
     def test_ai_search_preserves_deterministic_exclusions(self):
         understanding = {
             **UNDERSTANDING,

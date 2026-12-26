@@ -656,3 +656,26 @@ class FastPathTests(unittest.TestCase):
     def test_drops_low_fit_picks_then_falls_back(self):
         _, calls = self._run(self._understanding(12, fit=40))
         self.assertEqual(len(calls), 2)
+
+    def test_fast_path_uses_the_score_and_reason_for_each_remake(self):
+        understanding = self._understanding(8)
+        understanding["suggestions"][:2] = [
+            {"title": "Suspiria", "year": 1977, "fit": 96, "why": "Vivid classic."},
+            {"title": "Suspiria", "year": 2018, "fit": 91, "why": "Brooding remake."},
+        ]
+
+        result, calls = self._run(understanding)
+        self.assertEqual(len(calls), 1)
+        _, rows = result
+        self.assertEqual(
+            [(row.movie.year, row.score, row.why) for row in rows[:2]],
+            [(1977, 96, "Vivid classic."), (2018, 91, "Brooding remake.")],
+        )
+
+    def test_fast_path_keeps_suggestions_with_non_latin_titles(self):
+        understanding = self._understanding(8)
+        understanding["suggestions"][0]["title"] = "東京物語"
+
+        result, calls = self._run(understanding)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result[1][0].movie.title, "東京物語")

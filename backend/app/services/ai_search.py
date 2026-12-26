@@ -158,30 +158,40 @@ def _excluded_theme_keys(preferences: Sequence[str]) -> set[str]:
     return keys
 
 
+def _suggestion_identity(item: object) -> tuple[str, int | None] | None:
+    if not isinstance(item, dict):
+        return None
+    title = item.get("title")
+    if not isinstance(title, str) or not (title := title.strip()[:200]):
+        return None
+    raw_year = item.get("year")
+    year = (
+        raw_year
+        if isinstance(raw_year, int)
+        and not isinstance(raw_year, bool)
+        and 1870 <= raw_year <= 2100
+        else None
+    )
+    return title, year
+
+
+def _suggestion_key(title: str, year: int | None) -> tuple[str, int | None]:
+    return tmdb._normalize_title(title), year
+
+
 def _model_suggestions(value: object, limit: int = 20) -> List[tuple[str, int | None]]:
     """Normalize usable, distinct title suggestions from untrusted model output."""
     suggestions: List[tuple[str, int | None]] = []
     seen = set()
     for item in _model_items(value):
-        if not isinstance(item, dict):
+        identity = _suggestion_identity(item)
+        if identity is None:
             continue
-        title = item.get("title")
-        if not isinstance(title, str) or not (title := title.strip()):
-            continue
-        title = title[:200]
-        raw_year = item.get("year")
-        year = (
-            raw_year
-            if isinstance(raw_year, int)
-            and not isinstance(raw_year, bool)
-            and 1870 <= raw_year <= 2100
-            else None
-        )
-        key = (_term_key(title), year)
+        key = _suggestion_key(*identity)
         if not key[0] or key in seen:
             continue
         seen.add(key)
-        suggestions.append((title, year))
+        suggestions.append(identity)
         if len(suggestions) >= limit:
             break
     return suggestions
@@ -424,16 +434,16 @@ def ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[t
     return result
 
 
-def _suggestion_notes(value: object) -> Dict[str, tuple[int, str]]:
-    """Map each suggested title to the model's own (fit, why) for it."""
-    notes: Dict[str, tuple[int, str]] = {}
+def _suggestion_notes(value: object) -> Dict[tuple[str, int | None], tuple[int, str]]:
+    """Map each suggested release to the model's own (fit, why) for it."""
+    notes: Dict[tuple[str, int | None], tuple[int, str]] = {}
     for item in _model_items(value):
-        if not isinstance(item, dict) or not isinstance(item.get("title"), str):
+        if not isinstance(item, dict) or (identity := _suggestion_identity(item)) is None:
             continue
         fit, why = item.get("fit"), item.get("why")
         if not _is_score(fit) or not isinstance(why, str) or not why.strip():
             continue
-        notes.setdefault(tmdb._normalize_title(item["title"].strip()[:200]), (max(0, min(100, int(fit))), why.strip()[:200]))
+        notes.setdefault(_suggestion_key(*identity), (max(0, min(100, int(fit))), why.strip()[:200]))
     return notes
 
 
@@ -441,17 +451,17 @@ def fast_results(understanding: dict, intent: SearchIntent, limit: int) -> Optio
     """One-call path: trust the model's own scored picks once TMDB confirms
     them, skipping discovery and the second (rerank) model call."""
     notes = _suggestion_notes(understanding.get("suggestions"))
-    suggestions = [s for s in _model_suggestions(understanding.get("suggestions")) if tmdb._normalize_title(s[0]) in notes]
+    suggestions = [s for s in _model_suggestions(understanding.get("suggestions")) if _suggestion_key(*s) in notes]
     if len(suggestions) < FAST_PATH_MIN:
         return None
     with ThreadPoolExecutor(max_workers=10) as pool:
         found = list(pool.map(_lookup_suggestion, suggestions))
     rows: List[tuple[MovieDNA, int, str]] = []
     seen = set()
-    for (title, _), movie in zip(suggestions, found):
+    for suggestion, movie in zip(suggestions, found):
         if movie is None or _key(movie) in seen or not matches_hard_constraints(movie, intent):
             continue
-        fit, why = notes[tmdb._normalize_title(title)]
+        fit, why = notes[_suggestion_key(*suggestion)]
         if fit < MIN_FIT:
             continue
         seen.add(_key(movie))

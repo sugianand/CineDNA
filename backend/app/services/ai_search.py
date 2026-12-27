@@ -17,7 +17,7 @@ import re
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
 from app.dimensions import MOVIE_DNA_DIMENSIONS
 from app.models import MovieDNA, SearchIntent, SearchResult
@@ -136,11 +136,13 @@ def _model_items(value: object) -> list[object]:
     return value if isinstance(value, list) else [value]
 
 
-def _unique_strings(*groups: Sequence[str], limit: int) -> List[str]:
+def _unique_strings(
+    *groups: Sequence[str], limit: int, normalize: Callable[[str], str] = _term_key,
+) -> List[str]:
     values: List[str] = []
     seen = set()
     for value in (item for group in groups for item in group):
-        normalized = _term_key(value)
+        normalized = normalize(value)
         if normalized and normalized not in seen:
             seen.add(normalized)
             values.append(value.strip())
@@ -277,15 +279,17 @@ def _intent_from(
     ]
     excluded_titles = list(explicit_intent.excluded_titles) if explicit_intent else []
     excluded_title_keys = {tmdb._normalize_title(title) for title in excluded_titles}
-    reference_titles = [
-        title
-        for title in _unique_strings(
-            model_references,
-            explicit_intent.reference_titles if explicit_intent else [],
-            limit=6,
-        )
+    explicit_references = explicit_intent.reference_titles if explicit_intent else []
+    # The viewer's references must survive model list limits and retain
+    # non-Latin characters so the ranker can exclude those exact titles.
+    reference_candidates = [
+        title for title in [*explicit_references, *model_references]
         if tmdb._normalize_title(title) not in excluded_title_keys
     ]
+    reference_titles = _unique_strings(
+        reference_candidates, limit=max(6, len(explicit_references)),
+        normalize=tmdb._normalize_title,
+    )
 
     explicit_min_year = explicit_intent.min_year if explicit_intent else None
     explicit_max_year = explicit_intent.max_year if explicit_intent else None

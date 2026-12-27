@@ -446,6 +446,23 @@ class AiSearchTests(unittest.TestCase):
         self.assertFalse(ai_search.matches_hard_constraints(_movie("Spooky", 2020, ("Family", "Horror")), intent))
         self.assertFalse(ai_search.matches_hard_constraints(_movie("Quiet Drama", 2020, ("Drama",)), intent))
 
+    def test_explicit_reference_titles_survive_model_limits_and_unicode(self):
+        understanding = {
+            **UNDERSTANDING,
+            "mentioned_movies": [f"Model Title {i}" for i in range(6)],
+        }
+        for title in ("Interstellar", "東京物語"):
+            with self.subTest(title=title):
+                movie = _movie(title, 2014)
+                explicit = ai_search.parse_search_intent(f"movies like {title}", [movie])
+                self.assertEqual(explicit.reference_titles, [title])
+
+                intent = ai_search._intent_from(understanding, explicit)
+
+                self.assertEqual(intent.reference_titles[0], title)
+                self.assertEqual(len(intent.reference_titles), 6)
+                self.assertFalse(ai_search.matches_hard_constraints(movie, intent))
+
     def test_deterministic_genre_request_overrides_model_exclusion(self):
         understanding = {
             **UNDERSTANDING,

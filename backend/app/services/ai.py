@@ -1941,9 +1941,9 @@ def build_match_reason(movie: MovieDNA, intent: SearchIntent) -> str:
 
     if intent.target_dimensions:
         closest = sorted(
-            intent.target_dimensions,
+            (name for name in intent.target_dimensions if name in movie.dimensions),
             key=lambda name: abs(
-                movie.dimensions.get(name, 50) - intent.target_dimensions[name]
+                movie.dimensions[name] - intent.target_dimensions[name]
             ),
         )[:2]
         if closest:

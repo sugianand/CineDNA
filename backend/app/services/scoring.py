@@ -71,12 +71,14 @@ def _dimension_similarity(movie: MovieDNA, target: Dict[str, int], directional: 
 
     weighted_error = 0.0
     total_weight = 0.0
+    matched_weight = 0.0
 
     for name, desired in target.items():
+        weight = DIMENSION_WEIGHTS.get(name, 1.0)
+        total_weight += weight
         if name not in movie.dimensions:
             continue
 
-        weight = DIMENSION_WEIGHTS.get(name, 1.0)
         actual = movie.dimensions[name]
         gap = actual - desired
         if directional and desired >= 60 and gap > 0:
@@ -84,14 +86,15 @@ def _dimension_similarity(movie: MovieDNA, target: Dict[str, int], directional: 
         elif directional and desired <= 40 and gap < 0:
             gap = 0
         weighted_error += weight * (gap / 100.0) ** 2
-        total_weight += weight
+        matched_weight += weight
 
-    if total_weight == 0:
+    if matched_weight == 0:
         return 0.0
 
-    rmse = sqrt(weighted_error / total_weight)
+    rmse = sqrt(weighted_error / matched_weight)
     # Scale so a 40-point average miss already counts as a poor fit.
-    return max(0.0, 1.0 - rmse * 2.5)
+    # Credit only the requested weight supported by the profile's metadata.
+    return max(0.0, 1.0 - rmse * 2.5) * (matched_weight / total_weight)
 
 
 def _theme_similarity(movie: MovieDNA, intent: SearchIntent) -> float:

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.models import MovieDNA, SearchIntent
+from app.services.ai import build_match_reason
 from app.services.scoring import rank_movies
 
 
@@ -70,6 +71,30 @@ class RankingQualityTests(unittest.TestCase):
             {movie.title for movie, _score in ranked},
             {"Action Only", "Comedy Only"},
         )
+
+    def test_missing_traits_do_not_win_or_appear_in_match_reasons(self):
+        partial = MovieDNA(
+            title="Partial Profile", year=2020, country="USA", genres=["Drama"],
+            themes=[], dimensions={"darkness": 85}, summary="A test movie.",
+        )
+        complete = partial.model_copy(update={
+            "title": "Complete Profile", "dimensions": {"darkness": 82, "mystery": 70},
+        })
+        missing = partial.model_copy(update={"title": "Missing Profile", "dimensions": {}})
+        intent = SearchIntent(
+            target_dimensions={"darkness": 85, "mystery": 75},
+            reference_titles=["Reference Movie"],
+        )
+
+        ranked = rank_movies([partial, complete, missing], intent)
+
+        self.assertEqual([movie.title for movie, _ in ranked], [
+            "Complete Profile", "Partial Profile", "Missing Profile",
+        ])
+        self.assertEqual(ranked[-1][1], 0.0)
+        self.assertIn("darkness", build_match_reason(partial, intent))
+        self.assertNotIn("mystery", build_match_reason(partial, intent))
+        self.assertNotIn("strong fit", build_match_reason(missing, intent))
 
 
 if __name__ == "__main__":

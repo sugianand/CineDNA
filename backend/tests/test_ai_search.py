@@ -732,3 +732,32 @@ class FastPathTests(unittest.TestCase):
         result, calls = self._run(understanding)
         self.assertEqual(len(calls), 1)
         self.assertEqual(result[1][0].movie.title, "東京物語")
+
+    def test_fast_path_uses_only_confirmed_preferred_countries(self):
+        understanding = self._understanding(8)
+        intent = SearchIntent(target_dimensions={}, preferred_countries=["France"])
+
+        def lookup(title, year):
+            country = "France" if title in {"Movie 6", "Movie 7"} else "USA"
+            return _movie(title, year).model_copy(update={"country": country})
+
+        with patch("app.services.tmdb.lookup_movie", side_effect=lookup):
+            rows = ai_search.fast_results(understanding, intent, 2)
+            self.assertIsNone(ai_search.fast_results(understanding, intent, 3))
+
+        self.assertEqual([movie.title for movie, _, _ in rows], ["Movie 6", "Movie 7"])
+
+    def test_country_search_uses_discovery_when_model_picks_miss_the_country(self):
+        understanding = self._understanding(8)
+        selected = _movie("French Discovery", 2020).model_copy(update={"country": "France"})
+        with patch.object(ai_search, "understand", return_value=understanding), \
+             patch("app.services.tmdb.lookup_movie", side_effect=_movie), \
+             patch("app.services.tmdb.discover_tmdb_movies", return_value=[selected]) as discover, \
+             patch.object(ai_search, "rerank", return_value={0: (95, "French drama.")}) as rerank, \
+             patch("app.services.tmdb.with_tmdb_artwork", side_effect=list):
+            intent, results = ai_search._ai_search("French movies", 5, [])
+
+        discover.assert_called_once()
+        rerank.assert_called_once_with("French movies", [selected])
+        self.assertEqual(intent.preferred_countries, ["France"])
+        self.assertEqual([row.movie for row in results], [selected])

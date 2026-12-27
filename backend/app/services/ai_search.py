@@ -364,16 +364,22 @@ def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA
 
     rule_ranked = [movie for movie, _ in rank_movies(list(catalog), intent, 8)]
 
+    eligible = [
+        movie for movie in [*looked_up, *discovered, *rule_ranked]
+        if movie is not None and matches_hard_constraints(movie, intent)
+    ]
+    preferred = {country.casefold() for country in intent.preferred_countries}
+    confirmed = [movie for movie in eligible if movie.country.casefold() in preferred]
+    # With confirmed matches available, don't let stronger model scores from
+    # other countries displace them. Keep the fallback when origin is unconfirmed.
+    eligible = confirmed or eligible
+
     pool_movies: List[MovieDNA] = []
     seen = set()
     # Order matters only for ties: AI suggestions first, then discovery.
-    for movie in [*[m for m in looked_up if m], *discovered, *rule_ranked]:
+    for movie in eligible:
         key = _key(movie)
         if key in seen:
-            continue
-        # Apply every explicit hard constraint before reranking so the model
-        # cannot restore a suggestion that the viewer ruled out.
-        if not matches_hard_constraints(movie, intent):
             continue
         seen.add(key)
         pool_movies.append(movie)
@@ -469,8 +475,13 @@ def fast_results(understanding: dict, intent: SearchIntent, limit: int) -> Optio
         found = list(pool.map(_lookup_suggestion, suggestions))
     rows: List[tuple[MovieDNA, int, str]] = []
     seen = set()
+    preferred = {country.casefold() for country in intent.preferred_countries}
     for suggestion, movie in zip(suggestions, found):
         if movie is None or _key(movie) in seen or not matches_hard_constraints(movie, intent):
+            continue
+        # Let discovery try the requested origin if the quick picks cannot
+        # supply enough confirmed matches instead of padding with other countries.
+        if preferred and movie.country.casefold() not in preferred:
             continue
         fit, why = notes[_suggestion_key(*suggestion)]
         if fit < MIN_FIT:

@@ -1264,6 +1264,9 @@ def trending_movies(limit: int = 12) -> List[MovieDNA]:
 
 def _lookup_movie_uncached(title: str, year: int | None = None) -> MovieDNA | None:
     """Find one specific movie on TMDB by title (and year) as a CineDNA profile."""
+    wanted = _normalize_title(title)
+    if not wanted:
+        return None
     params = {"query": title, "include_adult": "false", "language": "en-US"}
     if year:
         params["year"] = year
@@ -1274,8 +1277,12 @@ def _lookup_movie_uncached(title: str, year: int | None = None) -> MovieDNA | No
     ]
     if not results and year:
         fallback = lookup_movie(title, None)
-        return fallback if fallback and fallback.year in {0, year} else None
-    wanted = _normalize_title(title)
+        if fallback and (
+            fallback.year == year
+            or (fallback.year == 0 and matches_full_title(title, fallback))
+        ):
+            return fallback
+        return None
     exact = [
         r for r in results
         if wanted in {_normalize_title(str(r.get("title") or "")), _normalize_title(str(r.get("original_title") or ""))}
@@ -1292,12 +1299,26 @@ def _lookup_movie_uncached(title: str, year: int | None = None) -> MovieDNA | No
         exact = matching_year or unknown_year
         if not exact:
             return None
-    for item in exact or results[:1]:
+    if exact:
+        for item in exact:
+            try:
+                return _from_tmdb(item)
+            except (TypeError, ValueError):
+                continue
+        return None
+
+    # A search result isn't proof the AI suggested this film. Reuse credible
+    # title matching and require a known matching year for loose aliases.
+    candidates = []
+    for item in results:
+        if year and _release_year(item.get("release_date")) != year:
+            continue
         try:
-            return _from_tmdb(item)
+            candidates.append(_from_tmdb(item))
         except (TypeError, ValueError):
             continue
-    return None
+    matches = search_local_movies(title, candidates, limit=1)
+    return matches[0] if matches else None
 
 
 class _LookupMovieMiss(Exception):

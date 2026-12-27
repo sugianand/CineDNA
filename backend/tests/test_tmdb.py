@@ -79,6 +79,31 @@ class TMDBProfileTests(unittest.TestCase):
         self.assertIsNone(lookup_movie("Dune", 2021))
 
     @patch("app.services.tmdb._tmdb_get")
+    def test_lookup_movie_skips_unrelated_titles_and_loose_wrong_year_matches(self, get):
+        lookup_movie.cache_clear()
+        self.addCleanup(lookup_movie.cache_clear)
+        get.return_value = {"results": [
+            {"id": 1, "title": "Unrelated Movie", "release_date": "2021-01-01"},
+            {"id": 2, "title": "Dune: Part Two", "release_date": "2024-03-01"},
+            {"id": 3, "title": "Dune: Part One", "release_date": "2021-09-15"},
+        ]}
+
+        self.assertEqual(lookup_movie("Dune", 2021).source_id, "3")
+        self.assertIsNone(lookup_movie("Coco", 2021))
+        self.assertIsNone(lookup_movie("Dune", 1984))
+
+    @patch("app.services.tmdb._tmdb_get")
+    def test_lookup_movie_requires_exact_alias_for_unknown_year_fallback(self, get):
+        lookup_movie.cache_clear()
+        self.addCleanup(lookup_movie.cache_clear)
+        get.side_effect = [
+            {"results": []},
+            {"results": [{"id": 2, "title": "Dune: Part Two"}]},
+        ]
+
+        self.assertIsNone(lookup_movie("Dune", 2021))
+
+    @patch("app.services.tmdb._tmdb_get")
     def test_lookup_movie_retries_transient_misses_but_caches_success(self, get):
         lookup_movie.cache_clear()
         get.side_effect = [

@@ -1200,6 +1200,25 @@ class CineDNAAPITests(unittest.TestCase):
         self.assertTrue(body["results"])
 
     @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_auto_mode_routes_growing_up_to_coming_of_age_recommendations(
+        self, _configured,
+    ):
+        canonical = self.client.post(
+            "/api/search", json={"query": "movies about coming of age"},
+        )
+        self.assertEqual(canonical.status_code, 200)
+        for query in ("movies about growing up", "films about coming into adulthood"):
+            with self.subTest(query=query):
+                response = self.client.post("/api/search", json={"query": query})
+                self.assertEqual(response.status_code, 200)
+                body = response.json()
+                self.assertEqual(body["ai_provider"], "rule-based-v0.1")
+                self.assertEqual(body["intent"]["target_dimensions"]["character_depth"], 75)
+                self.assertIn("identity", body["intent"]["include_themes"])
+                self.assertTrue(body["results"])
+                self.assertEqual(body["results"], canonical.json()["results"])
+
+    @patch("app.main.tmdb_is_configured", return_value=False)
     def test_auto_mode_routes_character_study_to_vibe_search(self, _configured):
         response = self.client.post(
             "/api/search",

@@ -50,6 +50,10 @@ TRUE_STORY_TERMS = (
 LAUGHTER_TERMS = (
     "laugh", "laughs", "laughing", "laugh out loud", "laugh-out-loud",
 )
+COMING_OF_AGE_TERMS = (
+    "coming of age", "growing up", "coming into adulthood", "self discovery",
+    "finding yourself", "personal growth",
+)
 VIOLENCE_TERMS = ("violence", "violent", "nonviolent")
 GENRE_INTENSITY_RULES = {
     "comedy": (
@@ -208,11 +212,10 @@ DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
     ) + ACTION_COMEDY_TERMS + VIOLENCE_TERMS,
     "character_depth": (
         "character driven", "character-driven", "deep characters", "strong characters",
-        "character focused", "character-focused", "coming of age", "self discovery",
-        "finding yourself", "personal growth", "character study", "character studies",
+        "character focused", "character-focused", "character study", "character studies",
         "complex characters", "nuanced characters", "well developed characters",
         "well-developed characters",
-    ),
+    ) + COMING_OF_AGE_TERMS,
     "world_building": (
         "world building", "world-building", "worldbuilding", "immersive world", "big world",
     ),
@@ -268,9 +271,7 @@ THEME_ALIASES = {
         "costume dramas",
     ),
     "horror": ("scary", "spooky", "frightening", "horrors"),
-    "identity": (
-        "coming of age", "self discovery", "finding yourself", "personal growth",
-    ),
+    "identity": COMING_OF_AGE_TERMS,
     "music": ("musical", "musicals"),
     "mystery": ("mysteries",),
     "romance": ROM_COM_TERMS + DATE_NIGHT_TERMS + ("romances",),

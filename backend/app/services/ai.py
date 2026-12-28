@@ -575,16 +575,30 @@ def _find_excluded_movies(query: str, movies: List[MovieDNA]) -> List[MovieDNA]:
     return excluded
 
 
-def _find_reference_movies(query: str, movies: List[MovieDNA]) -> List[MovieDNA]:
+def _full_title_aliases(movie: MovieDNA) -> set[str]:
+    return {
+        normalized
+        for title in (movie.title, movie.original_title or "")
+        if (normalized := _normalize_text(title))
+    }
+
+
+def _find_reference_movies(
+    query: str, movies: List[MovieDNA], reference_movie: MovieDNA | None = None,
+) -> List[MovieDNA]:
     normalized_query = _normalize_text(query)
     excluded_identities = {
         (movie.title.casefold(), movie.year)
         for movie in _find_excluded_movies(normalized_query, movies)
     }
+    selected_aliases = _full_title_aliases(reference_movie) if reference_movie else set()
     reference_matches = [
         match
         for match in _find_title_matches(normalized_query, movies)
         if (match[0].title.casefold(), match[0].year) not in excluded_identities
+        # The selected release resolves shared title mentions, but a distinct
+        # alias mentioned in the query may still refer to another release.
+        and (match[3] not in selected_aliases or match[0] is reference_movie)
     ]
 
     if reference_matches:
@@ -1631,7 +1645,7 @@ def parse_search_intent(
     raw_query = " ".join(query.split())
     lowered = _normalize_text(query)
     excluded_movies = _find_excluded_movies(lowered, movies)
-    matched_references = _find_reference_movies(lowered, movies)
+    matched_references = _find_reference_movies(lowered, movies, reference_movie)
     references = []
     seen_references = set()
     for movie in (

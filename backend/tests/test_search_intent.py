@@ -8,6 +8,35 @@ from app.services.scoring import rank_movies, score_movie
 
 
 class SearchIntentTests(unittest.TestCase):
+    def test_explicit_reference_does_not_average_same_title_remakes(self):
+        selected = MovieDNA(
+            title="Echo", original_title="Écho", year=2000, country="USA",
+            genres=["Drama"], themes=[], dimensions={"darkness": 20}, summary="Original.",
+        )
+        remake = selected.model_copy(update={
+            "title": "The Echo Remake", "year": 2020, "dimensions": {"darkness": 80},
+        })
+        other = selected.model_copy(update={
+            "title": "Quiet Journey", "original_title": None, "dimensions": {"darkness": 40},
+        })
+        catalog = [selected, remake, other]
+
+        intent = parse_search_intent("movies like Echo", catalog, reference_movie=selected)
+        self.assertEqual(intent.reference_titles, ["Echo"])
+        self.assertEqual(intent.target_dimensions, {"darkness": 20})
+
+        combined = parse_search_intent(
+            "movies like Echo and Quiet Journey", catalog, reference_movie=selected,
+        )
+        self.assertEqual(combined.reference_titles, ["Echo", "Quiet Journey"])
+        self.assertEqual(combined.target_dimensions, {"darkness": 30})
+
+        named_remake = parse_search_intent(
+            "movies like Echo and The Echo Remake", catalog, reference_movie=selected,
+        )
+        self.assertEqual(named_remake.reference_titles, ["Echo", "The Echo Remake"])
+        self.assertEqual(named_remake.target_dimensions, {"darkness": 50})
+
     def test_compound_genre_matches_requested_theme(self):
         psychological_thriller = MovieDNA(
             title="Mind Game",

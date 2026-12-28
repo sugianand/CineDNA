@@ -2614,6 +2614,38 @@ class CineDNAAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         search_tmdb.assert_not_called()
 
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_topic_requests_do_not_treat_incidental_words_as_titles(self, _configured):
+        cases = (
+            ("movies about first contact", [], []),
+            ("Films About Grief After the Arrival of Aliens", ["grief"], []),
+            ("Movies about grief like Arrival", ["grief"], ["Arrival"]),
+            ("Movies about grief, not like Arrival", ["grief"], []),
+        )
+        for mode in ("auto", "vibe"):
+            for query, themes, references in cases:
+                with self.subTest(mode=mode, query=query):
+                    response = self.client.post(
+                        "/api/search", json={"query": query, "mode": mode},
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    body = response.json()
+                    self.assertEqual(body["ai_provider"], "rule-based-v0.1")
+                    self.assertEqual(body["intent"]["include_themes"], themes)
+                    self.assertEqual(body["intent"]["reference_titles"], references)
+                    self.assertTrue(body["results"])
+
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_exact_title_with_topic_prefix_still_uses_title_search(self, _configured):
+        movie = MOVIES[0].model_copy(update={"title": "A Film About Grief"})
+        with patch("app.main.MOVIES", [movie]):
+            response = self.client.post("/api/search", json={"query": movie.title})
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["ai_provider"], "cinedna-title-catalog")
+        self.assertEqual(body["results"][0]["movie"]["title"], movie.title)
+
     def test_auto_mode_keeps_reference_recommendations_out_of_title_search(self):
         interstellar = next(movie for movie in MOVIES if movie.title == "Interstellar")
         cases = (

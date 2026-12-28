@@ -15,6 +15,7 @@ from app.services.llm import llm_enabled
 from app.services.ai import (
     build_match_reason,
     is_reference_recommendation,
+    is_topic_request,
     parse_search_intent,
 )
 from app.services.scoring import rank_movies
@@ -279,8 +280,13 @@ def search_movies(request: SearchRequest):
         and not intent.excluded_titles
         and (
             has_exact_local_title(request.query, MOVIES)
-            or bool(local_title_matches)
-            or looks_like_title_query(request.query, has_vibe_preferences)
+            or (
+                not is_topic_request(request.query)
+                and (
+                    bool(local_title_matches)
+                    or looks_like_title_query(request.query, has_vibe_preferences)
+                )
+            )
         )
     )
     if should_search_titles:

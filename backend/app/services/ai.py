@@ -416,57 +416,65 @@ def _title_base(title: str) -> str:
     return re.split(r":|\s[-–—]\s", title, maxsplit=1)[0].strip()
 
 
-def _reference_hint(query: str) -> str:
+_TOPIC_REQUEST = re.compile(r"^(?:(?:a|some|any)\s+)?(?:movies?|films?)\s+about\s+")
+
+
+def is_topic_request(query: str) -> bool:
+    """Identify explicit recommendation prompts about a subject."""
+    return bool(_TOPIC_REQUEST.match(_normalize_text(query)))
+
+
+def _reference_cue_end(query: str) -> int | None:
+    topic = _TOPIC_REQUEST.match(query)
     cue_patterns = (
         r"(?:^|\b(?:movie|movies|film|films|something|anything|one)\s+)like\s+",
         r"\bsimilar\s+to\s+",
         r"\bsame\s+(?:vibe|dna|feel)\s+as\s+",
     )
+    if topic:
+        cue_patterns += (r"(?<!not )(?<!not at all )\blike\s+",)
     for pattern in cue_patterns:
-        match = re.search(pattern, query)
-        if not match:
-            continue
-        hint = query[match.end():]
-        hint = re.split(
-            r"\s+(?:but|with|without|except|and|more|less)\b|[,;]",
-            hint,
-            maxsplit=1,
-        )[0]
-        return hint.strip()
-    return ""
+        match = re.compile(pattern).search(query, topic.end() if topic else 0)
+        if match:
+            return match.end()
+    return None
+
+
+def _reference_hint(query: str) -> str:
+    start = _reference_cue_end(query)
+    if start is None:
+        return ""
+    return re.split(
+        r"\s+(?:but|with|without|except|and|more|less)\b|[,;]",
+        query[start:],
+        maxsplit=1,
+    )[0].strip()
 
 
 def _reference_list_hints(query: str) -> List[Tuple[str, int]]:
     """Return coordinated title hints after an explicit reference cue."""
-    cue_patterns = (
-        r"(?:^|\b(?:movie|movies|film|films|something|anything|one)\s+)like\s+",
-        r"\bsimilar\s+to\s+",
-        r"\bsame\s+(?:vibe|dna|feel)\s+as\s+",
+    start = _reference_cue_end(query)
+    if start is None:
+        return []
+
+    clause = query[start:]
+    modifier = re.search(
+        r"\s+(?:but|with|without|except)\b|\s+and\s+(?:more|less)\b|;",
+        clause,
     )
-    for pattern in cue_patterns:
-        match = re.search(pattern, query)
-        if not match:
+    if modifier:
+        clause = clause[:modifier.start()]
+
+    hints = []
+    cursor = 0
+    for part in re.split(r"\s*(?:,|\band\b|\bor\b)\s*", clause):
+        hint = part.strip()
+        if not hint:
             continue
-
-        clause = query[match.end():]
-        modifier = re.search(
-            r"\s+(?:but|with|without|except)\b|\s+and\s+(?:more|less)\b|;",
-            clause,
-        )
-        if modifier:
-            clause = clause[:modifier.start()]
-
-        hints = []
-        cursor = 0
-        for part in re.split(r"\s*(?:,|\band\b|\bor\b)\s*", clause):
-            hint = part.strip()
-            if not hint:
-                continue
-            local_start = clause.find(hint, cursor)
-            hints.append((hint, match.end() + local_start))
-            cursor = local_start + len(hint)
-        return hints
-    return []
+        local_start = clause.find(hint, cursor)
+        hints.append((hint, start + local_start))
+        cursor = local_start + len(hint)
+    return hints
 
 
 def _fuzzy_title_variants(movie: MovieDNA) -> set[str]:
@@ -588,6 +596,13 @@ def _find_reference_movies(
     query: str, movies: List[MovieDNA], reference_movie: MovieDNA | None = None,
 ) -> List[MovieDNA]:
     normalized_query = _normalize_text(query)
+    reference_start = 0
+    if _TOPIC_REQUEST.match(normalized_query):
+        cue_end = _reference_cue_end(normalized_query)
+        if cue_end is None:
+            return []
+        # Before the comparison cue, a matching word is part of the topic.
+        reference_start = cue_end
     excluded_identities = {
         (movie.title.casefold(), movie.year)
         for movie in _find_excluded_movies(normalized_query, movies)
@@ -596,7 +611,8 @@ def _find_reference_movies(
     reference_matches = [
         match
         for match in _find_title_matches(normalized_query, movies)
-        if (match[0].title.casefold(), match[0].year) not in excluded_identities
+        if match[1] >= reference_start
+        and (match[0].title.casefold(), match[0].year) not in excluded_identities
         # The selected release resolves shared title mentions, but a distinct
         # alias mentioned in the query may still refer to another release.
         and (match[3] not in selected_aliases or match[0] is reference_movie)

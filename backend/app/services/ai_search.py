@@ -17,6 +17,7 @@ import re
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from typing import Callable, Dict, List, Optional, Sequence
 
 from app.dimensions import MOVIE_DNA_DIMENSIONS
@@ -347,14 +348,20 @@ def _lookup_suggestion(suggestion: tuple[str, int | None]) -> MovieDNA | None:
         return None
 
 
-def gather(understanding: dict, intent: SearchIntent, catalog: Sequence[MovieDNA]) -> List[MovieDNA]:
+SuggestionLookup = Callable[[tuple[str, int | None]], MovieDNA | None]
+
+
+def gather(
+    understanding: dict,
+    intent: SearchIntent,
+    catalog: Sequence[MovieDNA],
+    *,
+    lookup: SuggestionLookup = _lookup_suggestion,
+) -> List[MovieDNA]:
     suggestions = _model_suggestions(understanding.get("suggestions"))
     with ThreadPoolExecutor(max_workers=10) as pool:
         discovery = pool.submit(tmdb.discover_tmdb_movies, intent, 20)
-        looked_up = list(pool.map(
-            _lookup_suggestion,
-            suggestions,
-        ))
+        looked_up = list(pool.map(lookup, suggestions))
         try:
             discovered = discovery.result()
         except Exception:
@@ -464,7 +471,13 @@ def _suggestion_notes(value: object) -> Dict[tuple[str, int | None], tuple[int, 
     return notes
 
 
-def fast_results(understanding: dict, intent: SearchIntent, limit: int) -> Optional[List[tuple[MovieDNA, int, str]]]:
+def fast_results(
+    understanding: dict,
+    intent: SearchIntent,
+    limit: int,
+    *,
+    lookup: SuggestionLookup = _lookup_suggestion,
+) -> Optional[List[tuple[MovieDNA, int, str]]]:
     """One-call path: trust the model's own scored picks once TMDB confirms
     them, skipping discovery and the second (rerank) model call."""
     notes = _suggestion_notes(understanding.get("suggestions"))
@@ -472,7 +485,7 @@ def fast_results(understanding: dict, intent: SearchIntent, limit: int) -> Optio
     if len(suggestions) < FAST_PATH_MIN:
         return None
     with ThreadPoolExecutor(max_workers=10) as pool:
-        found = list(pool.map(_lookup_suggestion, suggestions))
+        found = list(pool.map(lookup, suggestions))
     rows: List[tuple[MovieDNA, int, str]] = []
     seen = set()
     preferred = {country.casefold() for country in intent.preferred_countries}
@@ -508,14 +521,17 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
         return None
     intent = _intent_from(understanding, explicit_intent)
 
-    quick = fast_results(understanding, intent, limit)
+    # Reuse both hits and misses if the quick picks fall short. Keep misses
+    # local to this search so the next request can retry temporary failures.
+    lookup = cache(_lookup_suggestion)
+    quick = fast_results(understanding, intent, limit, lookup=lookup)
     if quick:
         artwork = tmdb.with_tmdb_artwork([movie for movie, _, _ in quick])
         return intent, [
             SearchResult(movie=movie, score=float(fit), why=why)
             for movie, (_, fit, why) in zip(artwork, quick)
         ]
-    candidates = gather(understanding, intent, catalog)
+    candidates = gather(understanding, intent, catalog, lookup=lookup)
     if not candidates:
         return None
     scores = rerank(query, candidates)

@@ -710,6 +710,32 @@ class FastPathTests(unittest.TestCase):
         _, calls = self._run(self._understanding(12, fit=40))
         self.assertEqual(len(calls), 2)
 
+    def test_fallback_reuses_lookup_attempts_only_within_the_current_search(self):
+        understanding = self._understanding(8)
+        understanding["suggestions"].append({"title": "Unscored", "year": 2010})
+        confirmed = _movie("Movie 0", 2000)
+        unscored = _movie("Unscored", 2010)
+        discovered = _movie("Discovery", 2020)
+        expected_calls = [
+            (item["title"], item["year"]) for item in understanding["suggestions"]
+        ]
+
+        with patch.object(ai_search, "understand", return_value=understanding), \
+             patch("app.services.tmdb.lookup_movie", side_effect=lambda title, _year: {
+                 confirmed.title: confirmed, unscored.title: unscored,
+             }.get(title)) as lookup, \
+             patch("app.services.tmdb.discover_tmdb_movies", return_value=[discovered]), \
+             patch.object(ai_search, "rerank", return_value={2: (95, "Discovery match.")}) as rerank, \
+             patch("app.services.tmdb.with_tmdb_artwork", side_effect=list):
+            for query in ("comfort movies", "cozy films"):
+                with self.subTest(query=query):
+                    lookup.reset_mock()
+                    rerank.reset_mock()
+                    _, rows = ai_search._ai_search(query, 6, [])
+                    self.assertCountEqual([call.args for call in lookup.call_args_list], expected_calls)
+                    rerank.assert_called_once_with(query, [confirmed, unscored, discovered])
+                    self.assertEqual([row.movie for row in rows], [discovered])
+
     def test_fast_path_uses_the_score_and_reason_for_each_remake(self):
         understanding = self._understanding(8)
         understanding["suggestions"][:2] = [

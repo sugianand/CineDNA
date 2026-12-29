@@ -67,28 +67,35 @@ def _south_indian(language: str, quota: int, floors: tuple[int, ...]) -> Source:
         ("with_original_language", language),
         ("without_genres", "99"),
         # Looser floors must not let poorly rated films fill the share.
-        ("vote_average.gte", "6"),
+        ("vote_average.gte", "6.5"),
     ))
 
 
 TV_QUOTA = 150
-_TV_EXCLUDED = ("without_genres", "10767,10763,99")  # talk, news, documentary
+# Talk, news, documentary, reality, soap and kids shows are not what "best TV" means.
+_TV_EXCLUDED = ("without_genres", "10767,10763,99,10764,10766,10762")
+# Animation has its own small share, so anime cannot crowd out live-action drama.
+_TV_EXCLUDED_LIVE = ("without_genres", "10767,10763,99,10764,10766,10762,16")
 
 SOURCES = (
-    _south_indian("ta", 130, (150, 75, 40, 20)),
-    _south_indian("te", 130, (150, 75, 40, 20)),
-    _south_indian("ml", 130, (150, 75, 40, 20)),
-    _south_indian("kn", 60, (60, 30, 15)),
+    _south_indian("ta", 130, (150, 75, 40)),
+    _south_indian("te", 130, (150, 75, 40)),
+    _south_indian("ml", 130, (150, 75, 40)),
+    _south_indian("kn", 60, (60, 30)),
     Source("en", "movie", "hollywood", 400, (2500, 1500), (
         ("with_original_language", "en"),
         ("without_genres", "99"),
     )),
-    # Listed before the general TV source so these get their places first.
+    # Listed before the general TV sources so these get their places first.
     Source("tv-indian", "tv", "tv", 20, (50,), (
         ("with_original_language", "hi|ta|te|ml"),
         _TV_EXCLUDED,
     )),
-    Source("tv", "tv", "tv", TV_QUOTA, (800, 500), (_TV_EXCLUDED,)),
+    Source("tv-animated", "tv", "tv", 25, (2000, 1200), (
+        ("with_genres", "16"),
+        _TV_EXCLUDED,
+    )),
+    Source("tv", "tv", "tv", TV_QUOTA, (2000, 1200, 800), (_TV_EXCLUDED_LIVE,)),
 )
 
 
@@ -167,7 +174,7 @@ def build_pool() -> tuple[list[dict], bool]:
                         seen.add(item["id"])
                         found[source.name].append(item)
 
-    shows = (found["tv-indian"] + found["tv"])[:TV_QUOTA]
+    shows = (found["tv-indian"] + found["tv-animated"] + found["tv"])[:TV_QUOTA]
     movies = [
         item
         for source in SOURCES if source.kind == "movie"

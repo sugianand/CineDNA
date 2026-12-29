@@ -83,7 +83,7 @@ class BuildTests(PosterPoolTestCase):
             ("/discover/movie", "ta", 150), ("/discover/movie", "te", 150),
             ("/discover/movie", "ml", 150), ("/discover/movie", "kn", 60),
             ("/discover/movie", "en", 2500), ("/discover/tv", "hi|ta|te|ml", 50),
-            ("/discover/tv", None, 800),
+            ("/discover/tv", None, 2000),
         })
 
     def test_short_language_lowers_its_floor_and_keeps_best_first(self):

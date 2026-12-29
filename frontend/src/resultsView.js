@@ -1,7 +1,11 @@
 import { getEmptyResultsCopy } from './searchRouting.js'
 
 export const INITIAL_VIBE_RESULTS = 12
-export const MAX_VIBE_RESULTS = 20
+/** How many more each "Show more" reveals. */
+export const VIBE_RESULTS_STEP = 24
+export const MAX_VIBE_RESULTS = 60
+/** The most /api/for-you has accepted, for a server that still caps it there. */
+export const FOR_YOU_FALLBACK_LIMIT = 20
 export const TITLE_RESULT_LIMIT = 6
 
 /** The watchlist is shown through the same results section as a search. */
@@ -50,4 +54,9 @@ export function getResultsEmptyCopy({ isWatchlist, responseMode, intent }) {
     }
   }
   return getEmptyResultsCopy(responseMode, intent)
+}
+
+/** The size of the next "Show more" step, given how many are still hidden. */
+export function getNextRevealCount(remaining) {
+  return Math.min(remaining, VIBE_RESULTS_STEP)
 }

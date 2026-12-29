@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { fetchDetails, fetchProviders } from '../lib/api.js'
 import { createCache } from '../lib/cache.js'
 import {
-  buildInfoUrl, groupProviders, parseDetails, parseProviders, runtimeLabel, safeLogoUrl, safeWatchLink, trailerUrl,
+  buildInfoUrl, groupProviders, parseDetails, parseProviders, runtimeLabel, safeLogoUrl, safeProviderUrl, safeWatchLink, trailerUrl,
 } from '../lib/details.js'
 
 const logo = 'https://image.tmdb.org/t/p/w92/a.jpg'
@@ -51,6 +51,19 @@ test('only safe logo and watch links pass', () => {
   for (const bad of ['javascript:alert(1)', 'https://evil.example/', 'https://u@www.justwatch.com/', undefined]) {
     assert.equal(safeWatchLink(bad), null)
   }
+})
+
+test('providers keep a direct link only when it is a sound https URL', () => {
+  const direct = 'https://www.primevideo.com/search?phrase=Heat'
+  assert.equal(safeProviderUrl(direct), direct)
+  for (const bad of ['http://www.netflix.com/', 'javascript:alert(1)', 'https://u:p@aha.video/', '/search', null]) {
+    assert.equal(safeProviderUrl(bad), null)
+  }
+  const [group] = groupProviders([
+    { name: 'Prime', kind: 'stream', url: direct },
+    { name: 'Other', kind: 'stream', url: null },
+  ])
+  assert.deepEqual(group.providers.map((provider) => provider.url), [direct, null])
 })
 
 test('trailer keys are validated', () => {

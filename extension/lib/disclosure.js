@@ -12,7 +12,7 @@ function externalLink(className, href) {
   const link = element('a', className)
   link.href = href
   link.target = '_blank'
-  link.rel = 'noreferrer'
+  link.rel = 'noopener noreferrer'
   return link
 }
 
@@ -43,6 +43,15 @@ function chip({ name, logo }, href) {
   return node
 }
 
+/** The credit JustWatch and TMDB ask for, linked to TMDB's watch page. */
+function attribution(href) {
+  const line = note('Availability data from ')
+  const source = href ? externalLink('', href) : element('span')
+  source.textContent = 'JustWatch via TMDB'
+  line.append(source, '.')
+  return line
+}
+
 function providerNodes({ available, link, groups }) {
   if (!available) return [note("Streaming info isn't available from this server.")]
   if (!groups.length) return [note('Not available to stream, rent or buy right now.')]
@@ -52,13 +61,14 @@ function providerNodes({ available, link, groups }) {
     chips.setAttribute('aria-label', label)
     for (const provider of providers) {
       const entry = element('li')
-      entry.append(chip(provider, link))
+      // The service's own page first; TMDB's list only when there is no direct URL.
+      entry.append(chip(provider, provider.url ?? link))
       chips.append(entry)
     }
     row.append(element('span', 'watch-kind', label), chips)
     return row
   })
-  return [...rows, note('Availability data from JustWatch via TMDB.')]
+  return [...rows, attribution(link)]
 }
 
 function detailNodes(details) {

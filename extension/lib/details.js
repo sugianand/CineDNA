@@ -38,6 +38,17 @@ export function safeLogoUrl(value) {
   return url?.hostname === 'image.tmdb.org' ? url.href : null
 }
 
+/** A streaming service's own page for a title: any well-formed https URL from our API. */
+export function safeProviderUrl(value) {
+  let url
+  try {
+    url = new URL(value)
+  } catch {
+    return null
+  }
+  return url.protocol === 'https:' && !url.username && !url.password ? url.href : null
+}
+
 /** The "where to watch" page: TMDB's (powered by JustWatch) or JustWatch itself. */
 export function safeWatchLink(value) {
   const url = httpsUrl(value)
@@ -48,7 +59,7 @@ export function trailerUrl(key) {
   return typeof key === 'string' && TRAILER_KEY.test(key) ? `https://www.youtube.com/watch?v=${key}` : null
 }
 
-/** Providers as [{kind, label, providers: [{name, logo}]}], without empty groups. */
+/** Providers as [{kind, label, providers: [{name, logo, url}]}], without empty groups. */
 export function groupProviders(providers) {
   const valid = list(providers).filter((provider) => text(provider?.name))
   return KINDS.map(([kind, label]) => {
@@ -56,7 +67,9 @@ export function groupProviders(providers) {
     for (const provider of valid) {
       if (provider.kind !== kind) continue
       const name = text(provider.name)
-      if (!byName.has(name)) byName.set(name, { name, logo: safeLogoUrl(provider.logo_url) })
+      if (!byName.has(name)) {
+        byName.set(name, { name, logo: safeLogoUrl(provider.logo_url), url: safeProviderUrl(provider.url) })
+      }
     }
     return { kind, label, providers: [...byName.values()] }
   }).filter((group) => group.providers.length)

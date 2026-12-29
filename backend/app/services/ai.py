@@ -9,7 +9,7 @@ from typing import Dict, List, Tuple
 
 from app.models import MovieDNA, SearchIntent
 from app.services.scoring import INDIAN_LANGUAGES, dimension_distance, matching_preferences
-from app.services.tmdb import requested_languages
+from app.services.tmdb import LANGUAGE_WORDS, requested_languages
 
 
 FAST_PACING_TERMS = (
@@ -768,7 +768,7 @@ def _soft_preference_target(query: str, term: str) -> int | None:
 
 @lru_cache(maxsize=1)
 def _preference_list_terms() -> Tuple[str, ...]:
-    raw_terms = set(THEME_VOCAB) | set(THEME_ALIASES)
+    raw_terms = set(THEME_VOCAB) | set(THEME_ALIASES) | set(LANGUAGE_WORDS)
     raw_terms.update(
         term
         for aliases in THEME_ALIASES.values()
@@ -898,6 +898,18 @@ def _is_negated(query: str, term: str) -> bool:
                 return True
 
     return False
+
+
+def excluded_indian_languages(query: str) -> list[str]:
+    """Separate original-language exclusions from country preferences."""
+    text = _normalize_text(query)
+    return list(dict.fromkeys(
+        code
+        for word, codes in LANGUAGE_WORDS.items()
+        if _contains_term(text, word) and _is_negated(text, word)
+        for code in codes
+        if code in INDIAN_LANGUAGES
+    ))
 
 
 def _is_reduced(query: str, term: str) -> bool:
@@ -1700,7 +1712,11 @@ def parse_search_intent(
     exclude_themes: List[str] = []
     preferred_countries: List[str] = []
     excluded_countries: List[str] = []
-    languages = list(requested_languages(trait_query))
+    excluded_languages = excluded_indian_languages(trait_query)
+    languages = [
+        code for code in requested_languages(trait_query)
+        if code not in excluded_languages
+    ]
     min_year, max_year = _extract_year_range(trait_query)
     prefer_recent = _requests_recent_releases(trait_query)
     prefer_non_recent = _requests_non_recent_releases(trait_query)
@@ -1717,7 +1733,15 @@ def parse_search_intent(
         )
 
     for country, aliases in COUNTRY_ALIASES.items():
-        matches = [alias for alias in aliases if _contains_term(trait_query, alias)]
+        matches = [
+            alias for alias in aliases
+            if _contains_term(trait_query, alias)
+            # "Not Hindi" does not rule out every movie from India.
+            and not (
+                country == "India" and alias in LANGUAGE_WORDS
+                and _is_negated(trait_query, alias)
+            )
+        ]
         matches.extend(
             _normalize_text(alias)
             for alias in CASE_SENSITIVE_COUNTRY_ALIASES.get(country, ())
@@ -1728,11 +1752,6 @@ def parse_search_intent(
             excluded_countries.append(country)
         elif matches:
             preferred_countries.append(country)
-
-    # "not Hindi" rules out one language, not every film from India.
-    if INDIAN_LANGUAGES & set(languages) and "India" in excluded_countries:
-        excluded_countries.remove("India")
-        preferred_countries.append("India")
 
     catalog_genres = {
         normalized
@@ -1958,6 +1977,7 @@ def parse_search_intent(
         exclude_themes=sorted(set(exclude_themes)),
         preferred_countries=preferred_countries,
         languages=languages,
+        excluded_languages=excluded_languages,
         excluded_countries=excluded_countries,
         reference_titles=reference_titles,
         excluded_titles=excluded_titles,

@@ -83,6 +83,7 @@ class SearchIntent(BaseModel):
     preferred_countries: List[str] = []
     # ISO 639-1 codes the viewer named; a hard filter when present.
     languages: List[str] = []
+    excluded_languages: List[str] = []
     excluded_countries: List[str] = []
     reference_titles: List[str] = []
     excluded_titles: List[str] = []

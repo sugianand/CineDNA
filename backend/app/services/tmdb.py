@@ -1516,7 +1516,7 @@ _MIN_VOTES = 300
 _MIN_VOTES_INDIAN = 40
 _MIN_VOTES_RECENT = 150
 
-_LANGUAGE_WORDS = {
+LANGUAGE_WORDS = {
     "tollywood": ("te",), "kollywood": ("ta",), "mollywood": ("ml",), "sandalwood": ("kn",),
     "korean": ("ko",), "japanese": ("ja",), "anime": ("ja",), "spanish": ("es",), "french": ("fr",),
     "telugu": ("te",), "tamil": ("ta",), "malayalam": ("ml",), "kannada": ("kn",),
@@ -1529,7 +1529,7 @@ def requested_languages(query: str) -> tuple[str, ...]:
     """Languages named in the request; a country filter can't tell them apart."""
     text = " ".join(re.findall(r"[a-z]+", query.casefold()))
     codes: list[str] = []
-    for word, languages in _LANGUAGE_WORDS.items():
+    for word, languages in LANGUAGE_WORDS.items():
         # "like The French Dispatch" names a film, not a language.
         if re.search(rf"(?<!\bnot )(?<!\bno )(?<!\bnon )(?<!\blike the )\b{word}\b", text):
             codes.extend(languages)

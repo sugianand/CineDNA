@@ -30,6 +30,10 @@ _LANGUAGE_HOMES = {
 
 
 def matches_language(movie: MovieDNA, intent: SearchIntent) -> bool:
+    if intent.excluded_languages and (
+        not movie.original_language or movie.original_language in intent.excluded_languages
+    ):
+        return False
     if not intent.languages:
         return True
     if movie.original_language:

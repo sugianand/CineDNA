@@ -24,7 +24,7 @@ from typing import Callable, Dict, List, Optional, Sequence
 from app.dimensions import MOVIE_DNA_DIMENSIONS
 from app.models import MovieDNA, SearchIntent, SearchResult
 from app.services import tmdb
-from app.services.ai import THEME_ALIASES, parse_search_intent
+from app.services.ai import THEME_ALIASES, excluded_indian_languages, parse_search_intent
 from app.services.expand import EXPAND_ABOVE, MAX_RESULTS, fill_results
 from app.services.llm import generate_json
 from app.services.scoring import matches_hard_constraints, rank_movies
@@ -125,11 +125,15 @@ Return JSON:
   fit (0-100, honest: 90+ only for near-perfect matches) and why: one short,
   specific, spoiler-free sentence (max 14 words) telling the viewer why it
   fits their request."""
-    languages = tmdb.requested_languages(query)
+    excluded_languages = excluded_indian_languages(query)
+    languages = [code for code in tmdb.requested_languages(query) if code not in excluded_languages]
     if languages:
         prompt += f"""
 - They named a language: suggest only films originally made in these ISO 639-1
   languages: {", ".join(languages)}."""
+    if excluded_languages:
+        prompt += f"""
+- Exclude films originally made in these ISO 639-1 languages: {", ".join(excluded_languages)}."""
     schema, timeout = _UNDERSTAND_SCHEMA, 12.0
     if more:
         # Title and year only: a second set of scored reasons would take the
@@ -360,6 +364,7 @@ def _intent_from(
         max_year=max_year,
         prefer_recent=explicit_intent.prefer_recent if explicit_intent else False,
         languages=list(explicit_intent.languages) if explicit_intent else [],
+        excluded_languages=list(explicit_intent.excluded_languages) if explicit_intent else [],
     )
 
 

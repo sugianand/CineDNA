@@ -85,6 +85,40 @@ class LanguageTests(Base):
         explicit = parse_search_intent("Malayalam thriller", MOVIES)
         self.assertEqual(ai_search._intent_from({}, explicit).languages, ["ml"])
 
+    def test_indian_language_exclusions_are_not_country_exclusions(self):
+        for query, wanted, blocked, countries in (
+            ("South Indian thriller without Tamil", ["te", "ml", "kn"], ["ta"], ["India"]),
+            ("thrillers without Hindi or Tamil", [], ["ta", "hi"], []),
+            ("Telugu films, not Hindi", ["te"], ["hi"], ["India"]),
+        ):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                self.assertEqual(intent.languages, wanted)
+                self.assertEqual(intent.excluded_languages, blocked)
+                self.assertEqual(intent.preferred_countries, countries)
+                self.assertEqual(intent.excluded_countries, [])
+                merged = ai_search._intent_from({}, intent)
+                self.assertEqual(merged.excluded_languages, blocked)
+                for code in blocked:
+                    self.assertFalse(matches_hard_constraints(_movie(1, original_language=code), merged))
+                self.assertTrue(matches_hard_constraints(_movie(2, original_language="te"), merged))
+
+    def test_search_drops_excluded_languages_and_keeps_verified_matches(self):
+        movies = [
+            _movie(1, original_language="hi"),
+            _movie(2, original_language=None),
+            _movie(3, original_language="te"),
+        ]
+        with patch("app.main._discover", return_value=(movies, [])), \
+             patch("app.main.with_tmdb_artwork", side_effect=list):
+            response = self.client.post("/api/search", json={
+                "query": "dramas without Hindi",
+            })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [row["movie"]["source_id"] for row in response.json()["results"]], ["3"],
+        )
+
     def test_rule_search_returns_only_the_named_language(self):
         def page(params):
             start = params["page"] * 100 + ("with_genres" in params) * 1000

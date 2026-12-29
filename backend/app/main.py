@@ -348,6 +348,7 @@ def search_movies(request: SearchRequest):
         intent.preferred_countries,
         intent.excluded_countries,
         intent.languages,
+        intent.excluded_languages,
         intent.reference_titles,
         intent.excluded_titles,
         intent.min_year is not None,
@@ -373,6 +374,7 @@ def search_movies(request: SearchRequest):
             has_exact_local_title(request.query, MOVIES)
             or (
                 not is_topic_request(request.query)
+                and not intent.excluded_languages
                 and (
                     bool(local_title_matches)
                     or looks_like_title_query(request.query, has_vibe_preferences)

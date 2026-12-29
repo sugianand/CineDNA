@@ -8,7 +8,7 @@ from functools import lru_cache
 from typing import Dict, List, Tuple
 
 from app.models import MovieDNA, SearchIntent
-from app.services.scoring import matching_preferences
+from app.services.scoring import dimension_distance, matching_preferences
 
 
 FAST_PACING_TERMS = (
@@ -1971,11 +1971,18 @@ def build_match_reason(movie: MovieDNA, intent: SearchIntent) -> str:
         reasons.append("matches " + ", ".join(matched_themes[:3]))
 
     if intent.target_dimensions:
+        distances = {
+            name: dimension_distance(
+                movie.dimensions[name], target, directional=not intent.reference_titles,
+            )
+            for name, target in intent.target_dimensions.items()
+            if name in movie.dimensions
+        }
+        # A merely closest trait can still be far from what the viewer asked
+        # for. Use the same distance as scoring and only praise close matches.
         closest = sorted(
-            (name for name in intent.target_dimensions if name in movie.dimensions),
-            key=lambda name: abs(
-                movie.dimensions[name] - intent.target_dimensions[name]
-            ),
+            (name for name, gap in distances.items() if gap <= 15),
+            key=distances.__getitem__,
         )[:2]
         if closest:
             pretty = [
@@ -2003,4 +2010,8 @@ def build_match_reason(movie: MovieDNA, intent: SearchIntent) -> str:
     elif intent.max_year is not None:
         reasons.append(f"released in {intent.max_year} or earlier")
 
-    return "; ".join(reasons) or "overall Movie DNA similarity"
+    if reasons:
+        return "; ".join(reasons)
+    if intent.target_dimensions:
+        return "No close match for the requested Movie DNA traits"
+    return "overall Movie DNA similarity"

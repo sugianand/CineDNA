@@ -58,6 +58,14 @@ def matching_preferences(movie: MovieDNA, preferences: Iterable[str]) -> set[str
     return matches
 
 
+def dimension_distance(actual: int, desired: int, *, directional: bool) -> int:
+    """Measure the trait miss, allowing high or low targets to be exceeded."""
+    gap = actual - desired
+    if directional and ((desired >= 60 and gap > 0) or (desired <= 40 and gap < 0)):
+        return 0
+    return abs(gap)
+
+
 def _dimension_similarity(movie: MovieDNA, target: Dict[str, int], directional: bool = True) -> float:
     """How well a movie satisfies the requested Movie DNA traits.
 
@@ -79,12 +87,7 @@ def _dimension_similarity(movie: MovieDNA, target: Dict[str, int], directional: 
         if name not in movie.dimensions:
             continue
 
-        actual = movie.dimensions[name]
-        gap = actual - desired
-        if directional and desired >= 60 and gap > 0:
-            gap = 0
-        elif directional and desired <= 40 and gap < 0:
-            gap = 0
+        gap = dimension_distance(movie.dimensions[name], desired, directional=directional)
         weighted_error += weight * (gap / 100.0) ** 2
         matched_weight += weight
 

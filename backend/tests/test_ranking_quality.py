@@ -96,6 +96,23 @@ class RankingQualityTests(unittest.TestCase):
         self.assertNotIn("mystery", build_match_reason(partial, intent))
         self.assertNotIn("strong fit", build_match_reason(missing, intent))
 
+    def test_match_reason_only_highlights_traits_the_movie_actually_matches(self):
+        movie = MovieDNA(
+            title="Bright Romance", year=2020, country="USA", genres=["Romance"],
+            themes=[], dimensions={"darkness": 10, "romance": 95}, summary="A test movie.",
+        )
+        dark = SearchIntent(target_dimensions={"darkness": 85})
+        dark_romance = SearchIntent(target_dimensions={"darkness": 85, "romance": 75})
+        reference = dark_romance.model_copy(update={"reference_titles": ["Reference"]})
+
+        self.assertEqual(rank_movies([movie], dark)[0][1], 0.0)
+        self.assertEqual(
+            build_match_reason(movie, dark),
+            "No close match for the requested Movie DNA traits",
+        )
+        self.assertEqual(build_match_reason(movie, dark_romance), "strong fit for romance")
+        self.assertNotIn("strong fit", build_match_reason(movie, reference))
+
 
 if __name__ == "__main__":
     unittest.main()

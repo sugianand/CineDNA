@@ -38,6 +38,7 @@ from app.services.tmdb import (
     normalize_tmdb_id,
     search_local_movies,
     search_tmdb_movies,
+    similar_movies,
     title_match_score,
     tmdb_is_configured,
 )
@@ -234,6 +235,22 @@ def movie_details(
     if not details:
         return {"available": True, "found": False}
     return {"available": True, "found": True, **details}
+
+
+@app.get("/api/similar", response_model=list[MovieDNA])
+def suggested_movies(
+    title: str = Query(default="", max_length=200),
+    year: int | None = Query(default=None, ge=1870, le=2100),
+    source_id: str | None = Query(default=None, max_length=12),
+    limit: int = Query(default=20, ge=1, le=30),
+):
+    """Movies to watch next, shown under the one the viewer picked."""
+    if not tmdb_is_configured():
+        return []
+    movie_id = normalize_tmdb_id(source_id)
+    if movie_id is None and title.strip():
+        movie_id = resolve_tmdb_id(title.strip(), year)
+    return similar_movies(movie_id, limit) if movie_id else []
 
 
 @app.get("/api/providers")

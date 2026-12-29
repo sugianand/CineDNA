@@ -137,6 +137,7 @@ python -m unittest discover -s tests -v
 - `GET /api/movies`: starter catalog
 - `POST /api/search`: recommendations for a natural-language query
 - `GET /api/poster-pool`: up to about 1,000 top-rated titles for the landing page's poster wall (South Indian films, Hollywood films and TV shows). Returns `{"items": [...], "count": n, "built_at": "<ISO 8601>" | null, "ready": bool}`; each item has `id`, `title`, `year`, `kind` (`movie` or `tv`), `group` (`south-indian`, `hollywood` or `tv`) and `poster_url`. The order is not random, so clients shuffle it. The pool is built in the background, cached in memory and in the temp directory, and refreshed daily. Until it is ready, or without `TMDB_READ_TOKEN`, the response is empty with `ready: false`.
+- `GET /api/similar?title=&year=&source_id=&limit=20`: up to `limit` (1-30) suggestions for one movie, TMDB's recommendations first and then its similar titles. Returns the same list of movie profiles as `/api/trending`; `[]` for an unknown movie or without `TMDB_READ_TOKEN`.
 - `GET /api/providers?title=&year=&source_id=&region=US`: where to watch a movie. Returns `{"region", "link", "providers": [{"name", "kind": "stream"|"free"|"rent"|"buy", "logo_url", "url"}], "available"}`. `url` opens that service's own search page for the title (it is `null` for a service CineDNA has no link for, and for Amazon and Apple it follows the region's storefront). `link` is TMDB's watch page, kept for attribution and as the fallback. Listings come from JustWatch via TMDB.
 - `GET /docs`: interactive API documentation
 

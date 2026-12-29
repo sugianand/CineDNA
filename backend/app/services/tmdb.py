@@ -1346,3 +1346,76 @@ def lookup_movie(title: str, year: int | None = None) -> MovieDNA | None:
 # Preserve the cache controls used by tests and operational maintenance.
 lookup_movie.cache_clear = _cached_lookup_movie.cache_clear
 lookup_movie.cache_info = _cached_lookup_movie.cache_info
+
+
+def _is_latin_title(title: str) -> bool:
+    """True when every letter is Latin, i.e. readable as an English title."""
+    return all(
+        "LATIN" in unicodedata.name(char, "")
+        for char in title
+        if unicodedata.category(char).startswith("L")
+    )
+
+
+# Below this many votes a "similar" film is only shown when nothing better exists.
+_SIMILAR_MIN_VOTES = 100
+
+
+class _SimilarMiss(Exception):
+    """Carry a partial or empty answer past the cache so it stays retryable."""
+
+    def __init__(self, movies: tuple[MovieDNA, ...]):
+        super().__init__()
+        self.movies = movies
+
+
+@lru_cache(maxsize=512)
+def _cached_similar(movie_id: str, limit: int) -> tuple[MovieDNA, ...]:
+    paths = (f"/movie/{movie_id}/recommendations", f"/movie/{movie_id}/similar")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        payloads = list(pool.map(
+            lambda path: _tmdb_get(path, {"language": "en-US", "page": 1}), paths,
+        ))
+
+    strong: List[MovieDNA] = []
+    weak: List[MovieDNA] = []
+    seen_ids = {movie_id}
+    seen_titles: set[tuple[str, int]] = set()
+    for payload in payloads:  # recommendations first, "similar" fills the rest
+        for item in _dict_items((payload or {}).get("results")):
+            if not _is_usable_catalog_item(item) or not _poster_url(item.get("poster_path")):
+                continue
+            try:
+                movie = _from_tmdb(item)
+            except (TypeError, ValueError):
+                continue
+            title_key = (_normalize_title(movie.title), movie.year)
+            if (
+                movie.source_id in seen_ids
+                or title_key in seen_titles
+                or not _is_latin_title(movie.title)
+            ):
+                continue
+            seen_ids.add(movie.source_id)
+            seen_titles.add(title_key)
+            votes = _nonnegative_int(item.get("vote_count"))
+            (strong if votes >= _SIMILAR_MIN_VOTES else weak).append(movie)
+
+    movies = tuple((strong or weak)[:limit])
+    if not movies or any(payload is None for payload in payloads):
+        raise _SimilarMiss(movies)
+    return movies
+
+
+def similar_movies(movie_id: str, limit: int = 20) -> List[MovieDNA]:
+    """Movies to suggest after this one: TMDB recommendations, then similar."""
+    canonical_id = normalize_tmdb_id(movie_id)
+    if canonical_id is None or not tmdb_is_configured():
+        return []
+    try:
+        return list(_cached_similar(canonical_id, limit))
+    except _SimilarMiss as miss:
+        return list(miss.movies)
+
+
+similar_movies.cache_clear = _cached_similar.cache_clear

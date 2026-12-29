@@ -1,10 +1,12 @@
 import os
 import re
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.data.movies import MOVIES
 from app.models import MovieDNA, SearchIntent, SearchRequest, SearchResponse, SearchResult, TasteRequest
@@ -18,6 +20,7 @@ from app.services.ai import (
     is_topic_request,
     parse_search_intent,
 )
+from app.services.poster_pool import poster_pool
 from app.services.scoring import rank_movies
 from app.services.tmdb import (
     trending_movies,
@@ -38,7 +41,14 @@ from app.services.tmdb import (
     tmdb_is_configured,
 )
 
-app = FastAPI(title="CineDNA API", version="0.2.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Warm the landing page's poster wall; the build runs on its own thread.
+    poster_pool.start()
+    yield
+
+
+app = FastAPI(title="CineDNA API", version="0.2.0", lifespan=lifespan)
 
 allowed_origins = [
     origin.strip()
@@ -197,6 +207,14 @@ def trending(limit: int = Query(default=12, ge=1, le=20)):
     if not tmdb_is_configured():
         return []
     return trending_movies(limit)
+
+
+@app.get("/api/poster-pool")
+def get_poster_pool():
+    """Top-rated titles for the poster wall; the client shuffles them."""
+    payload = poster_pool.response()
+    headers = {"Cache-Control": "public, max-age=3600"} if payload["ready"] else None
+    return JSONResponse(payload, headers=headers)
 
 
 @app.get("/api/details")

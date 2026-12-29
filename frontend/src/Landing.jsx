@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import Logo from './Logo.jsx'
 import LandingDetails from './LandingDetails.jsx'
 import PosterReel from './PosterReel.jsx'
-import { parsePool, trendingPosters } from './posterReel.js'
+import { parsePool, reelPosterSize, trendingPosters } from './posterReel.js'
 import { getExampleHref } from './landingContent.js'
 import './landing.css'
 
@@ -36,8 +36,9 @@ export default function Landing({ onStart }) {
       if (!signal.aborted) setMovies(data.filter((m) => m.poster_url).map((m) => ({ ...m, poster_url: smallPoster(m.poster_url) })))
     })
     get('/api/poster-pool').then(async (data) => {
-      const pool = parsePool(data)
-      const posters = pool.length ? pool : trendingPosters(await trending)
+      const size = reelPosterSize(window.devicePixelRatio)
+      const pool = parsePool(data, size)
+      const posters = pool.length ? pool : trendingPosters(await trending, size)
       if (!signal.aborted) setReel({ posters, fromPool: pool.length > 0 })
     })
     return () => controller.abort()

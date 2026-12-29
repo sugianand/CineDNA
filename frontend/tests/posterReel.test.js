@@ -86,3 +86,14 @@ test('only tiles on or near the screen are worth downloading', () => {
   assert.equal(isNear({ at: 610 }, 0, { pitch: 108 }, 390), false)
   assert.equal(isNear({ at: 610 }, 10, { pitch: 108 }, 390), true)
 })
+
+test('high-density screens get sharper posters', async () => {
+  const { parsePool, reelPosterSize, trendingPosters } = await import('../src/posterReel.js')
+  assert.equal(reelPosterSize(1), 'w185')
+  assert.equal(reelPosterSize(2), 'w342')
+  const pool = { ready: true, items: [{ poster_url: 'https://image.tmdb.org/t/p/w185/a.jpg' }] }
+  assert.deepEqual(parsePool(pool, 'w342'), ['https://image.tmdb.org/t/p/w342/a.jpg'])
+  assert.deepEqual(parsePool(pool), ['https://image.tmdb.org/t/p/w185/a.jpg'])
+  assert.deepEqual(trendingPosters([{ poster_url: 'https://image.tmdb.org/t/p/w500/b.jpg' }], 'w342'),
+    ['https://image.tmdb.org/t/p/w342/b.jpg'])
+})

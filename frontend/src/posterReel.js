@@ -2,20 +2,25 @@
 
 const TMDB_IMAGES = 'https://image.tmdb.org/'
 
-// The w185 rendition is plenty for posters this small.
-const tinyPoster = (url) => url.replace(/\/t\/p\/w(?:342|500)\//, '/t/p/w185/')
+// Posters show at roughly 110-150 CSS pixels wide: w185 is enough on ordinary
+// screens, and high-density ones get w342 so the art stays sharp.
+export function reelPosterSize(pixelRatio = 1) {
+  return pixelRatio > 1.25 ? 'w342' : 'w185'
+}
+
+const sizedPoster = (url, size) => url.replace(/\/t\/p\/w(?:185|342|500)\//, `/t/p/${size}/`)
 
 const hasPoster = (item) => typeof item?.poster_url === 'string' && item.poster_url.startsWith(TMDB_IMAGES)
 
 /** Posters from /api/poster-pool; empty when the pool isn't usable yet. */
-export function parsePool(data) {
+export function parsePool(data, size = 'w185') {
   if (!data?.ready || !Array.isArray(data.items)) return []
-  return data.items.filter(hasPoster).map((item) => item.poster_url)
+  return data.items.filter(hasPoster).map((item) => sizedPoster(item.poster_url, size))
 }
 
 /** Posters from /api/trending, the stand-in while there is no pool. */
-export function trendingPosters(movies) {
-  return (Array.isArray(movies) ? movies : []).filter(hasPoster).map((m) => tinyPoster(m.poster_url))
+export function trendingPosters(movies, size = 'w185') {
+  return (Array.isArray(movies) ? movies : []).filter(hasPoster).map((m) => sizedPoster(m.poster_url, size))
 }
 
 /** A Fisher–Yates shuffled copy. */

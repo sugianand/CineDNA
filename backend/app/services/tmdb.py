@@ -1468,7 +1468,13 @@ def _cached_similar(movie_id: str, limit: int) -> tuple[MovieDNA, ...]:
                     _discover_page, [{**filters, "page": page} for page in (1, 2)],
                 ))
             failed = failed or pages[0] is None
-            picked += usable([item for items in pages for item in items or []])
+            # Discovery is a top-up, not a related-film fallback. Only put
+            # verified same-language titles above the actual recommendations.
+            picked += usable([
+                item for items in pages for item in items or []
+                if _clean_title(item.get("original_language")) == language
+                and _nonnegative_int(item.get("vote_count")) >= floor
+            ])
         # Little-known films in the same language, then other languages.
         picked += [movie for movie in same if movie not in picked]
         picked += [movie for movie in related if movie.original_language != language]

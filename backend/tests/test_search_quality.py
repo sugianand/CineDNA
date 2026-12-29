@@ -274,6 +274,21 @@ class SimilarLanguageTests(Base):
         ids = self.similar("en", [_item(50, vote_count=120), *strong], [])
         self.assertEqual(ids, list(range(2, 14)))
 
+    def test_same_language_topup_verifies_language_and_vote_floor(self):
+        ids = self.similar(
+            "ta",
+            [_item(2), _item(3, original_language="ta", vote_count=5)],
+            [
+                _item(4, original_language="hi"),
+                _item(5, original_language=None),
+                _item(6, original_language="ta", vote_count=39),
+                _item(7, original_language="ta", vote_count=40),
+            ],
+        )
+
+        # Keep a verified top-up first, then the actual related-film fallbacks.
+        self.assertEqual(ids, [7, 3, 2])
+
     def test_english_keeps_them_otherwise(self):
         self.assertEqual(self.similar("en", [_item(50, vote_count=120), _item(2)], []), [50, 2])
 

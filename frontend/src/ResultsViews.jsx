@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import ShareButton from './ShareButton.jsx'
+import './show-more.css'
 
 /** What CineDNA understood from the search, printed as a screening ticket. */
 export function SearchTicket({ label, explanation, highlights }) {
@@ -73,12 +74,15 @@ export function EmptyState({ heading, description, action, onAction }) {
   )
 }
 
-export function MoreResults({ count, onShow }) {
+export function MoreResults({ count, shown, total, onShow }) {
   return (
-    <div className="more-results">
-      <button type="button" className="start-over" onClick={onShow}>
-        Show {count} more {count === 1 ? 'movie' : 'movies'}
-      </button>
-    </div>
+    <>
+      <div className="more-results">
+        <button type="button" className="start-over" onClick={onShow}>
+          Show {count} more {count === 1 ? 'movie' : 'movies'}
+        </button>
+      </div>
+      <p className="more-count">Showing {shown} of {total}</p>
+    </>
   )
 }

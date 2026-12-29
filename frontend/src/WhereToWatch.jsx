@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { parseWatchProviderResponse } from './watchProviders.js'
+import './watch-links.css'
 
 const GROUPS = [['stream', 'Stream'], ['free', 'Free'], ['rent', 'Rent'], ['buy', 'Buy']]
 
@@ -13,7 +14,7 @@ function ProviderTile({ provider, link }) {
     </>
   )
   return link ? (
-    <a href={link} target="_blank" rel="noreferrer" className="mp-provider">{contents}</a>
+    <a href={link} target="_blank" rel="noopener noreferrer" className="mp-provider">{contents}</a>
   ) : (
     <span className="mp-provider">{contents}</span>
   )
@@ -48,7 +49,12 @@ export default function WhereToWatch({ api, movie }) {
     <section className="mp-section" aria-label="Where to watch">
       <div className="mp-heading">
         <h3>Where to watch</h3>
-        <p>In the US, from JustWatch via TMDB</p>
+        <p>
+          In the US. Availability data from{' '}
+          {data?.link
+            ? <a href={data.link} target="_blank" rel="noopener noreferrer">JustWatch via TMDB</a>
+            : 'JustWatch via TMDB'}
+        </p>
       </div>
       {status === 'loading' && <p className="mp-note">Checking streaming services…</p>}
       {status === 'error' && <p className="mp-note">Couldn’t load streaming info right now.</p>}
@@ -64,7 +70,7 @@ export default function WhereToWatch({ api, movie }) {
             <ul>
               {providers.map((p) => (
                 <li key={p.name}>
-                  <ProviderTile provider={p} link={data.link} />
+                  <ProviderTile provider={p} link={p.url ?? data.link} />
                 </li>
               ))}
             </ul>

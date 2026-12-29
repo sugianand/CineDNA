@@ -4,15 +4,16 @@ import { API, LIVE_SITE, PREVIEW_ONLY, fetchWithRetry } from '../api.js'
 import { parseMovieProfileLink } from '../movieLinks.js'
 import { createRequestTracker } from '../requestTracker.js'
 import {
+  FOR_YOU_FALLBACK_LIMIT,
   INITIAL_VIBE_RESULTS,
   MAX_VIBE_RESULTS,
   TITLE_RESULT_LIMIT,
+  VIBE_RESULTS_STEP,
   WATCHLIST_RESPONSE,
   withSavedMovies,
 } from '../resultsView.js'
 import { getSearchExitHref, getSearchHref, parseSearchLink } from '../searchLinks.js'
 import {
-  DEFAULT_VIBE_QUERY,
   getApiSearchMode,
   getExampleSearches,
   getResponseMode,
@@ -20,6 +21,7 @@ import {
   validateSearchQuery,
 } from '../searchRouting.js'
 import { canStepBackFromProfile, needsScrollToResults } from '../viewNavigation.js'
+import { pickPageSuggestions, readLastShown, rememberShown } from '../vibePrompts.js'
 import { useRecentSearches } from './useRecentSearches.js'
 
 /** Shown while a request waits for the free host to wake up or redeploy. */
@@ -58,7 +60,9 @@ function arrivedByMovieLink() {
  */
 export function useSearch({ watchlist, expandedCatalog }) {
   const [linkedSearch] = useState(() => (arrivedByMovieLink() ? null : readUrlSearch()))
-  const [query, setQuery] = useState(linkedSearch?.query ?? DEFAULT_VIBE_QUERY)
+  // Picked once per page load, so nothing shifts while the page is open.
+  const [suggestions] = useState(() => pickPageSuggestions(Math.random, readLastShown()))
+  const [query, setQuery] = useState(linkedSearch?.query ?? suggestions.query)
   const [mode, setMode] = useState(linkedSearch?.mode ?? 'vibe')
   const [loading, setLoading] = useState(false)
   const [storedResponse, setResponse] = useState(null)
@@ -90,9 +94,11 @@ export function useSearch({ watchlist, expandedCatalog }) {
   ), [isWatchlist, storedResponse, watchlist])
 
   const examples = useMemo(
-    () => getExampleSearches(mode, expandedCatalog),
-    [expandedCatalog, mode],
+    () => getExampleSearches(mode, expandedCatalog, suggestions.examples),
+    [expandedCatalog, mode, suggestions],
   )
+
+  useEffect(() => rememberShown(suggestions), [suggestions])
 
   useEffect(() => () => searchRequests.current.cancel(), [])
 
@@ -174,7 +180,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
     setResponse(null)
     setError('')
     setMode('vibe')
-    setQuery(DEFAULT_VIBE_QUERY)
+    setQuery(suggestions.query)
     if (hadFocus) requestAnimationFrame(() => searchInput.current?.focus({ preventScroll: true }))
   }
 
@@ -190,7 +196,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
    * Posts to a results endpoint, replacing whatever is on screen. Only the
    * latest request may update the page.
    */
-  async function requestResults(path, payload, failureMessage, onResults) {
+  async function requestResults(path, payload, failureMessage, onResults, fallbackPayload = null) {
     const requestTracker = searchRequests.current
     const controller = requestTracker.start()
     focusResultsPending.current = false
@@ -206,17 +212,21 @@ export function useSearch({ watchlist, expandedCatalog }) {
       return
     }
 
+    const post = (body) => fetchWithRetry(`${API}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    }, {
+      onRetry: () => {
+        if (requestTracker.isActive(controller)) setNotice(WAKING_NOTICE)
+      },
+    })
+
     try {
-      const res = await fetchWithRetry(`${API}${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      }, {
-        onRetry: () => {
-          if (requestTracker.isActive(controller)) setNotice(WAKING_NOTICE)
-        },
-      })
+      let res = await post(payload)
+      // The server rejected the request's shape or size: try the smaller one.
+      if (res.status === 422 && fallbackPayload) res = await post(fallbackPayload)
       if (!res.ok) throw new Error('Request failed')
       const body = await res.json()
       if (!requestTracker.isActive(controller)) return
@@ -282,6 +292,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
       { liked, disliked, limit: MAX_VIBE_RESULTS },
       'We could not build your picks right now. Try again in a moment.',
       () => setResponseMode('vibe'),
+      { liked, disliked, limit: FOR_YOU_FALLBACK_LIMIT },
     )
   }
 
@@ -320,7 +331,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
   function chooseMode(nextMode) {
     clearResults()
     setMode(nextMode)
-    setQuery(nextMode === 'title' ? '' : DEFAULT_VIBE_QUERY)
+    setQuery(nextMode === 'title' ? '' : suggestions.query)
   }
 
   function selectMode(nextMode) {
@@ -379,11 +390,11 @@ export function useSearch({ watchlist, expandedCatalog }) {
     }
   }
 
-  // The "Show more" button goes away, so focus moves to the first new title.
+  // Reveals the next page of results and moves focus to its first title.
   function showAllResults() {
     const titleLinks = () => resultsSection.current?.querySelectorAll('.movie-grid .movie-title-link') ?? []
     const shownBefore = titleLinks().length
-    flushSync(() => setVisibleVibeResults(MAX_VIBE_RESULTS))
+    flushSync(() => setVisibleVibeResults((current) => current + VIBE_RESULTS_STEP))
     titleLinks()[shownBefore]?.focus()
   }
 
@@ -404,6 +415,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
     error,
     notice,
     examples,
+    placeholders: mode === 'title' ? examples : suggestions.placeholders,
     recentSearches,
     response,
     storedResponse,

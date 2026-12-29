@@ -1,0 +1,2 @@
+.mp-heading p a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.mp-heading p a:hover { color: var(--bulb); }

@@ -53,6 +53,7 @@ export default function MovieProfileDialog({
           panelRef={panelRef}
           onClose={closeMovie}
           onFindMore={onFindMore}
+          onOpenMovie={(movie) => profile.openMovie(movie, null, `Suggested because you opened ${selected.movie.title}.`)}
           poster={(
             <MoviePoster
               key={selected.movie.source_id || selected.movie.title}

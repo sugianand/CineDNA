@@ -11,6 +11,7 @@ import {
   WatchlistHeading,
 } from './ResultsViews.jsx'
 import {
+  getNextRevealCount,
   getResultsEmptyCopy,
   getResultsLayout,
   getResultsStatus,
@@ -117,7 +118,14 @@ export default function SearchResults({
           onAction={responseMode === 'title' ? onDescribeVibe : onStartOver}
         />
       )}
-      {remaining > 0 && <MoreResults count={remaining} onShow={onShowAll} />}
+      {remaining > 0 && (
+        <MoreResults
+          count={getNextRevealCount(remaining)}
+          shown={shownCount}
+          total={results.length}
+          onShow={onShowAll}
+        />
+      )}
     </section>
   )
 }

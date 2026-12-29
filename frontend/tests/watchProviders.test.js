@@ -32,7 +32,7 @@ test('provider responses keep safe unique display entries and official links', (
       available: true,
       link: 'https://www.themoviedb.org/movie/42/watch?locale=US',
       providers: [
-        { name: 'Max', kind: 'stream', logo_url: 'https://image.tmdb.org/t/p/w92/max.png' },
+        { name: 'Max', kind: 'stream', logo_url: 'https://image.tmdb.org/t/p/w92/max.png', url: null },
       ],
     },
   )
@@ -47,7 +47,18 @@ test('provider responses discard untrusted outbound and image URLs', () => {
     {
       available: true,
       link: null,
-      providers: [{ name: 'Store', kind: 'buy', logo_url: null }],
+      providers: [{ name: 'Store', kind: 'buy', logo_url: null, url: null }],
     },
   )
+})
+
+test('each provider keeps its direct link only when it is a sound https URL', () => {
+  const urls = [
+    'https://www.netflix.com/search?q=Heat', 'http://www.netflix.com/search?q=Heat',
+    'javascript:alert(1)', 'https://user@aha.video/', '/search?q=Heat', 42, undefined,
+  ]
+  const { providers } = parseWatchProviderResponse({
+    providers: urls.map((url, id) => ({ name: `P${id}`, kind: 'stream', url })),
+  })
+  assert.deepEqual(providers.map((provider) => provider.url), [urls[0], null, null, null, null, null, null])
 })

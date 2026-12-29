@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, X } from 'lucide-react'
 import { DetailsBackdrop, DetailsCast, DetailsCredits, DetailsFacts, DetailsTrailer } from './MovieDetails.jsx'
 import ShareButton from './ShareButton.jsx'
+import SimilarRow from './SimilarRow.jsx'
 import WhereToWatch from './WhereToWatch.jsx'
 import { handleDialogKeyDown } from './dialogFocus.js'
 import { getMovieShareUrl } from './shareLinks.js'
@@ -71,9 +72,20 @@ function DnaReadout({ dimensions }) {
 }
 
 /** The movie dialog, laid out like a film's one-sheet. */
-export default function MoviePage({ api, selected, details, panelRef, poster, actions, onClose, onFindMore }) {
+export default function MoviePage({ api, selected, details, panelRef, poster, actions, onClose, onFindMore, onOpenMovie }) {
   const { movie, score, why } = selected
   const movieKey = movie.source_id || movie.title
+  const shownKey = useRef(movieKey)
+
+  // Another movie in the same dialog starts at its top, with focus inside:
+  // the suggestion that was clicked has gone.
+  useEffect(() => {
+    if (shownKey.current === movieKey) return
+    shownKey.current = movieKey
+    const panel = panelRef.current
+    panel.parentElement.scrollTop = 0
+    panel.querySelector('.mp-close')?.focus({ preventScroll: true })
+  }, [movieKey, panelRef])
 
   return (
     <div
@@ -144,6 +156,7 @@ export default function MoviePage({ api, selected, details, panelRef, poster, ac
           <button type="button" className="mp-similar" onClick={() => onFindMore(movie)}>
             Find more like {movie.title} <ArrowRight size={17} aria-hidden="true" />
           </button>
+          <SimilarRow key={`similar-${movieKey}`} api={api} movie={movie} onOpen={onOpenMovie} />
         </div>
       </section>
     </div>

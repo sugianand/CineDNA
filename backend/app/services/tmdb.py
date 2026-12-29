@@ -4,6 +4,7 @@ import os
 import re
 import unicodedata
 from datetime import date
+from time import monotonic
 from difflib import SequenceMatcher
 from math import isfinite
 from typing import Dict, List, Sequence
@@ -1419,3 +1420,140 @@ def similar_movies(movie_id: str, limit: int = 20) -> List[MovieDNA]:
 
 
 similar_movies.cache_clear = _cached_similar.cache_clear
+
+
+# ---------------------------------------------------------------------------
+# A deeper candidate pool for long result lists
+# ---------------------------------------------------------------------------
+_PAGE_CACHE: dict[tuple, tuple[float, list[dict]]] = {}
+_PAGE_CACHE_SIZE = 600
+_PAGE_CACHE_SECONDS = 6 * 60 * 60
+
+# Few Indian-language films ever collect hundreds of TMDB votes, so the usual
+# floor would empty those searches.
+_MIN_VOTES = 300
+_MIN_VOTES_INDIAN = 40
+
+_LANGUAGE_WORDS = {
+    "telugu": ("te",), "tamil": ("ta",), "malayalam": ("ml",), "kannada": ("kn",),
+    "hindi": ("hi",), "bollywood": ("hi",), "bengali": ("bn",), "marathi": ("mr",),
+    "punjabi": ("pa",), "gujarati": ("gu",), "south indian": ("ta", "te", "ml", "kn"),
+}
+
+
+def requested_languages(query: str) -> tuple[str, ...]:
+    """Indian languages named in the request; a country filter can't tell them apart."""
+    text = " ".join(re.findall(r"[a-z]+", query.casefold()))
+    codes: list[str] = []
+    for word, languages in _LANGUAGE_WORDS.items():
+        if re.search(rf"(?<!\bnot )(?<!\bno )(?<!\bnon )\b{word}\b", text):
+            codes.extend(languages)
+    return tuple(dict.fromkeys(codes))
+
+
+def _discover_page(params: dict) -> list[dict] | None:
+    """One cached page of raw discovery results, or None when TMDB fails."""
+    key = tuple(sorted(params.items()))
+    hit = _PAGE_CACHE.get(key)
+    if hit and monotonic() - hit[0] < _PAGE_CACHE_SECONDS:
+        return hit[1]
+    data = _tmdb_get("/discover/movie", params)
+    if not data or not isinstance(data.get("results"), list):
+        return None
+    items = _dict_items(data["results"])
+    if len(_PAGE_CACHE) >= _PAGE_CACHE_SIZE:
+        _PAGE_CACHE.clear()
+    _PAGE_CACHE[key] = (monotonic(), items)
+    return items
+
+
+def discover_tmdb_pool(
+    intent: SearchIntent, languages: Sequence[str] = (),
+) -> tuple[List[tuple[MovieDNA, bool]], bool]:
+    """Many discovery pages at once, for lists of 50 or more films.
+
+    Returns ``(movie, matched_keyword)`` pairs plus whether every page loaded.
+    Years, excluded genres, origin country, language and the quality floors
+    apply to every page; what differs is how the request's genres and keywords
+    are combined, from narrowest to broadest.
+    """
+    if not tmdb_is_configured():
+        return [], True
+    genres = list(dict.fromkeys(
+        GENRE_IDS[theme.casefold()]
+        for theme in intent.include_themes
+        if theme.casefold() in GENRE_IDS
+    ))
+    excluded = list(dict.fromkeys(
+        GENRE_IDS[theme.casefold()]
+        for theme in intent.exclude_themes
+        if theme.casefold() in GENRE_IDS
+    ))
+    countries = list(dict.fromkeys(
+        country for country in intent.preferred_countries
+        if country in ORIGIN_COUNTRY_CODES
+    ))
+    indian = countries == ["India"] or bool(set(languages) & INDIAN_LANGUAGES)
+
+    base = {
+        "language": "en-US",
+        "include_adult": "false",
+        "include_video": "false",
+        "sort_by": "popularity.desc",
+        "vote_count.gte": _MIN_VOTES_INDIAN if indian else _MIN_VOTES,
+        "vote_average.gte": 6.4,
+    }
+    if intent.prefer_recent:
+        base["sort_by"] = "primary_release_date.desc"
+        base["primary_release_date.lte"] = date.today().isoformat()
+    if excluded:
+        base["without_genres"] = "|".join(map(str, excluded))
+    if countries:
+        base["with_origin_country"] = "|".join(ORIGIN_COUNTRY_CODES[c] for c in countries)
+    if languages:
+        base["with_original_language"] = "|".join(languages)
+    if intent.min_year is not None:
+        base["primary_release_date.gte"] = f"{intent.min_year:04d}-01-01"
+    if intent.max_year is not None:
+        base["primary_release_date.lte"] = f"{intent.max_year:04d}-12-31"
+
+    terms = [t for t in intent.include_themes if t.casefold() not in GENRE_IDS][:5]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        keywords = [
+            (term, keyword_id)
+            for term, keyword_id in zip(terms, pool.map(_keyword_id, terms))
+            if keyword_id
+        ]
+        # (filters, keyword theme the page proves, pages)
+        plans: list[tuple[dict, str | None, int]] = [
+            ({"with_keywords": keyword_id}, term, 3) for term, keyword_id in keywords
+        ]
+        if len(genres) > 1:
+            plans.append(({"with_genres": ",".join(map(str, genres[:2]))}, None, 3))
+        if genres:
+            plans.append(({"with_genres": "|".join(map(str, genres))}, None, 5))
+        else:
+            plans.append(({}, None, 5))
+        requests = [
+            ({**base, **filters, "page": page}, theme)
+            for filters, theme, pages in plans
+            for page in range(1, pages + 1)
+        ]
+        pages = list(pool.map(_discover_page, [params for params, _ in requests]))
+
+    found: dict[str, tuple[MovieDNA, bool]] = {}
+    for (_, theme), items in zip(requests, pages):
+        for item in items or []:
+            if not _is_usable_catalog_item(item) or not _poster_url(item.get("poster_path")):
+                continue
+            try:
+                movie = _from_tmdb(item, country_hints=countries)
+            except (TypeError, ValueError):
+                continue
+            if not _is_latin_title(movie.title) or not matches_year_range(movie, intent):
+                continue
+            movie, proven = found.get(movie.source_id) or (movie, False)
+            if theme and theme not in movie.themes:
+                movie = movie.model_copy(update={"themes": [*movie.themes, theme]})
+            found[movie.source_id] = (movie, proven or theme is not None)
+    return list(found.values()), all(items is not None for items in pages)

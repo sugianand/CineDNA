@@ -32,7 +32,8 @@ class MovieDNA(BaseModel):
 
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=500)
-    limit: StrictInt = Field(default=6, ge=1, le=20)
+    # Above 20 only vibe searches return more; title matches stop at 20.
+    limit: StrictInt = Field(default=6, ge=1, le=60)
     mode: Literal["auto", "vibe", "title"] = "auto"
     reference_movie: Optional[MovieDNA] = None
 
@@ -103,4 +104,4 @@ class TasteRequest(BaseModel):
 
     liked: List[MovieDNA] = Field(default_factory=list, max_length=60)
     disliked: List[MovieDNA] = Field(default_factory=list, max_length=60)
-    limit: StrictInt = Field(default=12, ge=1, le=20)
+    limit: StrictInt = Field(default=12, ge=1, le=60)

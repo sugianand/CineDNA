@@ -24,6 +24,7 @@ from app.dimensions import MOVIE_DNA_DIMENSIONS
 from app.models import MovieDNA, SearchIntent, SearchResult
 from app.services import tmdb
 from app.services.ai import THEME_ALIASES, parse_search_intent
+from app.services.expand import EXPAND_ABOVE, MAX_RESULTS, fill_results
 from app.services.llm import generate_json
 from app.services.scoring import matches_hard_constraints, rank_movies
 
@@ -68,6 +69,15 @@ _UNDERSTAND_SCHEMA = {
     "required": ["summary", "genres", "keywords", "traits", "suggestions"],
 }
 
+_MORE_TITLES_SCHEMA = {
+    "type": "ARRAY",
+    "items": {
+        "type": "OBJECT",
+        "properties": {"title": {"type": "STRING"}, "year": {"type": "INTEGER"}},
+        "required": ["title", "year"],
+    },
+}
+
 _RERANK_SCHEMA = {
     "type": "ARRAY",
     "items": {
@@ -88,7 +98,7 @@ def _clean_request(query: str) -> str:
     return re.sub(r"[`<>]", "", query)[:500]
 
 
-def understand(query: str) -> Optional[dict]:
+def understand(query: str, *, more: bool = False) -> Optional[dict]:
     genres = ", ".join(sorted(tmdb.GENRES.values()))
     traits = ", ".join(MOVIE_DNA_DIMENSIONS)
     prompt = f"""You are the search brain of CineDNA, a movie recommendation app.
@@ -113,7 +123,19 @@ Return JSON:
   fit (0-100, honest: 90+ only for near-perfect matches) and why: one short,
   specific, spoiler-free sentence (max 18 words) telling the viewer why it
   fits their request."""
-    data = generate_json(prompt, _UNDERSTAND_SCHEMA, temperature=0.3)
+    schema, timeout = _UNDERSTAND_SCHEMA, 12.0
+    if more:
+        # Title and year only: a second set of scored reasons would take the
+        # model long enough to risk the whole request timing out.
+        prompt += """
+- more_titles: 20 further real movies that fit, different from suggestions,
+  best first, each only title and release year."""
+        schema = {
+            **schema,
+            "properties": {**schema["properties"], "more_titles": _MORE_TITLES_SCHEMA},
+        }
+        timeout = 16.0
+    data = generate_json(prompt, schema, timeout=timeout, temperature=0.3)
     return data if isinstance(data, dict) else None
 
 
@@ -439,23 +461,32 @@ specific to the movie. No spoilers."""
 _CACHE: "OrderedDict[tuple[str, int], tuple[float, tuple[SearchIntent, List[SearchResult]]]]" = OrderedDict()
 _CACHE_SIZE = 300
 _CACHE_SECONDS = 6 * 60 * 60
+_SHORT_CACHE_SECONDS = 10 * 60
 
 
 def ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[tuple[SearchIntent, List[SearchResult]]]:
     """Cached wrapper: repeat searches (example chips, shared links) are instant."""
+    # Every long list is built once at full size and sliced to what was asked.
+    size = MAX_RESULTS if limit > EXPAND_ABOVE else limit
     # Capitalization can change the intent: "US movies" specifies a country,
     # while "show us movies" makes no country request.
-    key = (" ".join(query.split()), limit)
+    key = (" ".join(query.split()), size)
     hit = _CACHE.get(key)
-    if hit and time.monotonic() - hit[0] < _CACHE_SECONDS:
+    if hit and time.monotonic() < hit[0]:
         _CACHE.move_to_end(key)
-        return hit[1]
-    result = _ai_search(query, limit, catalog)
-    if result is not None:
-        _CACHE[key] = (time.monotonic(), result)
+        result = hit[1]
+    else:
+        result = _ai_search(query, size, catalog)
+        if result is None:
+            return None
+        # A long search that came back short may have lost TMDB pages, so
+        # try it again soon.
+        short = size > EXPAND_ABOVE and len(result[1]) < 50
+        lifetime = _SHORT_CACHE_SECONDS if short else _CACHE_SECONDS
+        _CACHE[key] = (time.monotonic() + lifetime, result)
         while len(_CACHE) > _CACHE_SIZE:
             _CACHE.popitem(last=False)
-    return result
+    return result[0], result[1][:limit]
 
 
 def _suggestion_notes(value: object) -> Dict[tuple[str, int | None], tuple[int, str]]:
@@ -516,7 +547,8 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
     ):
         # Let the deterministic path report these unsatisfiable filters.
         return None
-    understanding = understand(query)
+    expanded = limit > EXPAND_ABOVE
+    understanding = understand(query, more=True) if expanded else understand(query)
     if not understanding:
         return None
     intent = _intent_from(understanding, explicit_intent)
@@ -524,6 +556,58 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
     # Reuse both hits and misses if the quick picks fall short. Keep misses
     # local to this search so the next request can retry temporary failures.
     lookup = cache(_lookup_suggestion)
+    if not expanded:
+        return _top_picks(query, understanding, intent, limit, catalog, lookup)
+
+    languages = tmdb.requested_languages(query)
+    turned_down: List[MovieDNA] = []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        discovery = pool.submit(tmdb.discover_tmdb_pool, intent, languages)
+        extras = pool.submit(_named_extras, understanding, lookup)
+        top = _top_picks(query, understanding, intent, EXPAND_ABOVE, catalog, lookup, turned_down)
+        try:
+            discovered, _ = discovery.result()
+        except Exception:
+            discovered = []  # keep the model's picks if the deeper pool fails
+        named = extras.result()
+    if top is None:
+        return None
+    intent, head = top
+    # Suggestions the model itself scored as poor fits stay out.
+    notes = _suggestion_notes(understanding.get("suggestions"))
+    rejected = turned_down + [
+        movie
+        for suggestion in _model_suggestions(understanding.get("suggestions"))
+        if notes.get(_suggestion_key(*suggestion), (MIN_FIT, ""))[0] < MIN_FIT
+        and (movie := lookup(suggestion)) is not None
+    ]
+    # The curated catalog doesn't record language, so it sits out when one is named.
+    curated = [] if languages else [(movie, False) for movie in tmdb.with_tmdb_artwork(list(catalog))]
+    return intent, fill_results(
+        head, [*discovered, *curated], intent, limit, named=named, rejected=rejected,
+    )
+
+
+def _named_extras(understanding: dict, lookup: SuggestionLookup) -> List[MovieDNA]:
+    """TMDB profiles for the model's further, unscored titles."""
+    titles = _model_suggestions(understanding.get("more_titles"), limit=20)
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        return [
+            movie for movie in pool.map(lookup, titles)
+            if movie is not None and movie.poster_url
+        ]
+
+
+def _top_picks(
+    query: str,
+    understanding: dict,
+    intent: SearchIntent,
+    limit: int,
+    catalog: Sequence[MovieDNA],
+    lookup: SuggestionLookup,
+    turned_down: Optional[List[MovieDNA]] = None,
+) -> Optional[tuple[SearchIntent, List[SearchResult]]]:
+    """The model-ranked list: its own scored picks, else gather and rerank."""
     quick = fast_results(understanding, intent, limit, lookup=lookup)
     if quick:
         artwork = tmdb.with_tmdb_artwork([movie for movie, _, _ in quick])
@@ -537,6 +621,8 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
     scores = rerank(query, candidates)
     if not scores:
         return None
+    if turned_down is not None:
+        turned_down.extend(candidates[i] for i, (fit, _) in scores.items() if fit < MIN_FIT)
 
     ranked = sorted(
         ((candidates[i], fit, why) for i, (fit, why) in scores.items() if fit >= MIN_FIT),

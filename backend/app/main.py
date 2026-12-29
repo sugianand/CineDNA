@@ -12,6 +12,7 @@ from app.data.movies import MOVIES
 from app.models import MovieDNA, SearchIntent, SearchRequest, SearchResponse, SearchResult, TasteRequest
 from app.services.taste import build_taste_intent
 from app.services.ai_search import ai_search
+from app.services.expand import EXPAND_ABOVE, fill_results
 from app.services.link_previews import mount_frontend
 from app.services.llm import llm_enabled
 from app.services.ai import (
@@ -31,6 +32,8 @@ from app.services.tmdb import (
     resolve_tmdb_id,
     resolve_local_movie_profile,
     discover_tmdb_movies,
+    discover_tmdb_pool,
+    requested_languages,
     get_tmdb_movie,
     has_exact_local_title,
     looks_like_title_query,
@@ -134,6 +137,11 @@ def _is_rated_movie(movie: MovieDNA, rated: MovieDNA) -> bool:
         for alias in (rated.title, rated.original_title or "")
         if alias
     )
+
+
+def _curated_pool() -> list[tuple[MovieDNA, bool]]:
+    """The bundled catalog, shaped like the deeper discovery pool."""
+    return [(movie, False) for movie in with_tmdb_artwork(MOVIES)]
 
 
 @app.get("/api/health")
@@ -320,10 +328,11 @@ def search_movies(request: SearchRequest):
         intent.max_year is not None,
         intent.prefer_recent,
     ))
+    title_limit = min(request.limit, EXPAND_ABOVE)
     local_title_matches = search_local_movies(
         request.query,
         MOVIES,
-        request.limit,
+        title_limit,
     )
     reference_recommendation = (
         request.mode == "auto"
@@ -347,7 +356,7 @@ def search_movies(request: SearchRequest):
     )
     if should_search_titles:
         external_movies = (
-            search_tmdb_movies(request.query, request.limit)
+            search_tmdb_movies(request.query, title_limit)
             if tmdb_is_configured()
             else []
         )
@@ -397,7 +406,7 @@ def search_movies(request: SearchRequest):
             return SearchResponse(
                 query=request.query,
                 intent=intent,
-                results=results[:request.limit],
+                results=results[:title_limit],
                 ai_provider="tmdb-catalog+heuristic-dna",
             )
 
@@ -472,7 +481,7 @@ def search_movies(request: SearchRequest):
     ranked = rank_movies(
         candidates,
         intent,
-        request.limit,
+        min(request.limit, EXPAND_ABOVE),
         allowed_reference_titles=allowed_reference_titles,
     )
 
@@ -485,6 +494,20 @@ def search_movies(request: SearchRequest):
         )
         for movie, (_, score) in zip(artwork, ranked)
     ]
+
+    if request.limit > EXPAND_ABOVE:
+        languages = requested_languages(request.query)
+        discovered, _complete = discover_tmdb_pool(intent, languages)
+        results = fill_results(
+            results,
+            # The curated catalog doesn't record language.
+            [*discovered, *([] if languages else _curated_pool())],
+            intent,
+            request.limit,
+            rejected=[request.reference_movie] if request.reference_movie else [],
+            allowed_reference_titles=allowed_reference_titles,
+        )
+        external_movies = external_movies or [movie for movie, _ in discovered]
 
     return SearchResponse(
         query=request.query,
@@ -508,25 +531,34 @@ def for_you(request: TasteRequest):
     # Ratings identify one release each, so drop exactly those and stop the
     # title blocker from also hiding remakes the viewer has not rated.
     rated_movies = [*request.liked, *request.disliked]
-    candidates = [
-        movie
-        for movie in candidates
-        if not any(_is_rated_movie(movie, rated) for rated in rated_movies)
-    ]
+
+    def unrated(movie: MovieDNA) -> bool:
+        return not any(_is_rated_movie(movie, rated) for rated in rated_movies)
+
     ranked = rank_movies(
-        candidates,
+        [movie for movie in candidates if unrated(movie)],
         intent,
-        request.limit,
+        min(request.limit, EXPAND_ABOVE),
         allowed_reference_titles=intent.reference_titles,
     )
     artwork = with_tmdb_artwork([movie for movie, _ in ranked])
+    results = [
+        SearchResult(movie=movie, score=score, why=build_match_reason(movie, intent))
+        for movie, (_, score) in zip(artwork, ranked)
+    ]
+    if request.limit > EXPAND_ABOVE:
+        discovered, _complete = discover_tmdb_pool(intent)
+        results = fill_results(
+            results,
+            [row for row in [*discovered, *_curated_pool()] if unrated(row[0])],
+            intent,
+            request.limit,
+            allowed_reference_titles=intent.reference_titles,
+        )
     return SearchResponse(
         query="For you",
         intent=intent,
-        results=[
-            SearchResult(movie=movie, score=score, why=build_match_reason(movie, intent))
-            for movie, (_, score) in zip(artwork, ranked)
-        ],
+        results=results,
         ai_provider="taste-profile",
     )
 

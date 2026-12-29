@@ -1396,20 +1396,30 @@ class _SimilarMiss(Exception):
         self.movies = movies
 
 
+# English suggestions under this many votes are dropped when enough stronger
+# ones exist.
+_SIMILAR_KNOWN_VOTES = 300
+_SIMILAR_ENOUGH = 10
+
+
 @lru_cache(maxsize=512)
 def _cached_similar(movie_id: str, limit: int) -> tuple[MovieDNA, ...]:
-    paths = (f"/movie/{movie_id}/recommendations", f"/movie/{movie_id}/similar")
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        payloads = list(pool.map(
-            lambda path: _tmdb_get(path, {"language": "en-US", "page": 1}), paths,
-        ))
+    requests = [
+        (f"/movie/{movie_id}/recommendations", {"language": "en-US", "page": 1}),
+        (f"/movie/{movie_id}/similar", {"language": "en-US", "page": 1}),
+        (f"/movie/{movie_id}", {"language": "en-US"}),
+    ]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        *payloads, details = pool.map(lambda request: _tmdb_get(*request), requests)
+    failed = details is None or any(payload is None for payload in payloads)
+    language = _clean_title((details or {}).get("original_language"))
 
-    strong: List[MovieDNA] = []
-    weak: List[MovieDNA] = []
     seen_ids = {movie_id}
     seen_titles: set[tuple[str, int]] = set()
-    for payload in payloads:  # recommendations first, "similar" fills the rest
-        for item in _dict_items((payload or {}).get("results")):
+
+    def usable(items: Sequence[dict]) -> List[MovieDNA]:
+        movies = []
+        for item in items:
             if not _is_usable_catalog_item(item) or not _poster_url(item.get("poster_path")):
                 continue
             try:
@@ -1425,11 +1435,50 @@ def _cached_similar(movie_id: str, limit: int) -> tuple[MovieDNA, ...]:
                 continue
             seen_ids.add(movie.source_id)
             seen_titles.add(title_key)
-            votes = _nonnegative_int(item.get("vote_count"))
-            (strong if votes >= _SIMILAR_MIN_VOTES else weak).append(movie)
+            movies.append(movie)
+        return movies
 
-    movies = tuple((strong or weak)[:limit])
-    if not movies or any(payload is None for payload in payloads):
+    # Recommendations first, "similar" fills the rest.
+    related = usable([
+        item for payload in payloads for item in _dict_items((payload or {}).get("results"))
+    ])
+
+    def voted(movies: Sequence[MovieDNA], floor: int) -> List[MovieDNA]:
+        return [movie for movie in movies if (movie.vote_count or 0) >= floor]
+
+    if language and language != "en":
+        floor = _MIN_VOTES_INDIAN if language in INDIAN_LANGUAGES else _SIMILAR_MIN_VOTES
+        same = [movie for movie in related if movie.original_language == language]
+        picked = voted(same, floor)
+        if len(picked) < limit:
+            filters = {
+                "language": "en-US",
+                "include_adult": "false",
+                "include_video": "false",
+                "with_original_language": language,
+                "sort_by": "vote_average.desc",
+                "vote_count.gte": floor,
+                "primary_release_date.lte": date.today().isoformat(),
+            }
+            genres = _genre_ids(details.get("genres"))[:3]
+            if genres:
+                filters["with_genres"] = "|".join(map(str, genres))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                pages = list(pool.map(
+                    _discover_page, [{**filters, "page": page} for page in (1, 2)],
+                ))
+            failed = failed or pages[0] is None
+            picked += usable([item for items in pages for item in items or []])
+        # Little-known films in the same language, then other languages.
+        picked += [movie for movie in same if movie not in picked]
+        picked += [movie for movie in related if movie.original_language != language]
+    else:
+        picked = voted(related, _SIMILAR_KNOWN_VOTES)
+        if len(picked) < min(limit, _SIMILAR_ENOUGH):
+            picked = voted(related, _SIMILAR_MIN_VOTES) or related
+
+    movies = tuple(picked[:limit])
+    if not movies or failed:
         raise _SimilarMiss(movies)
     return movies
 

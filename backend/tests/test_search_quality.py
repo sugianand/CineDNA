@@ -241,5 +241,42 @@ class LongAiSearchTests(Base):
         self.assertEqual([r.movie.title for r in results], list(numbers))
 
 
+class SimilarLanguageTests(Base):
+    def similar(self, language, recommendations, discovered):
+        def fake(path, params=None):
+            if path == "/discover/movie":
+                self.params = params
+                return {"results": discovered if params["page"] == 1 else []}
+            if path.endswith("recommendations"):
+                return {"results": recommendations}
+            if path.endswith("similar"):
+                return {"results": []}
+            return {"id": 1, "original_language": language, "genres": [{"id": 28}, {"id": 53}]}
+
+        with patch("app.services.tmdb._tmdb_get", side_effect=fake):
+            body = self.client.get("/api/similar", params={"source_id": "1"}).json()
+        return [int(movie["source_id"]) for movie in body]
+
+    def test_same_language_leads_then_discovery_then_other_languages(self):
+        ids = self.similar(
+            "ta",
+            [_item(2), _item(3, original_language="ta"), _item(4, original_language="ta", vote_count=5)],
+            [_item(1, original_language="ta"), _item(3, original_language="ta"), _item(9, original_language="ta")],
+        )
+        self.assertEqual(ids, [3, 9, 4, 2])
+        self.assertEqual(self.params["with_original_language"], "ta")
+        self.assertEqual(self.params["with_genres"], "28|53")
+        self.assertEqual(self.params["sort_by"], "vote_average.desc")
+        self.assertEqual(self.params["vote_count.gte"], 40)
+
+    def test_english_drops_little_known_titles_when_enough_stronger_ones_exist(self):
+        strong = [_item(number) for number in range(2, 14)]
+        ids = self.similar("en", [_item(50, vote_count=120), *strong], [])
+        self.assertEqual(ids, list(range(2, 14)))
+
+    def test_english_keeps_them_otherwise(self):
+        self.assertEqual(self.similar("en", [_item(50, vote_count=120), _item(2)], []), [50, 2])
+
+
 if __name__ == "__main__":
     unittest.main()

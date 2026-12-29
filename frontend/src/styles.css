@@ -63,7 +63,7 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 h1, h2, h3 { margin: 0; }
 /* The wide cut, for every title. */
-h1, h2, h3, .brand, .wide-type {
+h1, h2, h3, .brand {
   font-stretch: 125%; font-weight: 700; letter-spacing: -0.015em; line-height: 1.08; text-wrap: balance;
 }
 

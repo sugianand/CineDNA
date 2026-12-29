@@ -6,6 +6,7 @@ import SiteHeader from './SiteHeader.jsx'
 import SearchResults from './SearchResults.jsx'
 import LoadingResults from './LoadingResults.jsx'
 import SearchHero from './SearchHero.jsx'
+import HomeBackdrop from './HomeBackdrop.jsx'
 import HomeSections from './HomeSections.jsx'
 import SiteFooter from './SiteFooter.jsx'
 import './sections.css'
@@ -25,6 +26,8 @@ function App({ inert = false, focusOnReady = false }) {
   const search = useSearch({ watchlist, expandedCatalog })
   const { loading, response } = search
   const profile = useMovieProfile(focusSearch)
+
+  const isHome = !response && !loading
 
   function focusSearch() {
     focusSearchArea(search.refs.searchInput.current, window.matchMedia('(pointer: coarse)').matches)
@@ -71,27 +74,31 @@ function App({ inert = false, focusOnReady = false }) {
       />
 
       <main>
-        <SearchHero
-          mode={search.mode}
-          query={search.query}
-          loading={loading}
-          examples={search.examples}
-          inputRef={search.refs.searchInput}
-          modeButtons={search.refs.modeButtons}
-          errorRef={search.refs.errorMessage}
-          error={search.error}
-          notice={search.notice}
-          recentSearches={!response && !loading ? search.recentSearches : []}
-          taste={taste}
-          onQueryChange={search.setQuery}
-          onSubmit={search.submitSearch}
-          onSelectMode={search.selectMode}
-          onModeKeyDown={search.handleModeKeyDown}
-          onExample={search.runSearch}
-          onReplay={search.replaySearch}
-          onForYou={() => search.runForYou(taste)}
-          onResetTaste={resetTaste}
-        />
+        {/* The hero keeps its place in the tree, so typed text and focus survive a search. */}
+        <div className={`stage${isHome ? ' is-home' : ''}`}>
+          {isHome && <HomeBackdrop />}
+          <SearchHero
+            mode={search.mode}
+            query={search.query}
+            loading={loading}
+            examples={search.examples}
+            inputRef={search.refs.searchInput}
+            modeButtons={search.refs.modeButtons}
+            errorRef={search.refs.errorMessage}
+            error={search.error}
+            notice={search.notice}
+            recentSearches={!response && !loading ? search.recentSearches : []}
+            taste={taste}
+            onQueryChange={search.setQuery}
+            onSubmit={search.submitSearch}
+            onSelectMode={search.selectMode}
+            onModeKeyDown={search.handleModeKeyDown}
+            onExample={search.runSearch}
+            onReplay={search.replaySearch}
+            onForYou={() => search.runForYou(taste)}
+            onResetTaste={resetTaste}
+          />
+        </div>
 
         {loading && <LoadingResults sectionRef={search.refs.resultsSection} />}
 
@@ -115,7 +122,7 @@ function App({ inert = false, focusOnReady = false }) {
           />
         )}
 
-        {!response && !loading && (
+        {isHome && (
           <>
             <TrendingRow api={API} onOpen={(movie) => profile.openMovie(movie, null, 'Trending on TMDB this week.')} />
 

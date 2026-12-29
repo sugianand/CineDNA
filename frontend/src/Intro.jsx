@@ -3,9 +3,9 @@ import { introPixelRatio } from './introSettings.js'
 import Logo from './Logo.jsx'
 
 const DURATION = 2400
-const AMBER = [255, 200, 92]
-const VELVET = [214, 72, 120]
-const SCREEN = [238, 234, 247]
+const AMBER = [255, 162, 100]
+const TEAL = [72, 160, 164]
+const SCREEN = [238, 244, 242]
 const POINTS = 170 // per strand
 const RUNG_EVERY = 6 // a film-frame rung every N points
 
@@ -80,7 +80,7 @@ export default function Intro({ onDone }) {
       // lengthen as the camera speeds up.
       let ctx = trailCtx
       ctx.globalCompositeOperation = 'source-over'
-      ctx.fillStyle = `rgba(13, 9, 24, ${0.55 - 0.35 * dive})`
+      ctx.fillStyle = `rgba(6, 16, 18, ${0.55 - 0.35 * dive})`
       ctx.fillRect(0, 0, width, height)
       // Rungs, scan beam and aperture ring are redrawn sharp every frame.
       crispCtx.clearRect(0, 0, width, height)
@@ -154,7 +154,7 @@ export default function Intro({ onDone }) {
       // Strands as glowing point chains, depth-shaded (on the trail layer).
       ctx = trailCtx
       ctx.globalCompositeOperation = 'lighter'
-      for (const [phase, color] of [[0, AMBER], [Math.PI, VELVET]]) {
+      for (const [phase, color] of [[0, AMBER], [Math.PI, TEAL]]) {
         for (let i = 0; i <= POINTS; i++) {
           const u = i / POINTS - 0.5
           const p = project(u, phase)
@@ -180,9 +180,9 @@ export default function Intro({ onDone }) {
       if (scan > 0 && scan < 1 && alpha > 0) {
         const bx = cx + (scan - 0.5) * length * ax * zoom
         const g = ctx.createLinearGradient(bx - 80, 0, bx + 80, 0)
-        g.addColorStop(0, 'rgba(255,200,92,0)')
+        g.addColorStop(0, 'rgba(255,162,100,0)')
         g.addColorStop(0.5, rgba(AMBER, 0.12 * alpha * stretch))
-        g.addColorStop(1, 'rgba(255,200,92,0)')
+        g.addColorStop(1, 'rgba(255,162,100,0)')
         ctx.fillStyle = g
         ctx.fillRect(bx - 80, 0, 160, height)
       }

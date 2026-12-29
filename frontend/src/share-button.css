@@ -3,7 +3,7 @@
 .share > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .share-status {
   position: absolute; z-index: 4; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: 240px;
-  padding: 6px 12px; border-radius: 4px; background: var(--screen); color: var(--plum-950);
+  padding: 6px 14px; border-radius: 10px; background: var(--text); color: var(--ground);
   font-size: 13px; font-weight: 600; line-height: 1.35; pointer-events: none;
 }
 .share-status:empty { padding: 0; background: none; }

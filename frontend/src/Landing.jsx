@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight } from 'lucide-react'
 import Logo from './Logo.jsx'
 import LandingDetails from './LandingDetails.jsx'
 import PosterReel from './PosterReel.jsx'
@@ -55,15 +54,12 @@ export default function Landing({ onStart }) {
       <div className="landing">
         <PosterReel posters={reel.posters} />
         <div className="landing-shade" aria-hidden="true" />
-        <div className="landing-projector" aria-hidden="true">
-          <div className="landing-beam" />
-        </div>
         <div className="landing-content">
-          <span className="landing-brand"><Logo size={56} /> CineDNA</span>
+          <span className="landing-brand"><Logo size={40} /> CineDNA</span>
           <h1>Find a movie <span>by how it feels.</span></h1>
           <p>Type a mood or a movie you loved. Get picks, trailers and where to stream them.</p>
           <button type="button" className="landing-start" onClick={onStart} autoFocus>
-            Start finding movies <ArrowRight size={20} aria-hidden="true" />
+            Start finding movies
           </button>
           <a className="landing-more" href="#landing-how" onClick={showHowItWorks}>See how it works</a>
         </div>

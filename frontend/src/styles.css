@@ -1,29 +1,45 @@
-/* CineDNA — "house lights down" theme.
-   Plum auditorium dark, marquee-bulb amber, silver-screen text.
-   Display type: Big Shoulders Display (cinema marquee signage).
-   Body: Instrument Sans. Posters carry the colour; chrome stays quiet. */
+/* CineDNA look: "widescreen grade".
+
+   The idea: a film frame. Shadows graded teal, one warm tungsten light, and
+   display type drawn wide, the way anamorphic titles are. Posters carry the
+   colour; chrome gets out of the way.
+
+   Palette  ground #0a1416 · surface #122023 · raised #1b2e32
+            text #eef4f2 · muted #95abac · accent #ffa264
+   Type     Archivo only: 125% width for titles, normal width for reading.
+   Screens  Home     drifting poster wall > wide question > one big field > rows
+            Results  slim search > one spotlight frame > large posters
+            Movie    full-width still > title > poster and story > sections
+            Phone    the same order in one column, posters two up
+   Motion   the poster wall on home, and a still settling into the frame.
+
+   Deliberately absent: marquee bulbs, ticket stubs, all-caps labels, numbered
+   eyebrows, gradient text and glow. */
 
 :root {
-  /* Shared paint: a rail of house bulbs (size it where used) and the curtain folds. */
-  --bulb-rail: radial-gradient(circle, #ffe3a6 0 2.5px, rgba(255, 200, 92, 0.35) 3px, transparent 4.5px);
-  --curtain: repeating-linear-gradient(90deg, var(--velvet) 0 18px, #5c1b33 34px, #3d1325 46px, var(--velvet) 64px);
-  --plum-950: #150f26;
-  --plum-900: #1b1530;
-  --plum-800: #251d40;
-  --plum-700: #342a55;
-  --velvet: #7a2443;
-  --bulb: #ffc85c;
-  --bulb-soft: rgba(255, 200, 92, 0.14);
-  --screen: #eeeaf7;
-  --muted: #a49dbd;
-  --line: rgba(238, 234, 247, 0.12);
-  --good: #6fd39a;
-  --bad: #ff7a8a;
-  --display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
-  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ground: #0a1416;
+  --surface: #122023;
+  --raised: #1b2e32;
+  --text: #eef4f2;
+  --muted: #95abac;
+  --line: rgba(224, 244, 242, 0.13);
+  --accent: #ffa264;
+  --accent-hover: #ffb887;
+  --good: #7fd8a8;
+  --bad: #ff8189;
+  --body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius-poster: 10px;
+  --radius-panel: 18px;
   --radius-control: 999px;
-  --radius-panel: 22px;
+
+  /* Earlier token names, for stylesheets that still use them. */
+  --display: var(--body);
+  --plum-950: var(--ground);
+  --plum-900: var(--ground);
+  --plum-800: var(--surface);
+  --plum-700: var(--raised);
+  --screen: var(--text);
+  --bulb: var(--accent);
   color-scheme: dark;
 }
 
@@ -35,187 +51,160 @@ html { scroll-behavior: smooth; }
 }
 
 body {
-  margin: 0;
-  min-height: 100vh;
-  font-family: var(--body);
-  font-size: 16px;
-  line-height: 1.55;
-  color: var(--screen);
-  background:
-    radial-gradient(1200px 520px at 15% -10%, rgba(122, 36, 67, 0.45), transparent 70%),
-    radial-gradient(900px 500px at 100% 0%, rgba(255, 200, 92, 0.07), transparent 70%),
-    var(--plum-900);
+  margin: 0; min-height: 100vh;
+  font-family: var(--body); font-size: 16px; line-height: 1.55;
+  color: var(--text); background: var(--ground);
+  -webkit-font-smoothing: antialiased;
 }
 
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--bulb); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 h1, h2, h3 { margin: 0; }
-
-.app-shell { max-width: 1240px; margin: 0 auto; padding: 0 28px 48px; }
-
-@keyframes marquee-on {
-  0% { opacity: 0; text-shadow: none; }
-  35% { opacity: 1; text-shadow: none; }
-  45% { opacity: 0.55; }
-  60% { opacity: 1; text-shadow: 0 0 28px rgba(255, 200, 92, 0.35); }
+/* The wide cut, for every title. */
+h1, h2, h3, .brand {
+  font-stretch: 125%; font-weight: 700; letter-spacing: -0.015em; line-height: 1.08; text-wrap: balance;
 }
-.error { color: var(--bad); margin-top: 16px; }
+
+/* Full width, so the poster wall can bleed; content stays in a 1200px column. */
+.app-shell { --gutter: max(32px, calc(50% - 600px)); padding: 0 var(--gutter) 48px; overflow-x: clip; }
+
+.error { color: var(--bad); margin-top: 16px; scroll-margin: 16px; }
+.error a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+.search-notice { color: var(--muted); margin-top: 16px; max-width: 60ch; }
 
 /* Results ------------------------------------------------------------ */
-.results { padding-top: 12px; }
-/* The loading text changes height as it steps; don't let the browser scroll to compensate. */
-.results[aria-busy="true"] { overflow-anchor: none; }
-.error { scroll-margin: 16px; }
-.error a { color: var(--bulb); font-weight: 600; text-underline-offset: 3px; }
-.search-notice { color: var(--muted); margin-top: 16px; max-width: 60ch; }
-.movie-grid {
-  display: grid; gap: 34px 22px;
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
-}
+.results { padding-top: 8px; }
+/* The loading text changes as it steps; don't let the browser scroll to compensate.
+   The height keeps the footer from jumping up and back. */
+.results[aria-busy="true"] { overflow-anchor: none; min-height: 100vh; }
+.movie-grid { display: grid; gap: 40px 20px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .movie-poster { width: 100%; height: 100%; }
 .movie-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .poster-fallback {
   display: grid; place-content: center; justify-items: center; gap: 6px; height: 100%;
-  color: var(--muted); background: linear-gradient(160deg, var(--plum-700), var(--plum-950));
+  color: var(--muted); background: var(--raised);
 }
-.poster-fallback strong { font-family: var(--display); font-size: 48px; color: var(--screen); line-height: 1; }
+.poster-fallback strong { font-size: 40px; font-stretch: 125%; color: var(--text); line-height: 1; }
 .poster-fallback span { font-size: 12px; }
 
-.meta { margin-top: 3px; font-size: 13px; color: var(--muted); }
-
-.rate-buttons { display: inline-flex; gap: 4px; flex: none; }
-.rate-buttons button {
-  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
-  border: 1px solid var(--line); background: none; color: var(--muted);
+/* Rating and saving: quiet icons until used. */
+.card-actions, .rate-buttons { display: inline-flex; gap: 2px; flex: none; }
+.rate-buttons button, .save-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 34px; height: 34px; padding: 0;
+  border: 1px solid transparent; border-radius: var(--radius-control); background: none; color: var(--muted);
 }
-.rate-buttons button:hover { color: var(--screen); border-color: var(--screen); }
-.rate-buttons .rated-up { background: var(--good); border-color: var(--good); color: var(--plum-950); }
-.rate-buttons .rated-down { background: var(--bad); border-color: var(--bad); color: var(--plum-950); }
+.rate-buttons button:hover, .save-button:hover { color: var(--text); background: var(--raised); }
+.rate-buttons .rated-up { background: var(--good); color: var(--ground); }
+.rate-buttons .rated-down { background: var(--bad); color: var(--ground); }
+.save-button.is-saved { background: var(--accent); color: var(--ground); }
+.save-button-labelled { padding: 0 18px; font-weight: 600; font-size: 14px; }
 
-/* Movie page (dialog) ----------------------------------------------- */
+/* Movie page shell (dialog) ------------------------------------------ */
 .profile-backdrop {
   position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start;
-  overflow-y: auto; padding: 32px 16px; background: rgba(10, 7, 20, 0.78); backdrop-filter: blur(6px);
+  overflow-y: auto; padding: 32px 16px; background: rgba(3, 9, 10, 0.86);
 }
 .profile-panel {
-  position: relative; width: min(1000px, 100%); overflow: hidden;
-  background: var(--plum-950); border: 1px solid var(--line); border-radius: var(--radius-panel);
-  padding: 0 36px 36px; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
-  animation: panel-in 260ms ease-out both;
+  position: relative; width: min(1080px, 100%); overflow: hidden; padding: 0 36px 36px;
+  background: var(--ground); border: 1px solid var(--line); border-radius: var(--radius-panel);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+  animation: panel-in 240ms ease-out both;
 }
-@keyframes panel-in { from { opacity: 0; transform: translateY(18px); } }
+@keyframes panel-in { from { opacity: 0; transform: translateY(12px); } }
 .profile-close {
   position: absolute; top: 16px; right: 16px; z-index: 3; display: grid; place-items: center;
-  width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(21, 15, 38, 0.75); color: var(--screen);
+  width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(10, 20, 22, 0.78); color: var(--text);
 }
-.profile-close:hover { background: var(--plum-700); }
-
+.profile-close:hover { background: var(--raised); }
 .movie-profile-status { text-align: center; padding: 60px 20px; }
-.movie-profile-status svg { color: var(--bulb); }
+.movie-profile-status svg { color: var(--accent); }
 .movie-profile-status h2 { margin: 12px 0 6px; }
 .movie-profile-status p { color: var(--muted); }
 
-/* Small screens ------------------------------------------------------ */
-@media (max-width: 760px) {
-  .app-shell { padding: 0 16px 40px; }
-  .movie-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 14px; }
-  .profile-backdrop { padding: 0; }
-  .profile-panel { border-radius: 0; padding: 0 18px 28px; min-height: 100vh; }
-}
-
-/* Watchlist */
-.card-actions { display: inline-flex; gap: 4px; flex: none; }
-.save-button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 30px; height: 30px;
-  border-radius: var(--radius-control); border: 1px solid var(--line); background: none; color: var(--muted);
-}
-.save-button:hover { color: var(--screen); border-color: var(--screen); }
-.save-button.is-saved { background: var(--bulb); border-color: var(--bulb); color: var(--plum-950); }
-.save-button-labelled { padding: 0 14px; height: 36px; font-weight: 600; font-size: 14px; }
-
 /* Logo */
-.logo-mark { display: block; flex: none; border-radius: 10px; box-shadow: 0 0 22px rgba(255, 200, 92, 0.3); }
-.brand:hover .logo-mark { transform: rotate(-6deg); transition: transform 200ms ease; }
+.logo-mark { display: block; flex: none; }
 
 /* Opening transition (drawn on canvas; see Intro.jsx) */
 .intro {
   --hole: 0px;
-  position: fixed; inset: 0; z-index: 100; pointer-events: none; background: #0d0918;
+  position: fixed; inset: 0; z-index: 100; pointer-events: none; background: #061012;
   -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole), #000 calc(var(--hole) + 1px));
   mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole), #000 calc(var(--hole) + 1px));
 }
 .intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .intro-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); will-change: transform, opacity; }
-.intro-logo-mark { border-radius: 30px; box-shadow: 0 0 60px rgba(255, 200, 92, 0.45); }
+.intro-logo-mark { border-radius: 30px; }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
 
 /* Optional account ---------------------------------------------------- */
 .account { position: relative; flex: none; }
 .account-sign-in {
-  display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px;
+  display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px;
   border: 1px solid var(--line); border-radius: var(--radius-control); background: none; font-weight: 600; font-size: 14px;
 }
-.account-sign-in:hover { border-color: var(--bulb); color: var(--bulb); }
+.account-sign-in:hover { border-color: var(--text); }
 .account-avatar {
-  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--bulb); color: var(--plum-950); font-weight: 700;
+  display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--accent); color: var(--ground); font-weight: 700;
 }
 .account-menu {
   position: absolute; top: calc(100% + 10px); right: 0; z-index: 40; display: grid; gap: 6px;
   width: max-content; min-width: 220px; max-width: min(300px, calc(100vw - 32px)); padding: 16px;
-  background: var(--plum-950); border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
 }
 .account-menu p { margin: 0; }
 .account-email { font-weight: 600; overflow-wrap: anywhere; }
 .account-sync { color: var(--muted); font-size: 14px; }
 .account-menu button, .account-primary, .account-secondary {
-  display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 11px 18px;
-  border: 1px solid var(--line); border-radius: var(--radius-control); background: none; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 0 20px;
+  border: 1px solid var(--line); border-radius: var(--radius-control); background: none; font-weight: 600;
 }
 .account-menu button { margin-top: 8px; }
-.account-menu button:hover, .account-secondary:hover { border-color: var(--bulb); }
+.account-menu button:hover, .account-secondary:hover { border-color: var(--text); }
 .account-backdrop {
   position: fixed; inset: 0; z-index: 60; display: flex; overflow-y: auto; padding: 16px;
-  background: rgba(10, 7, 20, 0.78); backdrop-filter: blur(6px);
+  background: rgba(3, 9, 10, 0.86);
 }
 .account-dialog {
-  position: relative; width: min(420px, 100%); margin: auto; padding: 32px 28px 24px;
-  background: var(--plum-950); border: 1px solid var(--line); border-radius: var(--radius-panel);
-  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+  position: relative; width: min(420px, 100%); margin: auto; padding: 36px 28px 24px;
+  background: var(--surface); border-radius: var(--radius-panel); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
 }
-.account-dialog h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 36px; line-height: 1; }
+.account-dialog h2 { font-size: 28px; }
 .account-dialog > p { margin: 10px 0 20px; color: var(--muted); }
-.account-dialog > .account-primary { width: 100%; border-color: var(--bulb); background: var(--bulb); color: var(--plum-950); }
-.account-dialog form { display: grid; gap: 8px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.account-dialog > .account-primary { width: 100%; border-color: var(--accent); background: var(--accent); color: var(--ground); }
+.account-dialog form { display: grid; gap: 10px; margin-top: 20px; }
 .account-dialog label { font-size: 14px; font-weight: 600; }
 .account-dialog input {
-  width: 100%; min-width: 0; padding: 11px 14px; font-size: 16px;
-  background: var(--plum-800); border: 1px solid var(--line); border-radius: 11px;
+  width: 100%; min-width: 0; padding: 12px 16px; font-size: 16px;
+  background: var(--ground); border: 1px solid var(--line); border-radius: 12px;
 }
 .account-secondary[aria-disabled="true"] { opacity: 0.55; cursor: default; }
-.account-dialog > .account-message { margin: 12px 0 0; color: var(--screen); }
+.account-dialog > .account-message { margin: 12px 0 0; color: var(--text); }
 .account-dialog > .account-message:empty { margin: 0; }
 .account-menu .account-error, .account-dialog > .account-error { color: var(--bad); }
 .account-close {
   position: absolute; top: 14px; right: 14px; display: grid; place-items: center;
   width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted);
 }
-.account-close:hover { background: var(--plum-700); color: var(--screen); }
-@media (max-width: 760px) {
-  /* Icon only, so the header stays on one line; the button keeps its label. */
-  .account-sign-in { width: 36px; height: 36px; justify-content: center; padding: 0; }
-  .account-sign-in span { display: none; }
-}
+.account-close:hover { background: var(--raised); color: var(--text); }
 
 /* Skip link: off screen until it takes keyboard focus. */
 .skip-link {
   position: fixed; top: 8px; left: 8px; z-index: 70; padding: 10px 16px; transform: translateY(-200%);
-  background: var(--bulb); color: var(--plum-950); border-radius: var(--radius-control); font-weight: 700;
+  background: var(--accent); color: var(--ground); border-radius: var(--radius-control); font-weight: 700;
 }
 .skip-link:focus { transform: none; }
 
-/* Keeps the footer from jumping up and back while results load. */
-.results[aria-busy="true"] { min-height: 100vh; }
+/* Small screens ------------------------------------------------------ */
+@media (max-width: 760px) {
+  .app-shell { --gutter: 18px; padding-bottom: 40px; }
+  .movie-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 14px; }
+  .profile-backdrop { padding: 0; }
+  .profile-panel { border-radius: 0; padding: 0 18px 28px; min-height: 100vh; }
+  /* Icon only, so the header stays on one line; the button keeps its label. */
+  .account-sign-in { width: 38px; justify-content: center; padding: 0; }
+  .account-sign-in span { display: none; }
+}

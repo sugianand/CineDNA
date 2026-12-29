@@ -7,10 +7,7 @@ const STEPS = [
   'Lining up your best matches…',
 ]
 
-/**
- * Loading message that walks through what the search is doing, beside a film
- * leader that counts down as the steps go by.
- */
+/** Loading message that walks through what the search is doing, with a bar that keeps count. */
 export default function LoadingSteps() {
   const [step, setStep] = useState(0)
   useEffect(() => {
@@ -19,18 +16,10 @@ export default function LoadingSteps() {
   }, [])
   return (
     <div className="loading-banner" role="status">
-      <svg className="leader" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-        <circle className="leader-face" cx="50" cy="50" r="48" />
-        <g className="leader-sweep">
-          <path d="M50 50V2A48 48 0 0 0 8.4 26Z" />
-          <line x1="50" y1="50" x2="50" y2="2" />
-        </g>
-        <path className="leader-rule" d="M50 2V98M2 50H98" />
-        <circle className="leader-ring" cx="50" cy="50" r="39" />
-        <circle className="leader-ring" cx="50" cy="50" r="31" />
-        <text x="50" y="52">{STEPS.length - step}</text>
-      </svg>
-      <strong key={step}>{STEPS[step]}</strong>
+      <strong>{STEPS[step]}</strong>
+      <span className="loading-track" aria-hidden="true">
+        {STEPS.map((label, index) => <i key={label} className={index <= step ? 'done' : undefined} />)}
+      </span>
     </div>
   )
 }

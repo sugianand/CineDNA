@@ -194,17 +194,12 @@ export function getEmptyResultsCopy(responseMode, intent = {}) {
   }
 }
 
-export const DEFAULT_VIBE_QUERY = 'Like Interstellar, but darker and less complicated'
-
-export function getExampleSearches(mode, expandedCatalog) {
+/** Chips under the search box. Vibe chips are this page load's random picks. */
+export function getExampleSearches(mode, expandedCatalog, vibeExamples = []) {
   if (mode === 'title') {
     return expandedCatalog
       ? ['Baahubali', 'RRR', 'Interstellar']
       : ['Interstellar', 'Dune', '3 Idiots']
   }
-  return [
-    DEFAULT_VIBE_QUERY,
-    'A twisty Indian mystery with dark humor',
-    'Fast sci-fi with huge visuals and strong world building',
-  ]
+  return vibeExamples
 }

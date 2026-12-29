@@ -6,7 +6,7 @@ import { MAX_SEARCH_QUERY_LENGTH } from './searchRouting.js'
 const PLACEHOLDER_MS = 3000
 const BULB_PITCH = 24
 
-/** Cycles through the example searches, holding still while the person is typing. */
+/** Cycles through ideas while the box is empty and unfocused. */
 function useRotatingExample(examples, hold) {
   const [index, setIndex] = useState(0)
 
@@ -74,6 +74,7 @@ export default function SearchHero({
   query,
   loading,
   examples,
+  placeholders,
   inputRef,
   modeButtons,
   errorRef,
@@ -91,7 +92,7 @@ export default function SearchHero({
   onResetTaste,
 }) {
   const [focused, setFocused] = useState(false)
-  const example = useRotatingExample(examples, focused && query !== '')
+  const example = useRotatingExample(placeholders, focused || query !== '')
   const minLength = mode === 'vibe' ? 3 : 1
 
   const modeTab = (value, Icon, label) => (

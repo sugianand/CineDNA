@@ -76,6 +76,7 @@ function App({ inert = false, focusOnReady = false }) {
           query={search.query}
           loading={loading}
           examples={search.examples}
+          placeholders={search.placeholders}
           inputRef={search.refs.searchInput}
           modeButtons={search.refs.modeButtons}
           errorRef={search.refs.errorMessage}

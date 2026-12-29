@@ -12,7 +12,6 @@ import {
 } from '../resultsView.js'
 import { getSearchExitHref, getSearchHref, parseSearchLink } from '../searchLinks.js'
 import {
-  DEFAULT_VIBE_QUERY,
   getApiSearchMode,
   getExampleSearches,
   getResponseMode,
@@ -20,6 +19,7 @@ import {
   validateSearchQuery,
 } from '../searchRouting.js'
 import { canStepBackFromProfile, needsScrollToResults } from '../viewNavigation.js'
+import { pickPageSuggestions, readLastShown, rememberShown } from '../vibePrompts.js'
 import { useRecentSearches } from './useRecentSearches.js'
 
 /** Shown while a request waits for the free host to wake up or redeploy. */
@@ -58,7 +58,9 @@ function arrivedByMovieLink() {
  */
 export function useSearch({ watchlist, expandedCatalog }) {
   const [linkedSearch] = useState(() => (arrivedByMovieLink() ? null : readUrlSearch()))
-  const [query, setQuery] = useState(linkedSearch?.query ?? DEFAULT_VIBE_QUERY)
+  // Picked once per page load, so nothing shifts while the page is open.
+  const [suggestions] = useState(() => pickPageSuggestions(Math.random, readLastShown()))
+  const [query, setQuery] = useState(linkedSearch?.query ?? suggestions.query)
   const [mode, setMode] = useState(linkedSearch?.mode ?? 'vibe')
   const [loading, setLoading] = useState(false)
   const [storedResponse, setResponse] = useState(null)
@@ -90,9 +92,11 @@ export function useSearch({ watchlist, expandedCatalog }) {
   ), [isWatchlist, storedResponse, watchlist])
 
   const examples = useMemo(
-    () => getExampleSearches(mode, expandedCatalog),
-    [expandedCatalog, mode],
+    () => getExampleSearches(mode, expandedCatalog, suggestions.examples),
+    [expandedCatalog, mode, suggestions],
   )
+
+  useEffect(() => rememberShown(suggestions), [suggestions])
 
   useEffect(() => () => searchRequests.current.cancel(), [])
 
@@ -174,7 +178,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
     setResponse(null)
     setError('')
     setMode('vibe')
-    setQuery(DEFAULT_VIBE_QUERY)
+    setQuery(suggestions.query)
     if (hadFocus) requestAnimationFrame(() => searchInput.current?.focus({ preventScroll: true }))
   }
 
@@ -320,7 +324,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
   function chooseMode(nextMode) {
     clearResults()
     setMode(nextMode)
-    setQuery(nextMode === 'title' ? '' : DEFAULT_VIBE_QUERY)
+    setQuery(nextMode === 'title' ? '' : suggestions.query)
   }
 
   function selectMode(nextMode) {
@@ -404,6 +408,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
     error,
     notice,
     examples,
+    placeholders: mode === 'title' ? examples : suggestions.placeholders,
     recentSearches,
     response,
     storedResponse,

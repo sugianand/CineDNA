@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { API } from '../api.js'
+import { API, LIVE_SITE, PREVIEW_ONLY, fetchWithRetry } from '../api.js'
 import { parseMovieProfileLink } from '../movieLinks.js'
 import { createRequestTracker } from '../requestTracker.js'
 import {
@@ -21,6 +21,15 @@ import {
 } from '../searchRouting.js'
 import { canStepBackFromProfile, needsScrollToResults } from '../viewNavigation.js'
 import { useRecentSearches } from './useRecentSearches.js'
+
+/** Shown while a request waits for the free host to wake up or redeploy. */
+const WAKING_NOTICE = 'Waking up the CineDNA server. The first search after a quiet spell can take up to a minute.'
+
+/** Preview builds cannot reach the API, so search points people to the live site. */
+const PREVIEW_SEARCH_ERROR = {
+  message: 'Search does not work inside this preview, because it blocks connections to the CineDNA server.',
+  link: { href: LIVE_SITE, label: 'Open CineDNA to search' },
+}
 
 /** The search the current history entry stands for. */
 function readUrlSearch() {
@@ -56,6 +65,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
   const [responseMode, setResponseMode] = useState('vibe')
   const [visibleVibeResults, setVisibleVibeResults] = useState(INITIAL_VIBE_RESULTS)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const { recentSearches, rememberSearch } = useRecentSearches()
   const searchRequests = useRef(null)
   const searchInput = useRef(null)
@@ -186,14 +196,26 @@ export function useSearch({ watchlist, expandedCatalog }) {
     focusResultsPending.current = false
     setLoading(true)
     setError('')
+    setNotice('')
     setResponse(null)
 
+    if (PREVIEW_ONLY) {
+      requestTracker.finish(controller)
+      setLoading(false)
+      setError(PREVIEW_SEARCH_ERROR)
+      return
+    }
+
     try {
-      const res = await fetch(`${API}${path}`, {
+      const res = await fetchWithRetry(`${API}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
         signal: controller.signal,
+      }, {
+        onRetry: () => {
+          if (requestTracker.isActive(controller)) setNotice(WAKING_NOTICE)
+        },
       })
       if (!res.ok) throw new Error('Request failed')
       const body = await res.json()
@@ -209,6 +231,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
       if (requestTracker.isActive(controller)) {
         requestTracker.finish(controller)
         setLoading(false)
+        setNotice('')
       }
     }
   }
@@ -379,6 +402,7 @@ export function useSearch({ watchlist, expandedCatalog }) {
     mode,
     loading,
     error,
+    notice,
     examples,
     recentSearches,
     response,

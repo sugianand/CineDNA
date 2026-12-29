@@ -78,6 +78,7 @@ export default function SearchHero({
   modeButtons,
   errorRef,
   error,
+  notice,
   recentSearches,
   taste,
   onQueryChange,
@@ -190,7 +191,18 @@ export default function SearchHero({
         )}
       </div>
 
-      {error && <p ref={errorRef} className="error" role="alert">{error}</p>}
+      {notice && !error && <p className="search-notice" role="status">{notice}</p>}
+      {error && (
+        <p ref={errorRef} className="error" role="alert">
+          {typeof error === 'string' ? error : error.message}
+          {error.link && (
+            <>
+              {' '}
+              <a href={error.link.href} target="_blank" rel="noopener noreferrer">{error.link.label}</a>
+            </>
+          )}
+        </p>
+      )}
     </section>
   )
 }

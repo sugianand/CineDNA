@@ -80,6 +80,7 @@ function App({ inert = false, focusOnReady = false }) {
           modeButtons={search.refs.modeButtons}
           errorRef={search.refs.errorMessage}
           error={search.error}
+          notice={search.notice}
           recentSearches={!response && !loading ? search.recentSearches : []}
           taste={taste}
           onQueryChange={search.setQuery}

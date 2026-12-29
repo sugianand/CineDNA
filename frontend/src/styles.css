@@ -68,6 +68,8 @@ h1, h2, h3 { margin: 0; }
 /* The loading text changes height as it steps; don't let the browser scroll to compensate. */
 .results[aria-busy="true"] { overflow-anchor: none; }
 .error { scroll-margin: 16px; }
+.error a { color: var(--bulb); font-weight: 600; text-underline-offset: 3px; }
+.search-notice { color: var(--muted); margin-top: 16px; max-width: 60ch; }
 .movie-grid {
   display: grid; gap: 34px 22px;
   grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));

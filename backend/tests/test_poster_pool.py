@@ -155,6 +155,17 @@ class BuildTests(PosterPoolTestCase):
         self.assertEqual(module._group_counts(items), {"south-indian": 320, "tv": 150})
 
 
+class SettledFilmTests(unittest.TestCase):
+    def test_low_vote_south_indian_films_must_be_a_year_old(self):
+        south = next(source for source in module.SOURCES if source.name == "ta")
+        hollywood = next(source for source in module.SOURCES if source.name == "en")
+        self.assertEqual(module._settled_params(south, 150), {})
+        self.assertEqual(module._settled_params(hollywood, 20), {})
+        cutoff = module._settled_params(south, 20)["primary_release_date.lte"]
+        days_old = (datetime.now().date() - datetime.fromisoformat(cutoff).date()).days
+        self.assertIn(days_old, (364, 365, 366))
+
+
 class CachingTests(PosterPoolTestCase):
     def test_without_token_is_empty_and_starts_nothing(self):
         self.built_pool()

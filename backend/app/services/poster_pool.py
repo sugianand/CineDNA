@@ -16,7 +16,7 @@ import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app.services.tmdb import (
@@ -67,7 +67,7 @@ def _south_indian(language: str, quota: int, floors: tuple[int, ...]) -> Source:
         ("with_original_language", language),
         ("without_genres", "99"),
         # Looser floors must not let poorly rated films fill the share.
-        ("vote_average.gte", "6.5"),
+        ("vote_average.gte", "6.3"),
     ))
 
 
@@ -78,10 +78,10 @@ _TV_EXCLUDED = ("without_genres", "10767,10763,99,10764,10766,10762")
 _TV_EXCLUDED_LIVE = ("without_genres", "10767,10763,99,10764,10766,10762,16")
 
 SOURCES = (
-    _south_indian("ta", 130, (150, 75, 40)),
-    _south_indian("te", 130, (150, 75, 40)),
-    _south_indian("ml", 130, (150, 75, 40)),
-    _south_indian("kn", 60, (60, 30)),
+    _south_indian("ta", 130, (150, 75, 40, 20)),
+    _south_indian("te", 130, (150, 75, 40, 20)),
+    _south_indian("ml", 130, (150, 75, 40, 20)),
+    _south_indian("kn", 60, (60, 30, 15)),
     Source("en", "movie", "hollywood", 400, (2500, 1500), (
         ("with_original_language", "en"),
         ("without_genres", "99"),
@@ -129,11 +129,24 @@ def _pool_item(raw: dict, source: Source) -> dict | None:
     }
 
 
+# Below this many votes a film is only taken once it has been out a year, so a
+# brand-new release with a handful of glowing votes cannot pass for a classic.
+SETTLED_VOTES = 40
+
+
+def _settled_params(source: Source, floor: int) -> dict:
+    if source.group != "south-indian" or floor >= SETTLED_VOTES:
+        return {}
+    cutoff = datetime.now(timezone.utc).date() - timedelta(days=365)
+    return {"primary_release_date.lte": cutoff.isoformat()}
+
+
 def _fetch_page(request: tuple[Source, int, int]) -> dict | None:
     source, floor, page = request
     try:
         return _tmdb_get(f"/discover/{source.kind}", {
             **dict(source.params),
+            **_settled_params(source, floor),
             "sort_by": "vote_average.desc",
             "vote_count.gte": floor,
             "include_adult": "false",

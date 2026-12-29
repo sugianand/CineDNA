@@ -8,7 +8,8 @@ from functools import lru_cache
 from typing import Dict, List, Tuple
 
 from app.models import MovieDNA, SearchIntent
-from app.services.scoring import dimension_distance, matching_preferences
+from app.services.scoring import INDIAN_LANGUAGES, dimension_distance, matching_preferences
+from app.services.tmdb import requested_languages
 
 
 FAST_PACING_TERMS = (
@@ -254,7 +255,7 @@ THEME_VOCAB = {
 THEME_ALIASES = {
     "action": ACTION_COMEDY_TERMS + VIOLENCE_TERMS,
     "adventure": ("adventurous", "adventures"),
-    "animation": ("animated", "cartoon", "cartoons"),
+    "animation": ("animated", "cartoon", "cartoons", "anime"),
     "biography": (
         "biographical", "biographical drama", "biopic", "biopics",
     ) + TRUE_STORY_TERMS,
@@ -296,7 +297,8 @@ COUNTRY_ALIASES = {
     "Hong Kong": ("hong kong",),
     "India": (
         "india", "indian", "bollywood", "hindi", "telugu", "tamil", "malayalam",
-        "kannada", "bengali", "marathi", "punjabi", "gujarati",
+        "kannada", "bengali", "marathi", "punjabi", "gujarati", "tollywood",
+        "kollywood", "mollywood", "sandalwood",
     ),
     "Ireland": ("ireland", "irish"),
     "Italy": ("italy", "italian"),
@@ -1698,6 +1700,7 @@ def parse_search_intent(
     exclude_themes: List[str] = []
     preferred_countries: List[str] = []
     excluded_countries: List[str] = []
+    languages = list(requested_languages(trait_query))
     min_year, max_year = _extract_year_range(trait_query)
     prefer_recent = _requests_recent_releases(trait_query)
     prefer_non_recent = _requests_non_recent_releases(trait_query)
@@ -1725,6 +1728,11 @@ def parse_search_intent(
             excluded_countries.append(country)
         elif matches:
             preferred_countries.append(country)
+
+    # "not Hindi" rules out one language, not every film from India.
+    if INDIAN_LANGUAGES & set(languages) and "India" in excluded_countries:
+        excluded_countries.remove("India")
+        preferred_countries.append("India")
 
     catalog_genres = {
         normalized
@@ -1949,6 +1957,7 @@ def parse_search_intent(
         ),
         exclude_themes=sorted(set(exclude_themes)),
         preferred_countries=preferred_countries,
+        languages=languages,
         excluded_countries=excluded_countries,
         reference_titles=reference_titles,
         excluded_titles=excluded_titles,

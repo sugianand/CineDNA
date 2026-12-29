@@ -12,6 +12,7 @@ Any failure returns None so the caller can fall back to rule-based search.
 """
 from __future__ import annotations
 
+import logging
 import math
 import re
 import time
@@ -28,11 +29,16 @@ from app.services.expand import EXPAND_ABOVE, MAX_RESULTS, fill_results
 from app.services.llm import generate_json
 from app.services.scoring import matches_hard_constraints, rank_movies
 
+log = logging.getLogger(__name__)
+
 MAX_CANDIDATES = 30
 MIN_FIT = 45
 # The one-call fast path needs this many usable picks before it skips the
 # slower discovery + rerank pass.
 FAST_PATH_MIN = 8
+# A long list is filled from discovery anyway, so a few confirmed picks are
+# enough to lead it without waiting for a second model call.
+LONG_FAST_PATH_MIN = 3
 
 _UNDERSTAND_SCHEMA = {
     "type": "OBJECT",
@@ -69,14 +75,10 @@ _UNDERSTAND_SCHEMA = {
     "required": ["summary", "genres", "keywords", "traits", "suggestions"],
 }
 
-_MORE_TITLES_SCHEMA = {
-    "type": "ARRAY",
-    "items": {
-        "type": "OBJECT",
-        "properties": {"title": {"type": "STRING"}, "year": {"type": "INTEGER"}},
-        "required": ["title", "year"],
-    },
-}
+# Plain "Title (year)" strings: a second list must not slow the answer enough
+# to lose the whole request to a timeout.
+_MORE_TITLES_SCHEMA = {"type": "ARRAY", "items": {"type": "STRING"}}
+_MORE_TITLES = 15
 
 _RERANK_SCHEMA = {
     "type": "ARRAY",
@@ -121,20 +123,25 @@ Return JSON:
   pacing, setting, audience, and every constraint they gave. Do not include
   movies they named. Prefer variety over sequels. For each also give
   fit (0-100, honest: 90+ only for near-perfect matches) and why: one short,
-  specific, spoiler-free sentence (max 18 words) telling the viewer why it
+  specific, spoiler-free sentence (max 14 words) telling the viewer why it
   fits their request."""
+    languages = tmdb.requested_languages(query)
+    if languages:
+        prompt += f"""
+- They named a language: suggest only films originally made in these ISO 639-1
+  languages: {", ".join(languages)}."""
     schema, timeout = _UNDERSTAND_SCHEMA, 12.0
     if more:
         # Title and year only: a second set of scored reasons would take the
         # model long enough to risk the whole request timing out.
-        prompt += """
-- more_titles: 20 further real movies that fit, different from suggestions,
-  best first, each only title and release year."""
+        prompt += f"""
+- more_titles: {_MORE_TITLES} further real movies that fit, different from
+  suggestions, best first, each as one string "Title (year)" and nothing else."""
         schema = {
             **schema,
             "properties": {**schema["properties"], "more_titles": _MORE_TITLES_SCHEMA},
         }
-        timeout = 16.0
+        timeout = 13.0
     data = generate_json(prompt, schema, timeout=timeout, temperature=0.3)
     return data if isinstance(data, dict) else None
 
@@ -352,6 +359,7 @@ def _intent_from(
         min_year=min_year,
         max_year=max_year,
         prefer_recent=explicit_intent.prefer_recent if explicit_intent else False,
+        languages=list(explicit_intent.languages) if explicit_intent else [],
     )
 
 
@@ -391,7 +399,10 @@ def gather(
             # title lookups and curated fallbacks if its worker fails.
             discovered = []
 
-    rule_ranked = [movie for movie, _ in rank_movies(list(catalog), intent, 8)]
+    # The curated catalog doesn't record language, so it sits out when one is named.
+    rule_ranked = [] if intent.languages else [
+        movie for movie, _ in rank_movies(list(catalog), intent, 8)
+    ]
 
     eligible = [
         movie for movie in [*looked_up, *discovered, *rule_ranked]
@@ -417,7 +428,9 @@ def gather(
     return pool_movies
 
 
-def rerank(query: str, movies: Sequence[MovieDNA]) -> Optional[Dict[int, tuple[int, str]]]:
+def rerank(
+    query: str, movies: Sequence[MovieDNA], timeout: float = 18.0,
+) -> Optional[Dict[int, tuple[int, str]]]:
     lines = []
     for index, movie in enumerate(movies):
         plot = re.sub(r"\s+", " ", movie.summary or "")[:200]
@@ -435,7 +448,7 @@ exact words, tone, audience and any constraints; 90+ only for near-perfect
 fits, under 40 if it clearly misses or breaks a constraint), and why: one
 short sentence (max 18 words) telling the viewer why it fits their request,
 specific to the movie. No spoilers."""
-    data = generate_json(prompt, _RERANK_SCHEMA, timeout=18.0, temperature=0.1)
+    data = generate_json(prompt, _RERANK_SCHEMA, timeout=timeout, temperature=0.1)
     if not isinstance(data, (dict, list)):
         return None
     scores: Dict[int, tuple[int, str]] = {}
@@ -508,12 +521,13 @@ def fast_results(
     limit: int,
     *,
     lookup: SuggestionLookup = _lookup_suggestion,
+    minimum: int = FAST_PATH_MIN,
 ) -> Optional[List[tuple[MovieDNA, int, str]]]:
     """One-call path: trust the model's own scored picks once TMDB confirms
     them, skipping discovery and the second (rerank) model call."""
     notes = _suggestion_notes(understanding.get("suggestions"))
     suggestions = [s for s in _model_suggestions(understanding.get("suggestions")) if _suggestion_key(*s) in notes]
-    if len(suggestions) < FAST_PATH_MIN:
+    if len(suggestions) < minimum:
         return None
     with ThreadPoolExecutor(max_workers=10) as pool:
         found = list(pool.map(lookup, suggestions))
@@ -532,7 +546,7 @@ def fast_results(
             continue
         seen.add(_key(movie))
         rows.append((movie, fit, why))
-    if len(rows) < min(limit, FAST_PATH_MIN):
+    if len(rows) < min(limit, minimum):
         return None
     rows.sort(key=lambda row: row[1], reverse=True)
     return rows[:limit]
@@ -548,8 +562,11 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
         # Let the deterministic path report these unsatisfiable filters.
         return None
     expanded = limit > EXPAND_ABOVE
+    started = time.monotonic()
     understanding = understand(query, more=True) if expanded else understand(query)
+    log.info("AI search: understand took %.1fs", time.monotonic() - started)
     if not understanding:
+        log.info("AI search fallback: the model gave no usable reading of the request")
         return None
     intent = _intent_from(understanding, explicit_intent)
 
@@ -559,7 +576,8 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
     if not expanded:
         return _top_picks(query, understanding, intent, limit, catalog, lookup)
 
-    languages = tmdb.requested_languages(query)
+    started = time.monotonic()
+    languages = intent.languages
     turned_down: List[MovieDNA] = []
     with ThreadPoolExecutor(max_workers=2) as pool:
         discovery = pool.submit(tmdb.discover_tmdb_pool, intent, languages)
@@ -570,9 +588,9 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
         except Exception:
             discovered = []  # keep the model's picks if the deeper pool fails
         named = extras.result()
-    if top is None:
-        return None
-    intent, head = top
+    log.info("AI search: picks and discovery took %.1fs", time.monotonic() - started)
+    # Without ranked picks, the model's reading of the request still stands.
+    head = top[1] if top else []
     # Suggestions the model itself scored as poor fits stay out.
     notes = _suggestion_notes(understanding.get("suggestions"))
     rejected = turned_down + [
@@ -583,14 +601,33 @@ def _ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[
     ]
     # The curated catalog doesn't record language, so it sits out when one is named.
     curated = [] if languages else [(movie, False) for movie in tmdb.with_tmdb_artwork(list(catalog))]
-    return intent, fill_results(
+    started = time.monotonic()
+    results = fill_results(
         head, [*discovered, *curated], intent, limit, named=named, rejected=rejected,
+        topup=tmdb.topup_tiers(intent),
     )
+    log.info("AI search: fill took %.1fs, %d results", time.monotonic() - started, len(results))
+    if not results:
+        log.info("AI search fallback: nothing passed the filters")
+        return None
+    return intent, results
+
+
+def _parse_title(value: str) -> dict:
+    """Split "Title (year)" into the same shape as a full suggestion."""
+    match = re.fullmatch(r"\s*(.*?)\s*\((\d{4})\)\s*", value)
+    if match:
+        return {"title": match[1], "year": int(match[2])}
+    return {"title": value}
 
 
 def _named_extras(understanding: dict, lookup: SuggestionLookup) -> List[MovieDNA]:
     """TMDB profiles for the model's further, unscored titles."""
-    titles = _model_suggestions(understanding.get("more_titles"), limit=20)
+    items = [
+        _parse_title(item) if isinstance(item, str) else item
+        for item in _model_items(understanding.get("more_titles"))
+    ]
+    titles = _model_suggestions(items, limit=_MORE_TITLES)
     with ThreadPoolExecutor(max_workers=10) as pool:
         return [
             movie for movie in pool.map(lookup, titles)
@@ -608,7 +645,11 @@ def _top_picks(
     turned_down: Optional[List[MovieDNA]] = None,
 ) -> Optional[tuple[SearchIntent, List[SearchResult]]]:
     """The model-ranked list: its own scored picks, else gather and rerank."""
-    quick = fast_results(understanding, intent, limit, lookup=lookup)
+    expanded = turned_down is not None
+    quick = fast_results(
+        understanding, intent, limit, lookup=lookup,
+        minimum=LONG_FAST_PATH_MIN if expanded else FAST_PATH_MIN,
+    )
     if quick:
         artwork = tmdb.with_tmdb_artwork([movie for movie, _, _ in quick])
         return intent, [
@@ -617,9 +658,11 @@ def _top_picks(
         ]
     candidates = gather(understanding, intent, catalog, lookup=lookup)
     if not candidates:
+        log.info("AI search: no candidates to rank")
         return None
-    scores = rerank(query, candidates)
+    scores = rerank(query, candidates, timeout=7.0) if expanded else rerank(query, candidates)
     if not scores:
+        log.info("AI search: rerank unavailable")
         return None
     if turned_down is not None:
         turned_down.extend(candidates[i] for i, (fit, _) in scores.items() if fit < MIN_FIT)
@@ -633,6 +676,7 @@ def _top_picks(
         # Treat an all-low-confidence rerank as an AI miss. Returning an empty
         # successful result would suppress the deterministic search fallback
         # even though it may still have useful candidates for the viewer.
+        log.info("AI search: rerank scored every candidate too low")
         return None
     artwork = tmdb.with_tmdb_artwork([movie for movie, _, _ in ranked])
     results = [

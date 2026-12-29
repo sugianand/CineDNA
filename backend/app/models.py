@@ -16,6 +16,9 @@ class MovieDNA(BaseModel):
     source_id: Optional[str] = None
     original_title: Optional[str] = None
     poster_url: Optional[str] = None
+    # Used for filtering and ranking only; never part of a response.
+    original_language: Optional[str] = Field(default=None, exclude=True)
+    vote_count: Optional[int] = Field(default=None, exclude=True)
 
     @field_validator("dimensions")
     @classmethod
@@ -78,6 +81,8 @@ class SearchIntent(BaseModel):
     exclude_themes: List[str] = []
     explanation: str = ""
     preferred_countries: List[str] = []
+    # ISO 639-1 codes the viewer named; a hard filter when present.
+    languages: List[str] = []
     excluded_countries: List[str] = []
     reference_titles: List[str] = []
     excluded_titles: List[str] = []

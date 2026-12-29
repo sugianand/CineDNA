@@ -1,5 +1,8 @@
+import logging
 import os
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -33,7 +36,6 @@ from app.services.tmdb import (
     resolve_local_movie_profile,
     discover_tmdb_movies,
     discover_tmdb_pool,
-    requested_languages,
     get_tmdb_movie,
     has_exact_local_title,
     looks_like_title_query,
@@ -44,7 +46,20 @@ from app.services.tmdb import (
     similar_movies,
     title_match_score,
     tmdb_is_configured,
+    topup_tiers,
 )
+
+log = logging.getLogger(__name__)
+
+# Uvicorn leaves application loggers silent below WARNING; show why a search
+# fell back and how long each phase took.
+_app_log = logging.getLogger("app")
+if not _app_log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    _app_log.addHandler(_handler)
+    _app_log.setLevel(logging.INFO)
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -137,6 +152,16 @@ def _is_rated_movie(movie: MovieDNA, rated: MovieDNA) -> bool:
         for alias in (rated.title, rated.original_title or "")
         if alias
     )
+
+
+def _discover(intent: SearchIntent, limit: int) -> tuple[list, list]:
+    """The quick discovery page and, for long lists, the deeper pool at once."""
+    if not tmdb_is_configured():
+        return [], []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        quick = pool.submit(discover_tmdb_movies, intent)
+        deep = pool.submit(discover_tmdb_pool, intent) if limit > EXPAND_ABOVE else None
+        return quick.result(), deep.result()[0] if deep else []
 
 
 def _curated_pool() -> list[tuple[MovieDNA, bool]]:
@@ -322,6 +347,7 @@ def search_movies(request: SearchRequest):
         intent.exclude_themes,
         intent.preferred_countries,
         intent.excluded_countries,
+        intent.languages,
         intent.reference_titles,
         intent.excluded_titles,
         intent.min_year is not None,
@@ -449,14 +475,26 @@ def search_movies(request: SearchRequest):
                 results=ai_results,
                 ai_provider="gemini+tmdb",
             )
+        log.info("Using rule-based search: AI search gave no result")
+    else:
+        log.info(
+            "Using rule-based search: %s",
+            "no Gemini key" if not llm_enabled()
+            else "no TMDB token" if not tmdb_is_configured()
+            else "reference movie supplied",
+        )
 
     # Discover a larger candidate pool instead of limiting vibe results to
     # the small hand-curated catalog. Keep the offline catalog on API failures.
-    candidates = list(MOVIES)
-    external_movies = discover_tmdb_movies(intent) if tmdb_is_configured() else []
+    started = time.monotonic()
+    external_movies, discovered = _discover(intent, request.limit)
+    # The curated catalog doesn't record language, so it only stands in for a
+    # named one when TMDB has nothing to offer.
+    candidates = [] if intent.languages and (external_movies or discovered) else list(MOVIES)
     for movie in external_movies:
         if not _is_duplicate_catalog_movie(movie, candidates):
             candidates.append(movie)
+    log.info("Rule-based search: discovery took %.1fs", time.monotonic() - started)
 
     allowed_reference_titles: tuple[str, ...] = ()
     if request.reference_movie is not None:
@@ -496,18 +534,21 @@ def search_movies(request: SearchRequest):
     ]
 
     if request.limit > EXPAND_ABOVE:
-        languages = requested_languages(request.query)
-        discovered, _complete = discover_tmdb_pool(intent, languages)
         results = fill_results(
             results,
             # The curated catalog doesn't record language.
-            [*discovered, *([] if languages else _curated_pool())],
+            [*discovered, *([] if intent.languages else _curated_pool())],
             intent,
             request.limit,
             rejected=[request.reference_movie] if request.reference_movie else [],
             allowed_reference_titles=allowed_reference_titles,
+            topup=topup_tiers(intent),
         )
         external_movies = external_movies or [movie for movie, _ in discovered]
+    log.info(
+        "Rule-based search: %.1fs in total, %d results",
+        time.monotonic() - started, len(results),
+    )
 
     return SearchResponse(
         query=request.query,
@@ -524,7 +565,7 @@ def for_you(request: TasteRequest):
         raise HTTPException(status_code=422, detail="Like at least one movie first.")
     intent = build_taste_intent(request.liked, request.disliked)
     candidates = list(MOVIES)
-    external_movies = discover_tmdb_movies(intent) if tmdb_is_configured() else []
+    external_movies, discovered = _discover(intent, request.limit)
     for movie in external_movies:
         if not _is_duplicate_catalog_movie(movie, candidates):
             candidates.append(movie)
@@ -547,13 +588,16 @@ def for_you(request: TasteRequest):
         for movie, (_, score) in zip(artwork, ranked)
     ]
     if request.limit > EXPAND_ABOVE:
-        discovered, _complete = discover_tmdb_pool(intent)
         results = fill_results(
             results,
             [row for row in [*discovered, *_curated_pool()] if unrated(row[0])],
             intent,
             request.limit,
             allowed_reference_titles=intent.reference_titles,
+            topup=(
+                [movie for movie in tier if unrated(movie)]
+                for tier in topup_tiers(intent)
+            ),
         )
     return SearchResponse(
         query="For you",

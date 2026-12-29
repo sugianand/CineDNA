@@ -1,0 +1,245 @@
+"""Named languages, quality floors, top-ups, Gemini fallbacks and speed."""
+import os
+import random
+import time
+import unittest
+from unittest.mock import MagicMock, patch
+
+from fastapi.testclient import TestClient
+
+from app.data.movies import MOVIES
+from app.main import app
+from app.models import MovieDNA, SearchIntent
+from app.services import ai_search, llm, tmdb
+from app.services.ai import parse_search_intent
+from app.services.expand import fill_results
+from app.services.scoring import confidence_penalty, matches_hard_constraints, rank_movies
+
+
+def _item(number, **overrides):
+    return {
+        "id": number, "title": f"Film {number}", "release_date": "2005-05-04",
+        "poster_path": f"/{number}.jpg", "genre_ids": [18, 10751], "vote_count": 900,
+        "vote_average": 7.0, "overview": "A family drama.", "adult": False,
+        "original_language": "en", **overrides,
+    }
+
+
+def _movie(number, **overrides):
+    return tmdb._from_tmdb(_item(number, **overrides))
+
+
+def _response(results):
+    response = MagicMock()
+    response.json.return_value = {"results": results}
+    return response
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        for clear in (
+            ai_search._CACHE.clear, tmdb._PAGE_CACHE.clear,
+            tmdb._keyword_id.cache_clear, tmdb.similar_movies.cache_clear,
+        ):
+            clear()
+            self.addCleanup(clear)
+        self.start(patch.dict(os.environ, {"TMDB_READ_TOKEN": "t", "GEMINI_API_KEY": ""}))
+        self.client = TestClient(app)
+
+    def start(self, patcher):
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
+class LanguageTests(Base):
+    def test_words_become_language_codes(self):
+        for query, codes in (
+            ("feel-good Telugu family drama", ["te"]),
+            ("a Tollywood action film", ["te"]),
+            ("Kollywood gangster movie", ["ta"]),
+            ("Mollywood thriller", ["ml"]),
+            ("Sandalwood crime", ["kn"]),
+            ("Bollywood romance", ["hi"]),
+            ("Korean revenge thriller", ["ko"]),
+            ("cozy anime", ["ja"]),
+            ("Spanish horror", ["es"]),
+            ("French comedy", ["fr"]),
+            ("south indian movie", ["ta", "te", "ml", "kn"]),
+            ("something like The French Dispatch", []),
+            ("a heist movie", []),
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(parse_search_intent(query, MOVIES).languages, codes)
+
+    def test_ruling_out_hindi_keeps_other_indian_films(self):
+        intent = parse_search_intent("south indian thriller, not Hindi", MOVIES)
+        self.assertEqual(intent.excluded_countries, [])
+        self.assertEqual(intent.preferred_countries, ["India"])
+
+    def test_named_language_is_a_hard_filter(self):
+        intent = SearchIntent(target_dimensions={}, languages=["te"])
+        self.assertTrue(matches_hard_constraints(_movie(1, original_language="te"), intent))
+        self.assertFalse(matches_hard_constraints(_movie(2, original_language="hi"), intent))
+
+    def test_ai_intent_carries_the_language(self):
+        explicit = parse_search_intent("Malayalam thriller", MOVIES)
+        self.assertEqual(ai_search._intent_from({}, explicit).languages, ["ml"])
+
+    def test_rule_search_returns_only_the_named_language(self):
+        def page(params):
+            start = params["page"] * 100 + ("with_genres" in params) * 1000
+            return [
+                _item(start + i, original_language="te" if i % 2 else "hi")
+                for i in range(20)
+            ]
+
+        def http(url, **kwargs):
+            self.assertEqual(kwargs["params"]["with_original_language"], "te")
+            self.assertEqual(kwargs["params"]["vote_count.gte"], 40)
+            return _response(page(kwargs["params"]))
+
+        with patch("app.services.tmdb.httpx.get", side_effect=http), \
+             patch("app.services.tmdb._tmdb_get", side_effect=lambda path, params=None: (
+                 {"results": page(params)} if path == "/discover/movie" else {"results": []}
+             )), patch("app.main.with_tmdb_artwork", side_effect=list):
+            for limit in (20, 60):
+                results = self.client.post("/api/search", json={
+                    "query": "feel-good Telugu family drama", "mode": "vibe", "limit": limit,
+                }).json()["results"]
+                self.assertTrue(results)
+                self.assertTrue(all(r["movie"]["source"] == "tmdb" for r in results))
+                self.assertTrue(all(int(r["movie"]["source_id"]) % 2 for r in results))
+                self.assertNotIn("original_language", results[0]["movie"])
+                self.assertNotIn("vote_count", results[0]["movie"])
+
+
+class QualityFloorTests(Base):
+    def test_recent_requests_still_need_votes(self):
+        for query, floor in (("new movies", 150), ("new Tamil movies", 40)):
+            with self.subTest(query=query), \
+                 patch("app.services.tmdb.httpx.get", return_value=_response([])) as get:
+                tmdb.discover_tmdb_movies(parse_search_intent(query, MOVIES))
+                self.assertEqual(get.call_args.kwargs["params"]["vote_count.gte"], floor)
+
+    def test_a_barely_rated_new_release_ranks_below_a_well_known_film(self):
+        this_year = time.gmtime().tm_year
+        new = _movie(1, vote_count=500, release_date=f"{this_year}-01-02")
+        classic = _movie(2, vote_count=20000)
+        intent = SearchIntent(target_dimensions={}, include_themes=["drama"])
+        self.assertEqual([m.source_id for m, _ in rank_movies([new, classic], intent)], ["2", "1"])
+
+    def test_indian_films_are_judged_on_their_own_scale(self):
+        intent = SearchIntent(target_dimensions={})
+        self.assertEqual(confidence_penalty(_movie(1, original_language="ml", vote_count=250), intent), 0)
+        self.assertGreater(confidence_penalty(_movie(2, vote_count=250), intent), 0)
+
+
+class TopUpTests(Base):
+    INTENT = SearchIntent(target_dimensions={}, include_themes=["thriller", "heist"])
+
+    def fake(self, path, params=None):
+        if path == "/search/keyword":
+            return {"results": [{"id": 1, "name": params["query"]}]}
+        genres = params.get("with_genres", "")
+        # The requested genre runs out; neighbours and then everything remain.
+        start, genre = (
+            (100, 53) if genres == "53" else (200, 80) if genres else (300, 35)
+        )
+        if params["page"] > 1:
+            return {"results": []}
+        return {"results": [_item(start + i, genre_ids=[genre]) for i in range(20)]}
+
+    def test_short_list_is_filled_genre_first_then_nearby_then_any(self):
+        with patch("app.services.tmdb._tmdb_get", side_effect=self.fake):
+            results = fill_results([], [], self.INTENT, 60, topup=tmdb.topup_tiers(self.INTENT))
+        self.assertEqual(len(results), 50)
+        ids = [int(r.movie.source_id) // 100 for r in results]
+        self.assertEqual(ids, [1] * 20 + [2] * 20 + [3] * 10)
+        scores = [r.score for r in results]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+
+    def test_nothing_more_is_fetched_once_there_are_fifty(self):
+        pool = [(_movie(i), True) for i in range(1, 56)]
+        fetched = []
+
+        def tiers():
+            fetched.append(True)
+            yield []
+
+        intent = SearchIntent(target_dimensions={}, include_themes=["drama"])
+        results = fill_results([], pool, intent, 60, topup=tiers())
+        self.assertEqual(len(results), 55)
+        self.assertEqual(fetched, [])
+
+    def test_every_tier_keeps_language_and_floors(self):
+        intent = SearchIntent(
+            target_dimensions={}, include_themes=["thriller"], languages=["ml"],
+            preferred_countries=["India"],
+        )
+        with patch("app.services.tmdb._tmdb_get", return_value={"results": []}) as get:
+            list(tmdb.topup_tiers(intent))
+        self.assertEqual(get.call_count, 15)
+        for call in get.call_args_list:
+            params = call.args[1]
+            self.assertEqual(params["with_original_language"], "ml")
+            self.assertEqual(params["vote_count.gte"], 40)
+            self.assertEqual(params["vote_average.gte"], 6.4)
+
+    def test_a_catalog_that_runs_out_stays_short(self):
+        with patch("app.services.tmdb._tmdb_get", return_value={"results": []}):
+            self.assertEqual(fill_results([], [], self.INTENT, 60, topup=tmdb.topup_tiers(self.INTENT)), [])
+
+
+class OrderingTests(Base):
+    def test_concurrent_page_fetches_do_not_change_the_order(self):
+        def fake(path, params=None):
+            time.sleep(random.random() / 100)
+            if path == "/search/keyword":
+                return {"results": [{"id": 1, "name": params["query"]}]}
+            start = params["page"] * 100 + len(params.get("with_genres", "")) * 1000 + 1
+            return {"results": [_item(start + i) for i in range(5)]}
+
+        intent = SearchIntent(target_dimensions={}, include_themes=["drama", "family", "heist"])
+
+        def run():
+            tmdb._PAGE_CACHE.clear()
+            return [m.source_id for m, _ in tmdb.discover_tmdb_pool(intent)[0]]
+
+        with patch("app.services.tmdb._tmdb_get", side_effect=fake):
+            self.assertEqual(run(), run())
+
+
+class FallbackLoggingTests(Base):
+    def test_the_search_logs_why_it_used_the_rules(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "k"}), \
+             patch("app.services.ai_search.generate_json", return_value=None), \
+             patch("app.main.discover_tmdb_movies", return_value=[]), \
+             patch("app.main.with_tmdb_artwork", side_effect=list), \
+             self.assertLogs("app", "INFO") as logs:
+            self.client.post("/api/search", json={"query": "a funny heist movie", "mode": "vibe"})
+        self.assertIn("AI search gave no result", " ".join(logs.output))
+
+
+class LongAiSearchTests(Base):
+    UNDERSTANDING = {
+        "summary": "Thrillers.", "genres": ["Drama"], "keywords": [], "traits": [],
+        "suggestions": [
+            {"title": f"Pick {i}", "year": 2005, "fit": 90, "why": "Fits."} for i in range(4)
+        ],
+        "more_titles": ["Extra One (2001)", "Extra Two (2002)"],
+    }
+
+    def test_a_few_picks_lead_without_a_second_model_call(self):
+        numbers = {"Pick 0": 1, "Pick 1": 2, "Pick 2": 3, "Pick 3": 4, "Extra One": 5, "Extra Two": 6}
+        with patch("app.services.ai_search.generate_json", return_value=self.UNDERSTANDING) as model, \
+             patch("app.services.tmdb.lookup_movie",
+                   side_effect=lambda t, y=None: _movie(numbers[t], title=t)), \
+             patch("app.services.tmdb._tmdb_get", return_value={"results": []}), \
+             patch("app.services.tmdb.with_tmdb_artwork", side_effect=list):
+            _, results = ai_search.ai_search("gripping drama", 60, [])
+        model.assert_called_once()
+        self.assertEqual([r.movie.title for r in results], list(numbers))
+
+
+if __name__ == "__main__":
+    unittest.main()

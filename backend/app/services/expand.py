@@ -11,6 +11,7 @@ from typing import Iterable, List, Sequence
 from app.models import MovieDNA, SearchIntent, SearchResult
 from app.services.ai import build_match_reason
 from app.services.scoring import (
+    confidence_penalty,
     matches_hard_constraints,
     matching_preferences,
     score_movie,
@@ -20,6 +21,9 @@ from app.services.tmdb import GENRE_IDS, _normalize_title
 # Requests above this size get the deeper candidate pool.
 EXPAND_ABOVE = 20
 MAX_RESULTS = 60
+# A long list is topped up until it holds at least this many, while TMDB has
+# films that pass the filters and quality floors.
+MIN_RESULTS = 50
 # Scores (0-100) below which a discovery result is not worth showing. A film
 # that nothing but its mood traits connects to the request has to do better.
 MIN_SCORE = 30
@@ -63,11 +67,14 @@ def fill_results(
     named: Sequence[MovieDNA] = (),
     rejected: Iterable[MovieDNA] = (),
     allowed_reference_titles: Sequence[str] = (),
+    topup: Iterable[Sequence[MovieDNA]] = (),
 ) -> List[SearchResult]:
     """Return ``head`` followed by more relevant films, up to ``limit``.
 
     Scores never rise down the list, so "best first" holds for the whole thing.
     ``rejected`` films were judged a poor fit and are not let back in.
+    ``topup`` yields ever broader tiers of films, read only while the list is
+    still short of ``MIN_RESULTS``.
     """
     results = list(head[:limit])
     seen: set[tuple] = set()
@@ -101,11 +108,28 @@ def fill_results(
             continue
         score = score_movie(movie, intent)
         if _is_relevant(movie, intent, score, keyword_hit):
-            ranked.append((keyword_hit, score, movie))
+            adjusted = max(0.0, score - confidence_penalty(movie, intent))
+            ranked.append((keyword_hit, adjusted, movie))
     ranked.sort(
         key=lambda row: (row[0], row[1], row[2].year if intent.prefer_recent else 0),
         reverse=True,
     )
     for _, score, movie in ranked:
         add(movie, ceiling * score / 100)
+
+    target = min(limit, MIN_RESULTS)
+    tiers = iter(topup)
+    while len(results) < target and (tier := next(tiers, None)) is not None:
+        scored = sorted(
+            (
+                (max(0.0, score_movie(movie, intent) - confidence_penalty(movie, intent)), movie)
+                for movie in tier if eligible(movie)
+            ),
+            key=lambda row: row[0],
+            reverse=True,
+        )
+        for score, movie in scored:
+            if len(results) >= target:
+                break
+            add(movie, ceiling * score / 100)
     return results

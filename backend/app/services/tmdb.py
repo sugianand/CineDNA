@@ -745,6 +745,24 @@ def title_match_score(query: str, movie: MovieDNA) -> float:
     return round(55 + best * 45, 1)
 
 
+def _discovery_release_bounds(intent: SearchIntent) -> dict[str, str]:
+    bounds = {}
+    if intent.min_year is not None:
+        bounds["primary_release_date.gte"] = f"{intent.min_year:04d}-01-01"
+    upper_bounds = [date.today().isoformat()] if intent.prefer_recent else []
+    if intent.max_year is not None:
+        upper_bounds.append(f"{intent.max_year:04d}-12-31")
+    if upper_bounds:
+        bounds["primary_release_date.lte"] = min(upper_bounds)
+    return bounds
+
+
+def _discovery_vote_floor(intent: SearchIntent, *, indian: bool) -> int:
+    if indian:
+        return _MIN_VOTES_INDIAN
+    return _MIN_VOTES_RECENT if intent.prefer_recent else _MIN_VOTES
+
+
 def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA]:
     """Expand vibe searches using one bounded page of TMDB movie discovery.
 
@@ -812,23 +830,14 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
     )
     if intent.languages:
         params["with_original_language"] = "|".join(intent.languages)
-    if intent.prefer_recent:
-        # New releases have had less time to collect votes, not none at all.
-        params["vote_count.gte"] = _MIN_VOTES_INDIAN if indian else _MIN_VOTES_RECENT
-        params["primary_release_date.lte"] = date.today().isoformat()
-    else:
+    # New releases have had less time to collect votes, not none at all.
+    params["vote_count.gte"] = _discovery_vote_floor(intent, indian=indian)
+    if not intent.prefer_recent:
         # Popularity alone surfaces brand-new, barely rated releases. Require
         # a real audience so vibe results are films people actually rate well.
         params["sort_by"] = "vote_count.desc" if keyword_ids else "popularity.desc"
-        params["vote_count.gte"] = _MIN_VOTES_INDIAN if indian else _MIN_VOTES
         params["vote_average.gte"] = 6.4
-    if intent.min_year is not None:
-        params["primary_release_date.gte"] = f"{intent.min_year:04d}-01-01"
-    if intent.max_year is not None:
-        params["primary_release_date.lte"] = min(
-            f"{intent.max_year:04d}-12-31",
-            params.get("primary_release_date.lte", "9999-12-31"),
-        )
+    params.update(_discovery_release_bounds(intent))
 
     try:
         response = httpx.get(
@@ -1575,22 +1584,18 @@ def _pool_filters(intent: SearchIntent, languages: Sequence[str]) -> tuple[dict,
         "include_adult": "false",
         "include_video": "false",
         "sort_by": "popularity.desc",
-        "vote_count.gte": _MIN_VOTES_INDIAN if indian else _MIN_VOTES,
+        "vote_count.gte": _discovery_vote_floor(intent, indian=indian),
         "vote_average.gte": 6.4,
+        **_discovery_release_bounds(intent),
     }
     if intent.prefer_recent:
         base["sort_by"] = "primary_release_date.desc"
-        base["primary_release_date.lte"] = date.today().isoformat()
     if excluded:
         base["without_genres"] = "|".join(map(str, excluded))
     if countries:
         base["with_origin_country"] = "|".join(ORIGIN_COUNTRY_CODES[c] for c in countries)
     if languages:
         base["with_original_language"] = "|".join(languages)
-    if intent.min_year is not None:
-        base["primary_release_date.gte"] = f"{intent.min_year:04d}-01-01"
-    if intent.max_year is not None:
-        base["primary_release_date.lte"] = f"{intent.max_year:04d}-12-31"
     return base, genres, countries
 
 

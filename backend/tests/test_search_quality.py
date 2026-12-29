@@ -3,6 +3,7 @@ import os
 import random
 import time
 import unittest
+from datetime import date
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -154,6 +155,35 @@ class QualityFloorTests(Base):
                  patch("app.services.tmdb.httpx.get", return_value=_response([])) as get:
                 tmdb.discover_tmdb_movies(parse_search_intent(query, MOVIES))
                 self.assertEqual(get.call_args.kwargs["params"]["vote_count.gte"], floor)
+
+    def test_long_recent_discovery_and_topups_keep_today_and_the_recent_vote_floor(self):
+        today = date(2026, 5, 15)
+        releases = [
+            _item(1, release_date="2026-05-14", vote_count=160),
+            _item(2, release_date="2026-05-16", vote_count=350),
+        ]
+
+        def discover(params):
+            return [
+                movie for movie in releases
+                if movie["release_date"] <= params["primary_release_date.lte"]
+                and movie["vote_count"] >= params["vote_count.gte"]
+            ]
+
+        intent = SearchIntent(target_dimensions={}, prefer_recent=True, max_year=2026)
+        with patch("app.services.tmdb.date", wraps=date) as calendar, \
+             patch("app.services.tmdb._discover_page", side_effect=discover) as page:
+            calendar.today.return_value = today
+            found, complete = tmdb.discover_tmdb_pool(intent)
+            self.assertTrue(complete)
+            self.assertEqual([movie.source_id for movie, _ in found], ["1"])
+            topups = list(tmdb.topup_tiers(intent))
+            self.assertEqual({movie.source_id for tier in topups for movie in tier}, {"1"})
+            self.assertTrue(all(
+                call.args[0]["primary_release_date.lte"] == today.isoformat()
+                and call.args[0]["vote_count.gte"] == 150
+                for call in page.call_args_list
+            ))
 
     def test_a_barely_rated_new_release_ranks_below_a_well_known_film(self):
         this_year = time.gmtime().tm_year

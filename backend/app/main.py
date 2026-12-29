@@ -21,6 +21,7 @@ from app.services.ai import (
     parse_search_intent,
 )
 from app.services.poster_pool import poster_pool
+from app.services.provider_links import provider_url
 from app.services.scoring import rank_movies
 from app.services.tmdb import (
     trending_movies,
@@ -254,7 +255,27 @@ def watch_providers(
     providers = get_watch_providers(movie_id, region)
     if providers is None:
         raise HTTPException(status_code=503, detail="Streaming data is temporarily unavailable")
-    return {**providers, "available": True}
+    return {**_with_direct_links(providers, movie_id, title, year, region), "available": True}
+
+
+def _with_direct_links(
+    providers: dict, movie_id: str, title: str, year: int | None, region: str,
+) -> dict:
+    """Give every provider a link to the title on that service."""
+    title = title.strip()
+    if not title and providers["providers"]:
+        # A lookup by id alone still needs the name to search each service for.
+        details = get_movie_details(movie_id) or {}
+        title = details.get("title") or ""
+        release = details.get("release_date") or ""
+        year = year or (int(release[:4]) if release else None)
+    return {
+        **providers,
+        "providers": [
+            {**item, "url": provider_url(item["name"], title, year, region)}
+            for item in providers["providers"]
+        ],
+    }
 
 
 @app.post("/api/search", response_model=SearchResponse)

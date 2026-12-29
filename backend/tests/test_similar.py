@@ -64,7 +64,8 @@ class SimilarTests(unittest.TestCase):
             for _ in range(2):
                 body = self.client.get("/api/similar", params={"source_id": "9"}).json()
                 self.assertEqual(len(body), 1)
-        self.assertEqual(get.call_count, 2)
+        # Recommendations, similar and the movie itself, once each.
+        self.assertEqual(get.call_count, 3)
 
     def test_resolves_by_title_and_returns_nothing_for_unknown_movies(self):
         with patch("app.main.resolve_tmdb_id", return_value=None) as resolve:

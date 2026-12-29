@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from math import sqrt
+from datetime import date
+from math import log10, sqrt
 from typing import Dict, Iterable, List, Tuple
 
 from app.dimensions import DIMENSION_WEIGHTS
@@ -16,6 +17,46 @@ GENRE_ONLY_PREFERENCES = {
 # Audience-safety requests are constraints, not merely ranking hints. A weak
 # thematic match must never place an adult-oriented movie in a kids search.
 STRICT_INCLUDE_PREFERENCES = frozenset(GENRE_ONLY_PREFERENCES)
+
+
+INDIAN_LANGUAGES = {"hi", "te", "ta", "ml", "kn", "bn", "mr", "pa", "gu"}
+# The curated catalog records no language, only a country. It is the offline
+# fallback, so a country match is the closest it can do; searches that reach
+# TMDB leave it out when a language is named.
+_LANGUAGE_HOMES = {
+    "es": "Spain", "fr": "France", "ja": "Japan", "ko": "South Korea",
+    **dict.fromkeys(INDIAN_LANGUAGES, "India"),
+}
+
+
+def matches_language(movie: MovieDNA, intent: SearchIntent) -> bool:
+    if not intent.languages:
+        return True
+    if movie.original_language:
+        return movie.original_language in intent.languages
+    if movie.source == "cinedna":
+        return any(_LANGUAGE_HOMES.get(code) == movie.country for code in intent.languages)
+    return True
+
+
+def confidence_penalty(movie: MovieDNA, intent: SearchIntent) -> float:
+    """Points taken off the ranking of a film few people have rated yet.
+
+    Traits are guessed from TMDB metadata, so an untested new release can
+    look as good on paper as a classic. Films without a vote count are left
+    alone.
+    """
+    if movie.vote_count is None:
+        return 0.0
+    well_known = 200 if movie.original_language in INDIAN_LANGUAGES else 2000
+    penalty = 0.0
+    if movie.vote_count < well_known:
+        penalty = 10 * min(1.0, log10(well_known / max(movie.vote_count, 1)))
+    today = date.today()
+    newest = today.year - (1 if today.month <= 3 else 0)
+    if movie.year >= newest and not intent.prefer_recent and intent.min_year is None:
+        penalty += 5
+    return round(penalty, 1)
 
 
 def _normalize_term(value: str) -> str:
@@ -250,6 +291,7 @@ def matches_hard_constraints(
             )
         )
         and matches_year_range(movie, intent)
+        and matches_language(movie, intent)
     )
 
 
@@ -310,7 +352,7 @@ def rank_movies(
             eligible_movies = on_topic
 
     ranked = [
-        (movie, score_movie(movie, intent))
+        (movie, round(max(0.0, score_movie(movie, intent) - confidence_penalty(movie, intent)), 1))
         for movie in eligible_movies
     ]
     # Prefer specifically discovered TMDB candidates when scores tie so a

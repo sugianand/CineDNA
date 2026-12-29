@@ -2,23 +2,31 @@ from __future__ import annotations
 
 import os
 import re
+import ssl
 import unicodedata
 from datetime import date
 from time import monotonic
 from difflib import SequenceMatcher
 from math import isfinite
-from typing import Dict, List, Sequence
+from typing import Dict, Iterator, List, Sequence
 from urllib.parse import urlparse
 
+import certifi
 import httpx
 from functools import lru_cache
 
 from app.models import MovieDNA, SearchIntent
-from app.services.scoring import matches_year_range
+from app.services.scoring import INDIAN_LANGUAGES, matches_year_range
 
 
 TMDB_API_URL = "https://api.themoviedb.org/3"
 TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w500"
+# Built once: httpx otherwise reloads the CA bundle for every request, which
+# costs real time on a small server making dozens of TMDB calls per search.
+_SSL_CONTEXT = ssl.create_default_context(
+    cafile=os.getenv("SSL_CERT_FILE") or certifi.where(),
+    capath=os.getenv("SSL_CERT_DIR"),
+)
 
 GENRES = {
     28: "Action",
@@ -71,8 +79,6 @@ ORIGIN_COUNTRY_CODES = {
     "United Kingdom": "GB",
     "USA": "US",
 }
-
-INDIAN_LANGUAGES = {"hi", "te", "ta", "ml", "kn", "bn", "mr", "pa", "gu"}
 
 COUNTRY_NAMES = {
     "AR": "Argentina",
@@ -504,6 +510,10 @@ def _from_tmdb(
         source="tmdb",
         source_id=_positive_tmdb_id(item.get("id")),
         poster_url=poster_url,
+        original_language=_clean_title(item.get("original_language")),
+        vote_count=(
+            _nonnegative_int(item["vote_count"]) if "vote_count" in item else None
+        ),
     )
 
 
@@ -530,6 +540,7 @@ def search_tmdb_movies(query: str, limit: int = 6) -> List[MovieDNA]:
     try:
         response = httpx.get(
             f"{TMDB_API_URL}/search/movie",
+            verify=_SSL_CONTEXT,
             params={
                 "query": query,
                 "include_adult": "false",
@@ -596,6 +607,7 @@ def get_tmdb_movie(movie_id: str) -> MovieDNA | None:
     try:
         response = httpx.get(
             f"{TMDB_API_URL}/movie/{canonical_id}",
+            verify=_SSL_CONTEXT,
             params={"language": "en-US"},
             headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
             timeout=6.0,
@@ -795,20 +807,33 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
     distinct_keyword_ids = list(dict.fromkeys(keyword_ids.values()))
     if distinct_keyword_ids:
         params["with_keywords"] = "|".join(distinct_keyword_ids)
-    if not intent.prefer_recent:
+    indian = bool(set(intent.languages) & INDIAN_LANGUAGES) or (
+        intent.preferred_countries == ["India"]
+    )
+    if intent.languages:
+        params["with_original_language"] = "|".join(intent.languages)
+    if intent.prefer_recent:
+        # New releases have had less time to collect votes, not none at all.
+        params["vote_count.gte"] = _MIN_VOTES_INDIAN if indian else _MIN_VOTES_RECENT
+        params["primary_release_date.lte"] = date.today().isoformat()
+    else:
         # Popularity alone surfaces brand-new, barely rated releases. Require
         # a real audience so vibe results are films people actually rate well.
         params["sort_by"] = "vote_count.desc" if keyword_ids else "popularity.desc"
-        params["vote_count.gte"] = 300
+        params["vote_count.gte"] = _MIN_VOTES_INDIAN if indian else _MIN_VOTES
         params["vote_average.gte"] = 6.4
     if intent.min_year is not None:
         params["primary_release_date.gte"] = f"{intent.min_year:04d}-01-01"
     if intent.max_year is not None:
-        params["primary_release_date.lte"] = f"{intent.max_year:04d}-12-31"
+        params["primary_release_date.lte"] = min(
+            f"{intent.max_year:04d}-12-31",
+            params.get("primary_release_date.lte", "9999-12-31"),
+        )
 
     try:
         response = httpx.get(
             f"{TMDB_API_URL}/discover/movie",
+            verify=_SSL_CONTEXT,
             params=params,
             headers={
                 "Authorization": f"Bearer {token}",
@@ -909,6 +934,7 @@ def _tmdb_get(path: str, params: dict | None = None) -> dict | None:
     try:
         response = httpx.get(
             f"{TMDB_API_URL}{path}",
+            verify=_SSL_CONTEXT,
             params=params or {},
             headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
             timeout=6.0,
@@ -1370,20 +1396,30 @@ class _SimilarMiss(Exception):
         self.movies = movies
 
 
+# English suggestions under this many votes are dropped when enough stronger
+# ones exist.
+_SIMILAR_KNOWN_VOTES = 300
+_SIMILAR_ENOUGH = 10
+
+
 @lru_cache(maxsize=512)
 def _cached_similar(movie_id: str, limit: int) -> tuple[MovieDNA, ...]:
-    paths = (f"/movie/{movie_id}/recommendations", f"/movie/{movie_id}/similar")
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        payloads = list(pool.map(
-            lambda path: _tmdb_get(path, {"language": "en-US", "page": 1}), paths,
-        ))
+    requests = [
+        (f"/movie/{movie_id}/recommendations", {"language": "en-US", "page": 1}),
+        (f"/movie/{movie_id}/similar", {"language": "en-US", "page": 1}),
+        (f"/movie/{movie_id}", {"language": "en-US"}),
+    ]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        *payloads, details = pool.map(lambda request: _tmdb_get(*request), requests)
+    failed = details is None or any(payload is None for payload in payloads)
+    language = _clean_title((details or {}).get("original_language"))
 
-    strong: List[MovieDNA] = []
-    weak: List[MovieDNA] = []
     seen_ids = {movie_id}
     seen_titles: set[tuple[str, int]] = set()
-    for payload in payloads:  # recommendations first, "similar" fills the rest
-        for item in _dict_items((payload or {}).get("results")):
+
+    def usable(items: Sequence[dict]) -> List[MovieDNA]:
+        movies = []
+        for item in items:
             if not _is_usable_catalog_item(item) or not _poster_url(item.get("poster_path")):
                 continue
             try:
@@ -1399,11 +1435,50 @@ def _cached_similar(movie_id: str, limit: int) -> tuple[MovieDNA, ...]:
                 continue
             seen_ids.add(movie.source_id)
             seen_titles.add(title_key)
-            votes = _nonnegative_int(item.get("vote_count"))
-            (strong if votes >= _SIMILAR_MIN_VOTES else weak).append(movie)
+            movies.append(movie)
+        return movies
 
-    movies = tuple((strong or weak)[:limit])
-    if not movies or any(payload is None for payload in payloads):
+    # Recommendations first, "similar" fills the rest.
+    related = usable([
+        item for payload in payloads for item in _dict_items((payload or {}).get("results"))
+    ])
+
+    def voted(movies: Sequence[MovieDNA], floor: int) -> List[MovieDNA]:
+        return [movie for movie in movies if (movie.vote_count or 0) >= floor]
+
+    if language and language != "en":
+        floor = _MIN_VOTES_INDIAN if language in INDIAN_LANGUAGES else _SIMILAR_MIN_VOTES
+        same = [movie for movie in related if movie.original_language == language]
+        picked = voted(same, floor)
+        if len(picked) < limit:
+            filters = {
+                "language": "en-US",
+                "include_adult": "false",
+                "include_video": "false",
+                "with_original_language": language,
+                "sort_by": "vote_average.desc",
+                "vote_count.gte": floor,
+                "primary_release_date.lte": date.today().isoformat(),
+            }
+            genres = _genre_ids(details.get("genres"))[:3]
+            if genres:
+                filters["with_genres"] = "|".join(map(str, genres))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                pages = list(pool.map(
+                    _discover_page, [{**filters, "page": page} for page in (1, 2)],
+                ))
+            failed = failed or pages[0] is None
+            picked += usable([item for items in pages for item in items or []])
+        # Little-known films in the same language, then other languages.
+        picked += [movie for movie in same if movie not in picked]
+        picked += [movie for movie in related if movie.original_language != language]
+    else:
+        picked = voted(related, _SIMILAR_KNOWN_VOTES)
+        if len(picked) < min(limit, _SIMILAR_ENOUGH):
+            picked = voted(related, _SIMILAR_MIN_VOTES) or related
+
+    movies = tuple(picked[:limit])
+    if not movies or failed:
         raise _SimilarMiss(movies)
     return movies
 
@@ -1433,8 +1508,11 @@ _PAGE_CACHE_SECONDS = 6 * 60 * 60
 # floor would empty those searches.
 _MIN_VOTES = 300
 _MIN_VOTES_INDIAN = 40
+_MIN_VOTES_RECENT = 150
 
 _LANGUAGE_WORDS = {
+    "tollywood": ("te",), "kollywood": ("ta",), "mollywood": ("ml",), "sandalwood": ("kn",),
+    "korean": ("ko",), "japanese": ("ja",), "anime": ("ja",), "spanish": ("es",), "french": ("fr",),
     "telugu": ("te",), "tamil": ("ta",), "malayalam": ("ml",), "kannada": ("kn",),
     "hindi": ("hi",), "bollywood": ("hi",), "bengali": ("bn",), "marathi": ("mr",),
     "punjabi": ("pa",), "gujarati": ("gu",), "south indian": ("ta", "te", "ml", "kn"),
@@ -1442,11 +1520,12 @@ _LANGUAGE_WORDS = {
 
 
 def requested_languages(query: str) -> tuple[str, ...]:
-    """Indian languages named in the request; a country filter can't tell them apart."""
+    """Languages named in the request; a country filter can't tell them apart."""
     text = " ".join(re.findall(r"[a-z]+", query.casefold()))
     codes: list[str] = []
     for word, languages in _LANGUAGE_WORDS.items():
-        if re.search(rf"(?<!\bnot )(?<!\bno )(?<!\bnon )\b{word}\b", text):
+        # "like The French Dispatch" names a film, not a language.
+        if re.search(rf"(?<!\bnot )(?<!\bno )(?<!\bnon )(?<!\blike the )\b{word}\b", text):
             codes.extend(languages)
     return tuple(dict.fromkeys(codes))
 
@@ -1467,18 +1546,8 @@ def _discover_page(params: dict) -> list[dict] | None:
     return items
 
 
-def discover_tmdb_pool(
-    intent: SearchIntent, languages: Sequence[str] = (),
-) -> tuple[List[tuple[MovieDNA, bool]], bool]:
-    """Many discovery pages at once, for lists of 50 or more films.
-
-    Returns ``(movie, matched_keyword)`` pairs plus whether every page loaded.
-    Years, excluded genres, origin country, language and the quality floors
-    apply to every page; what differs is how the request's genres and keywords
-    are combined, from narrowest to broadest.
-    """
-    if not tmdb_is_configured():
-        return [], True
+def _pool_filters(intent: SearchIntent, languages: Sequence[str]) -> tuple[dict, list[int], list[str]]:
+    """The filters and quality floors every deeper discovery page must pass."""
     genres = list(dict.fromkeys(
         GENRE_IDS[theme.casefold()]
         for theme in intent.include_themes
@@ -1516,7 +1585,35 @@ def discover_tmdb_pool(
         base["primary_release_date.gte"] = f"{intent.min_year:04d}-01-01"
     if intent.max_year is not None:
         base["primary_release_date.lte"] = f"{intent.max_year:04d}-12-31"
+    return base, genres, countries
 
+
+def _pool_movie(item: dict, intent: SearchIntent, countries: Sequence[str]) -> MovieDNA | None:
+    """A discovery row as a movie, or None when it should never be listed."""
+    if not _is_usable_catalog_item(item) or not _poster_url(item.get("poster_path")):
+        return None
+    try:
+        movie = _from_tmdb(item, country_hints=countries)
+    except (TypeError, ValueError):
+        return None
+    if not _is_latin_title(movie.title) or not matches_year_range(movie, intent):
+        return None
+    return movie
+
+
+def discover_tmdb_pool(
+    intent: SearchIntent, languages: Sequence[str] = (),
+) -> tuple[List[tuple[MovieDNA, bool]], bool]:
+    """Many discovery pages at once, for lists of 50 or more films.
+
+    Returns ``(movie, matched_keyword)`` pairs plus whether every page loaded.
+    Years, excluded genres, origin country, language and the quality floors
+    apply to every page; what differs is how the request's genres and keywords
+    are combined, from narrowest to broadest.
+    """
+    if not tmdb_is_configured():
+        return [], True
+    base, genres, countries = _pool_filters(intent, languages or intent.languages)
     terms = [t for t in intent.include_themes if t.casefold() not in GENRE_IDS][:5]
     with ThreadPoolExecutor(max_workers=8) as pool:
         keywords = [
@@ -1544,16 +1641,55 @@ def discover_tmdb_pool(
     found: dict[str, tuple[MovieDNA, bool]] = {}
     for (_, theme), items in zip(requests, pages):
         for item in items or []:
-            if not _is_usable_catalog_item(item) or not _poster_url(item.get("poster_path")):
-                continue
-            try:
-                movie = _from_tmdb(item, country_hints=countries)
-            except (TypeError, ValueError):
-                continue
-            if not _is_latin_title(movie.title) or not matches_year_range(movie, intent):
+            movie = _pool_movie(item, intent, countries)
+            if movie is None:
                 continue
             movie, proven = found.get(movie.source_id) or (movie, False)
             if theme and theme not in movie.themes:
                 movie = movie.model_copy(update={"themes": [*movie.themes, theme]})
             found[movie.source_id] = (movie, proven or theme is not None)
     return list(found.values()), all(items is not None for items in pages)
+
+
+# Genres close enough to stand in when the requested ones run out.
+_NEARBY_GENRES = {
+    28: (12, 53, 80), 12: (28, 14, 10751), 16: (10751, 14, 12), 35: (10749, 10751, 18),
+    80: (53, 9648, 18), 99: (36,), 18: (10749, 36, 80), 10751: (16, 35, 12),
+    14: (12, 878, 16), 36: (18, 10752), 27: (53, 9648), 10402: (18, 35),
+    9648: (53, 80, 18), 10749: (35, 18), 878: (12, 28, 14), 53: (80, 9648, 18),
+    10752: (36, 18, 28), 37: (28, 12, 18), 10770: (18,),
+}
+
+
+def topup_tiers(intent: SearchIntent) -> Iterator[List[MovieDNA]]:
+    """Ever broader discovery tiers for a list that is still short.
+
+    Keywords are dropped: first the requested genres, then nearby ones, then
+    any genre. Language, country, years, exclusions and the quality floors
+    stay. Each tier is fetched only when the caller asks for it.
+    """
+    if not tmdb_is_configured():
+        return
+    base, genres, countries = _pool_filters(intent, intent.languages)
+    base["sort_by"] = "vote_count.desc"
+    family = GENRE_IDS["family"]
+    if "family friendly" in (theme.casefold() for theme in intent.include_themes):
+        tiers = [str(family)]
+    else:
+        nearby = dict.fromkeys(
+            near for genre in genres for near in _NEARBY_GENRES.get(genre, ())
+            if near not in genres
+        )
+        tiers = [*(["|".join(map(str, group)) for group in (genres, nearby) if group]), None]
+    for with_genres in tiers:
+        filters = {"with_genres": with_genres} if with_genres else {}
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            pages = list(pool.map(
+                _discover_page, [{**base, **filters, "page": page} for page in range(1, 6)],
+            ))
+        yield [
+            movie
+            for items in pages
+            for item in items or []
+            if (movie := _pool_movie(item, intent, countries)) is not None
+        ]

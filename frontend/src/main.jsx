@@ -45,7 +45,8 @@ function Root() {
     } catch {
       // Fine: the landing page will just show again next visit.
     }
-    window.scrollTo(0, 0)
+    // Instant: the page may be scrolled well down, and the app does its own scrolling.
+    window.scrollTo({ top: 0, behavior: 'instant' })
     setCameFromLanding(true)
     setStage('intro')
   }

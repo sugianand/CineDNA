@@ -136,6 +136,7 @@ python -m unittest discover -s tests -v
 - `GET /api/health`: service health and catalog size
 - `GET /api/movies`: starter catalog
 - `POST /api/search`: recommendations for a natural-language query
+- `GET /api/poster-pool`: up to about 1,000 top-rated titles for the landing page's poster wall (South Indian films, Hollywood films and TV shows). Returns `{"items": [...], "count": n, "built_at": "<ISO 8601>" | null, "ready": bool}`; each item has `id`, `title`, `year`, `kind` (`movie` or `tv`), `group` (`south-indian`, `hollywood` or `tv`) and `poster_url`. The order is not random, so clients shuffle it. The pool is built in the background, cached in memory and in the temp directory, and refreshed daily. Until it is ready, or without `TMDB_READ_TOKEN`, the response is empty with `ready: false`.
 - `GET /docs`: interactive API documentation
 
 ## Roadmap

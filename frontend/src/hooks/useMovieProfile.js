@@ -8,8 +8,9 @@ import {
   getMovieProfileHref,
   parseMovieProfileLink,
 } from '../movieLinks.js'
+import { getCloseSteps, getStoredMovie, movieHistoryState } from '../movieHistory.js'
 import { createRequestTracker } from '../requestTracker.js'
-import { canStepBackFromProfile, profileHistoryState } from '../viewNavigation.js'
+import { canStepBackFromProfile } from '../viewNavigation.js'
 
 /**
  * The movie dialog: which movie is open, how that is mirrored in the ?movie=
@@ -87,8 +88,15 @@ export function useMovieProfile(onFocusLost) {
         setError('')
         return
       }
-      const controller = requestTracker.start()
       rememberFocus()
+      const stored = getStoredMovie(window.history.state, window.location.search)
+      if (stored) {
+        setSelected(stored)
+        setLoading(false)
+        setError('')
+        return
+      }
+      const controller = requestTracker.start()
       openedFromLink.current = true
       setLoading(true)
       setError('')
@@ -133,7 +141,8 @@ export function useMovieProfile(onFocusLost) {
     openedFromLink.current = false
     profileRequests.current.cancel()
     const target = getMovieProfileHref(movie, window.location.search)
-    window.history.pushState(profileHistoryState(), '', target)
+    const state = movieHistoryState(window.history.state, window.location.search, { movie, score, why })
+    window.history.pushState(state, '', target)
     setError('')
     setLoading(false)
     setSelected({ movie, score, why })
@@ -141,9 +150,10 @@ export function useMovieProfile(onFocusLost) {
 
   function closeMovie() {
     profileRequests.current.cancel()
-    if (canStepBackFromProfile(window.history.state)) {
-      // Leave no extra entry behind, so the next Back press does something.
-      window.history.back()
+    const steps = getCloseSteps(window.history.state)
+    if (steps) {
+      // Leave no extra entries behind, so the next Back press does something.
+      window.history.go(-steps)
     } else {
       window.history.replaceState(null, '', getMovieProfileExitHref(window.location.href))
     }

@@ -188,7 +188,7 @@ def _rating(value: object) -> float:
         return 0.0
     try:
         rating = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0.0
     return rating if isfinite(rating) and 0 <= rating <= 10 else 0.0
 

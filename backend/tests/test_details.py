@@ -22,6 +22,19 @@ class DetailsTests(unittest.TestCase):
         with patch("app.services.tmdb._tmdb_get", return_value=["not", "an", "object"]):
             self.assertIsNone(tmdb.get_movie_details("42"))
 
+    def test_details_keep_valid_metadata_when_the_rating_overflows(self):
+        self.addCleanup(tmdb.get_movie_details.cache_clear)
+        with patch("app.main.tmdb_is_configured", return_value=True), patch(
+            "app.services.tmdb._tmdb_get",
+            return_value={"id": 4242, "title": "Movie", "runtime": 93, "vote_average": 10**400},
+        ):
+            response = self.client.get("/api/details", params={"source_id": "4242"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["found"])
+        self.assertEqual(response.json()["runtime"], 93)
+        self.assertIsNone(response.json()["rating"])
+
     def test_details_retry_transient_misses_but_cache_success(self):
         tmdb.get_movie_details.cache_clear()
         with patch(

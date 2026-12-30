@@ -154,12 +154,14 @@ class AiSearchTests(unittest.TestCase):
             {"name": "mystery"},
             {"name": "action", "value": "high"},
             {"name": "pacing", "value": float("nan")},
+            {"name": "romance", "value": 10**400},
             {"name": ["romance"], "value": 50},
         ]}
         self.assertEqual(ai_search._intent_from(understanding).target_dimensions, {"humor": 80})
 
         _, results = self._run([
             {"id": 0, "fit": float("nan"), "why": "Broken."},
+            {"id": 0, "fit": 10**400, "why": "Not a usable score."},
             {"id": 1, "fit": 85, "why": "Goofy small-town heist."},
         ])
         self.assertEqual([r.movie.title for r in results], ["Logan Lucky"])

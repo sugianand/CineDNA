@@ -152,12 +152,13 @@ Return JSON:
 
 
 def _is_score(value: object) -> bool:
-    """The model can leave a number blank or send NaN; skip those entries."""
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-    )
+    """Skip scores that aren't numbers or can't be represented as finite floats."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def _term_key(value: str) -> str:

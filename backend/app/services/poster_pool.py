@@ -280,7 +280,10 @@ class PosterPool:
             items, partial = build_pool()
             if not items:
                 return
-            if self._snapshot is not None and partial:
+            if self._snapshot is not None:
+                # A successful upstream response can still be sparse. Keep
+                # serving the last good mix if a refresh loses a whole group
+                # or a substantial share of one, regardless of HTTP status.
                 new, old = _group_counts(items), _group_counts(self._snapshot[0])
                 if any(new.get(group, 0) < count * MIN_KEPT_SHARE for group, count in old.items()):
                     return

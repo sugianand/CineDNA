@@ -201,11 +201,12 @@ class CachingTests(PosterPoolTestCase):
         self.age(pool, module.MAX_AGE + 1)
         release = threading.Event()
         builds = []
+        original = pool._snapshot[0]
 
         def slow_build():
             builds.append(1)
             release.wait(5)
-            return [pool._snapshot[0][0]], False
+            return [{**original[0], "title": "Refreshed film"}, *original[1:]], False
 
         with patch.object(module, "build_pool", side_effect=slow_build):
             started = time.monotonic()
@@ -220,7 +221,9 @@ class CachingTests(PosterPoolTestCase):
             release.set()
             pool.wait(5)
         self.assertEqual(len(builds), 1)
-        self.assertEqual(pool.response()["count"], 1)
+        result = pool.response()
+        self.assertEqual(result["count"], 1000)
+        self.assertEqual(result["items"][0]["title"], "Refreshed film")
 
     def test_failed_rebuild_keeps_old_pool_and_waits_before_retrying(self):
         pool = self.built_pool()
@@ -245,6 +248,23 @@ class CachingTests(PosterPoolTestCase):
         self.assertEqual(pool.response()["count"], 1000)
         self.assertEqual(json.loads(self.path.read_text())["items"], pool._snapshot[0])
         self.assertEqual(len(pool._snapshot[0]), 1000)
+
+    def test_successful_but_sparse_rebuild_does_not_drop_a_poster_group(self):
+        pool = self.built_pool()
+        before = pool.response()["items"]
+        saved = self.path.read_text()
+        self.age(pool, module.MAX_AGE + 1)
+        self.tmdb.side_effect = lambda path, params=None: (
+            {"results": []} if path == "/discover/tv" else fake_discover(path, params)
+        )
+
+        pool.response()
+        pool.wait(5)
+
+        after = pool.response()
+        self.assertEqual(after["count"], 1000)
+        self.assertIs(after["items"], before)
+        self.assertEqual(self.path.read_text(), saved)
 
 
 class EndpointTests(PosterPoolTestCase):

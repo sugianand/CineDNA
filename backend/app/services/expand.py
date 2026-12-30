@@ -120,14 +120,16 @@ def fill_results(
     target = min(limit, MIN_RESULTS)
     tiers = iter(topup)
     while len(results) < target and (tier := next(tiers, None)) is not None:
-        scored = sorted(
-            (
-                (max(0.0, score_movie(movie, intent) - confidence_penalty(movie, intent)), movie)
-                for movie in tier if eligible(movie)
-            ),
-            key=lambda row: row[0],
-            reverse=True,
-        )
+        scored = []
+        for movie in tier:
+            if not eligible(movie):
+                continue
+            score = score_movie(movie, intent)
+            # Broader discovery relaxes the upstream query, not the evidence
+            # each candidate needs to match the viewer's request.
+            if _is_relevant(movie, intent, score, keyword_hit=False):
+                scored.append((max(0.0, score - confidence_penalty(movie, intent)), movie))
+        scored.sort(key=lambda row: row[0], reverse=True)
         for score, movie in scored:
             if len(results) >= target:
                 break

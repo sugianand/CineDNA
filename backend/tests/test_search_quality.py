@@ -211,7 +211,10 @@ class TopUpTests(Base):
         )
         if params["page"] > 1:
             return {"results": []}
-        return {"results": [_item(start + i, genre_ids=[genre]) for i in range(20)]}
+        # Broader pages can find other thrillers (e.g. crime thrillers) that
+        # did not make the narrow page, but must still offer evidence of fit.
+        genres = [53] if genre == 53 else [genre, 53]
+        return {"results": [_item(start + i, genre_ids=genres) for i in range(20)]}
 
     def test_short_list_is_filled_genre_first_then_nearby_then_any(self):
         with patch("app.services.tmdb._tmdb_get", side_effect=self.fake):
@@ -252,6 +255,15 @@ class TopUpTests(Base):
     def test_a_catalog_that_runs_out_stays_short(self):
         with patch("app.services.tmdb._tmdb_get", return_value={"results": []}):
             self.assertEqual(fill_results([], [], self.INTENT, 60, topup=tmdb.topup_tiers(self.INTENT)), [])
+
+    def test_broad_topups_do_not_pad_the_list_with_unrelated_films(self):
+        close = _movie(1, genre_ids=[53])
+        unrelated = _movie(2, genre_ids=[35])
+        thematic = _movie(3, genre_ids=[80]).model_copy(update={"themes": ["heist"]})
+        results = fill_results(
+            [], [], self.INTENT, 60, topup=([close, unrelated], [thematic]),
+        )
+        self.assertEqual([row.movie.source_id for row in results], ["1", "3"])
 
 
 class OrderingTests(Base):

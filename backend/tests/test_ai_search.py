@@ -1,7 +1,9 @@
 import os
 import unittest
 import unittest.mock
-from threading import Event
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -27,6 +29,34 @@ UNDERSTANDING = {
 
 
 class AiSearchTests(unittest.TestCase):
+    def test_refreshed_result_is_kept_ahead_of_older_entries(self):
+        result = (SearchIntent(target_dimensions={}), [])
+        entries = OrderedDict([
+            (("expired", 6), (10, result)),
+            (("older", 6), (100, result)),
+        ])
+        with patch.object(ai_search, "_CACHE", entries), \
+             patch.object(ai_search, "_CACHE_SIZE", 2), \
+             patch.object(ai_search.time, "monotonic", return_value=20), \
+             patch.object(ai_search, "_ai_search", return_value=result):
+            ai_search.ai_search("expired", 6, [])
+            ai_search.ai_search("new", 6, [])
+        self.assertEqual(list(entries), [("expired", 6), ("new", 6)])
+
+    def test_cold_searches_do_not_hold_the_cache_lock_during_upstream_work(self):
+        both_running = Barrier(2, timeout=3)
+        result = (SearchIntent(target_dimensions={}), [])
+
+        def search(*_args):
+            both_running.wait()
+            return result
+
+        with patch.object(ai_search, "_CACHE", OrderedDict()), \
+             patch.object(ai_search, "_ai_search", side_effect=search), \
+             ThreadPoolExecutor(max_workers=2) as workers:
+            pending = [workers.submit(ai_search.ai_search, query, 6, []) for query in ("a", "b")]
+            self.assertEqual([job.result(timeout=4) for job in pending], [result, result])
+
     def test_search_cache_distinguishes_us_pronoun_from_country(self):
         def resolve_intent(query, _limit, catalog):
             return ai_search.parse_search_intent(query, list(catalog)), []

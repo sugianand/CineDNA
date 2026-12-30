@@ -19,6 +19,7 @@ import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
+from threading import Lock
 from typing import Callable, Dict, List, Optional, Sequence
 
 from app.dimensions import MOVIE_DNA_DIMENSIONS
@@ -477,6 +478,7 @@ specific to the movie. No spoilers."""
 
 
 _CACHE: "OrderedDict[tuple[str, int], tuple[float, tuple[SearchIntent, List[SearchResult]]]]" = OrderedDict()
+_CACHE_LOCK = Lock()
 _CACHE_SIZE = 300
 _CACHE_SECONDS = 6 * 60 * 60
 _SHORT_CACHE_SECONDS = 10 * 60
@@ -489,19 +491,24 @@ def ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[t
     # Capitalization can change the intent: "US movies" specifies a country,
     # while "show us movies" makes no country request.
     key = (" ".join(query.split()), size)
-    hit = _CACHE.get(key)
-    if hit and time.monotonic() < hit[0]:
-        _CACHE.move_to_end(key)
-        result = hit[1]
-    else:
-        result = _ai_search(query, size, catalog)
-        if result is None:
-            return None
-        # A long search that came back short may have lost TMDB pages, so
-        # try it again soon.
-        short = size > EXPAND_ABOVE and len(result[1]) < 50
-        lifetime = _SHORT_CACHE_SECONDS if short else _CACHE_SECONDS
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+        if hit and time.monotonic() < hit[0]:
+            _CACHE.move_to_end(key)
+            intent, rows = hit[1]
+            return intent, rows[:limit]
+
+    # Don't hold the lock during Gemini or TMDB requests.
+    result = _ai_search(query, size, catalog)
+    if result is None:
+        return None
+    # A long search that came back short may have lost TMDB pages, so
+    # try it again soon.
+    short = size > EXPAND_ABOVE and len(result[1]) < 50
+    lifetime = _SHORT_CACHE_SECONDS if short else _CACHE_SECONDS
+    with _CACHE_LOCK:
         _CACHE[key] = (time.monotonic() + lifetime, result)
+        _CACHE.move_to_end(key)
         while len(_CACHE) > _CACHE_SIZE:
             _CACHE.popitem(last=False)
     return result[0], result[1][:limit]

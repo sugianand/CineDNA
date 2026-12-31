@@ -807,9 +807,17 @@ class FastPathTests(unittest.TestCase):
 
     def test_country_search_uses_discovery_when_model_picks_miss_the_country(self):
         understanding = self._understanding(8)
-        selected = _movie("French Discovery", 2020).model_copy(update={"country": "France"})
+        selected = _movie("French Discovery", 2020).model_copy(update={
+            "country": "France", "original_language": "fr",
+        })
+
+        def lookup(title, year):
+            return _movie(title, year).model_copy(update={
+                "country": "Canada", "original_language": "fr",
+            })
+
         with patch.object(ai_search, "understand", return_value=understanding), \
-             patch("app.services.tmdb.lookup_movie", side_effect=_movie), \
+             patch("app.services.tmdb.lookup_movie", side_effect=lookup), \
              patch("app.services.tmdb.discover_tmdb_movies", return_value=[selected]) as discover, \
              patch.object(ai_search, "rerank", return_value={0: (95, "French drama.")}) as rerank, \
              patch("app.services.tmdb.with_tmdb_artwork", side_effect=list):

@@ -81,6 +81,24 @@ class LanguageTests(Base):
         intent = SearchIntent(target_dimensions={}, languages=["te"])
         self.assertTrue(matches_hard_constraints(_movie(1, original_language="te"), intent))
         self.assertFalse(matches_hard_constraints(_movie(2, original_language="hi"), intent))
+        self.assertFalse(matches_hard_constraints(_movie(3, original_language=None), intent))
+
+    def test_discovery_validates_language_before_counting_candidates(self):
+        intent = SearchIntent(target_dimensions={}, languages=["te"])
+        rows = [
+            _item(1, original_language=None),
+            _item(2, original_language="hi"),
+            _item(3, original_language="te"),
+        ]
+        with patch("app.services.tmdb.httpx.get", return_value=_response(rows)):
+            short = tmdb.discover_tmdb_movies(intent, limit=1)
+        self.assertEqual([movie.source_id for movie in short], ["3"])
+
+        with patch("app.services.tmdb._discover_page", return_value=rows):
+            long, _ = tmdb.discover_tmdb_pool(intent)
+            topup = next(tmdb.topup_tiers(intent))
+        self.assertEqual([movie.source_id for movie, _ in long], ["3"])
+        self.assertEqual({movie.source_id for movie in topup}, {"3"})
 
     def test_ai_intent_carries_the_language(self):
         explicit = parse_search_intent("Malayalam thriller", MOVIES)

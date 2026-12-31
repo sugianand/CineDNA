@@ -16,7 +16,7 @@ import httpx
 from functools import lru_cache
 
 from app.models import MovieDNA, SearchIntent
-from app.services.scoring import INDIAN_LANGUAGES, matches_year_range
+from app.services.scoring import INDIAN_LANGUAGES, matches_language, matches_year_range
 
 
 TMDB_API_URL = "https://api.themoviedb.org/3"
@@ -883,7 +883,7 @@ def discover_tmdb_movies(intent: SearchIntent, limit: int = 20) -> List[MovieDNA
             movie = movie.model_copy(update={
                 "themes": list(dict.fromkeys([*movie.themes, *confirmed_themes]))
             })
-        if matches_year_range(movie, intent):
+        if matches_year_range(movie, intent) and matches_language(movie, intent):
             movies.append(movie)
     return movies
 
@@ -1607,7 +1607,11 @@ def _pool_movie(item: dict, intent: SearchIntent, countries: Sequence[str]) -> M
         movie = _from_tmdb(item, country_hints=countries)
     except (TypeError, ValueError):
         return None
-    if not _is_latin_title(movie.title) or not matches_year_range(movie, intent):
+    if not (
+        _is_latin_title(movie.title)
+        and matches_year_range(movie, intent)
+        and matches_language(movie, intent)
+    ):
         return None
     return movie
 
@@ -1624,7 +1628,9 @@ def discover_tmdb_pool(
     """
     if not tmdb_is_configured():
         return [], True
-    base, genres, countries = _pool_filters(intent, languages or intent.languages)
+    if languages:
+        intent = intent.model_copy(update={"languages": list(languages)})
+    base, genres, countries = _pool_filters(intent, intent.languages)
     terms = [t for t in intent.include_themes if t.casefold() not in GENRE_IDS][:5]
     with ThreadPoolExecutor(max_workers=8) as pool:
         keywords = [

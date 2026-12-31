@@ -387,6 +387,7 @@ class CineDNAAPITests(unittest.TestCase):
                 themes=["love"],
                 dimensions={"romance": 85, "humor": 65},
                 summary="The same movie returned without title diacritics.",
+                original_language="fr",
                 source="tmdb",
                 source_id="194",
             )

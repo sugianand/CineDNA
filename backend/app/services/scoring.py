@@ -40,7 +40,7 @@ def matches_language(movie: MovieDNA, intent: SearchIntent) -> bool:
         return movie.original_language in intent.languages
     if movie.source == "cinedna":
         return any(_LANGUAGE_HOMES.get(code) == movie.country for code in intent.languages)
-    return True
+    return False
 
 
 def confidence_penalty(movie: MovieDNA, intent: SearchIntent) -> float:

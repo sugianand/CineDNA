@@ -957,6 +957,9 @@ def _tmdb_get(path: str, params: dict | None = None) -> dict | None:
 
 def resolve_tmdb_id(title: str, year: int | None = None) -> str | None:
     """Find the TMDB id for a curated catalog movie by title and year."""
+    wanted = _normalize_title(title)
+    if not wanted:
+        return None
     params = {"query": title, "include_adult": "false", "language": "en-US"}
     if year:
         params["year"] = year
@@ -968,7 +971,6 @@ def resolve_tmdb_id(title: str, year: int | None = None) -> str | None:
         item for item in raw_results
         if isinstance(item, dict) and _is_usable_catalog_item(item)
     ]
-    wanted = _normalize_title(title)
     matches = [
         item for item in results
         if wanted in {
@@ -990,14 +992,18 @@ def resolve_tmdb_id(title: str, year: int | None = None) -> str | None:
             return _positive_tmdb_id(best.get("id")) if best else None
         return _positive_tmdb_id(matches[0].get("id"))
 
-    if year:
-        # A loose title match, unlike an exact alias, needs a confirmed year
-        # before it can provide details or streaming data for this release.
-        results = [
-            item for item in results
-            if _release_year(item.get("release_date")) == year
-        ]
-    return _positive_tmdb_id(results[0].get("id")) if results else None
+    # The provider can return unrelated films. A fallback must resemble the
+    # requested title, and confirm its year when the caller supplied one.
+    candidates = []
+    for item in results:
+        if year and _release_year(item.get("release_date")) != year:
+            continue
+        try:
+            candidates.append(_from_tmdb(item))
+        except (TypeError, ValueError):
+            continue
+    matching = search_local_movies(title, candidates, limit=1)
+    return matching[0].source_id if matching else None
 
 
 def get_watch_providers(movie_id: str, region: str = "US") -> dict | None:

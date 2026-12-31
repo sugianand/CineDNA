@@ -1476,7 +1476,7 @@ def _cached_similar(movie_id: str, limit: int) -> tuple[MovieDNA, ...]:
                 pages = list(pool.map(
                     _discover_page, [{**filters, "page": page} for page in (1, 2)],
                 ))
-            failed = failed or pages[0] is None
+            failed = failed or any(page is None for page in pages)
             # Discovery is a top-up, not a related-film fallback. Only put
             # verified same-language titles above the actual recommendations.
             picked += usable([

@@ -67,6 +67,33 @@ class SimilarTests(unittest.TestCase):
         # Recommendations, similar and the movie itself, once each.
         self.assertEqual(get.call_count, 3)
 
+    def test_same_language_results_retry_when_the_second_discovery_page_fails(self):
+        second_attempts = []
+
+        def fake(path, params=None):
+            if path == "/movie/1":
+                return {"id": 1, "original_language": "ta"}
+            if path != "/discover/movie":
+                return {"results": []}
+            if params["page"] == 1:
+                return {"results": [_item(2, original_language="ta")]}
+            second_attempts.append(1)
+            if len(second_attempts) == 1:
+                return None
+            return {"results": [_item(3, original_language="ta")]}
+
+        with patch.object(tmdb, "_PAGE_CACHE", {}), patch.object(tmdb, "_tmdb_get", side_effect=fake) as get:
+            first = self.client.get("/api/similar", params={"source_id": "1"}).json()
+            recovered = self.client.get("/api/similar", params={"source_id": "1"}).json()
+            calls = get.call_count
+            cached = self.client.get("/api/similar", params={"source_id": "1"}).json()
+
+        self.assertEqual([movie["source_id"] for movie in first], ["2"])
+        self.assertEqual([movie["source_id"] for movie in recovered], ["2", "3"])
+        self.assertEqual(cached, recovered)
+        self.assertEqual(len(second_attempts), 2)
+        self.assertEqual(get.call_count, calls)
+
     def test_resolves_by_title_and_returns_nothing_for_unknown_movies(self):
         with patch("app.main.resolve_tmdb_id", return_value=None) as resolve:
             response = self.client.get("/api/similar", params={"title": "Nope", "year": 1999})

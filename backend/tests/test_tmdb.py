@@ -79,6 +79,26 @@ class TMDBProfileTests(unittest.TestCase):
         self.assertIsNone(lookup_movie("Dune", 2021))
 
     @patch("app.services.tmdb._tmdb_get")
+    def test_lookup_movie_checks_all_fallback_remakes_for_the_requested_year(self, get):
+        lookup_movie.cache_clear()
+        self.addCleanup(lookup_movie.cache_clear)
+        get.side_effect = [
+            {"results": []},
+            {"results": [
+                {"id": 841, "title": "Dune", "release_date": "1984-12-14"},
+                {"id": 987, "title": "Dune"},
+                {"id": 438631, "title": "Dune", "release_date": "2021-09-15"},
+            ]},
+        ]
+
+        movie = lookup_movie("Dune", 2021)
+
+        self.assertIsNotNone(movie)
+        self.assertEqual(movie.source_id, "438631")
+        self.assertEqual(get.call_args_list[0].args[1]["year"], 2021)
+        self.assertNotIn("year", get.call_args_list[1].args[1])
+
+    @patch("app.services.tmdb._tmdb_get")
     def test_lookup_movie_skips_unrelated_titles_and_loose_wrong_year_matches(self, get):
         lookup_movie.cache_clear()
         self.addCleanup(lookup_movie.cache_clear)

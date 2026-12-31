@@ -1304,21 +1304,19 @@ def _lookup_movie_uncached(title: str, year: int | None = None) -> MovieDNA | No
     if not wanted:
         return None
     params = {"query": title, "include_adult": "false", "language": "en-US"}
-    if year:
-        params["year"] = year
-    data = _tmdb_get("/search/movie", params)
-    results = [
-        item for item in _dict_items((data or {}).get("results"))
-        if _is_usable_catalog_item(item)
-    ]
+
+    def search(filters: dict) -> list[dict]:
+        data = _tmdb_get("/search/movie", filters)
+        return [
+            item for item in _dict_items((data or {}).get("results"))
+            if _is_usable_catalog_item(item)
+        ]
+
+    results = search({**params, "year": year} if year else params)
     if not results and year:
-        fallback = lookup_movie(title, None)
-        if fallback and (
-            fallback.year == year
-            or (fallback.year == 0 and matches_full_title(title, fallback))
-        ):
-            return fallback
-        return None
+        # Check the full fallback page, not just the most popular remake.
+        # Keep applying the requested year to the unfiltered candidates.
+        results = search(params)
     exact = [
         r for r in results
         if wanted in {_normalize_title(str(r.get("title") or "")), _normalize_title(str(r.get("original_title") or ""))}

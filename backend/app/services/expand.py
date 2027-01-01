@@ -53,11 +53,6 @@ def _is_relevant(movie: MovieDNA, intent: SearchIntent, score: float, keyword_hi
     return bool(matching_preferences(movie, intent.include_themes)) and score >= MIN_SCORE
 
 
-def _in_requested_country(movie: MovieDNA, intent: SearchIntent) -> bool:
-    preferred = {country.casefold() for country in intent.preferred_countries}
-    return not preferred or movie.country.casefold() in preferred | {"international"}
-
-
 def fill_results(
     head: Sequence[SearchResult],
     pool: Iterable[tuple[MovieDNA, bool]],
@@ -81,11 +76,20 @@ def fill_results(
     for movie in [*(row.movie for row in results), *rejected]:
         seen |= identity_keys(movie)
     ceiling = min((row.score for row in results), default=100.0)
+    preferred = {country.casefold() for country in intent.preferred_countries}
 
-    def eligible(movie: MovieDNA) -> bool:
-        return matches_hard_constraints(
-            movie, intent, allowed_reference_titles,
-        ) and _in_requested_country(movie, intent)
+    def eligible(movie: MovieDNA, *, from_discovery: bool = True) -> bool:
+        if not matches_hard_constraints(movie, intent, allowed_reference_titles):
+            return False
+        country = movie.country.casefold()
+        if not preferred or country in preferred:
+            return True
+        # Multi-country discovery filters upstream but may not identify the
+        # matching country in each row. A named AI lookup has no such filter.
+        return (
+            from_discovery and len(preferred) > 1
+            and movie.source == "tmdb" and country == "international"
+        )
 
     def add(movie: MovieDNA, score: float) -> None:
         keys = identity_keys(movie)
@@ -99,7 +103,7 @@ def fill_results(
             ))
 
     for movie in named:
-        if eligible(movie):
+        if eligible(movie, from_discovery=False):
             add(movie, max(ceiling - 1, 0))
 
     ranked = []

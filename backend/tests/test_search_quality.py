@@ -219,6 +219,17 @@ class QualityFloorTests(Base):
 class TopUpTests(Base):
     INTENT = SearchIntent(target_dimensions={}, include_themes=["thriller", "heist"])
 
+    def test_country_filtered_named_extras_require_confirmed_origin(self):
+        intent = SearchIntent(target_dimensions={}, preferred_countries=["France", "Germany"])
+        unknown = _movie(1).model_copy(update={"country": "International"})
+        french = _movie(2).model_copy(update={"country": "France"})
+        from_discovery = _movie(3).model_copy(update={"country": "International"})
+        results = fill_results(
+            [], [(from_discovery, True)], intent, 60, named=[unknown, french],
+        )
+
+        self.assertEqual([row.movie.source_id for row in results], ["2", "3"])
+
     def fake(self, path, params=None):
         if path == "/search/keyword":
             return {"results": [{"id": 1, "name": params["query"]}]}

@@ -166,6 +166,32 @@ class LanguageTests(Base):
                 self.assertNotIn("vote_count", results[0]["movie"])
 
 
+class GenreRecencyTests(unittest.TestCase):
+    def test_genre_phrases_request_recent_or_older_releases(self):
+        cases = (
+            ("recent comedies", "comedy", (2023, 2027), True),
+            ("latest documentaries", "documentary", (2023, 2027), True),
+            ("new sci-fi films", "science fiction", (2023, 2027), True),
+            ("no recent thrillers", "thriller", (None, 2022), False),
+        )
+        with patch("app.services.ai.date") as clock:
+            clock.today.return_value = date(2027, 2, 15)
+            for query, genre, bounds, recent in cases:
+                with self.subTest(query=query):
+                    intent = parse_search_intent(query, MOVIES)
+                    self.assertIn(genre, intent.include_themes)
+                    self.assertEqual((intent.min_year, intent.max_year), bounds)
+                    self.assertEqual(intent.prefer_recent, recent)
+
+    def test_new_in_story_description_does_not_request_new_releases(self):
+        for query in ("movies about new sci-fi technology", "films about recent comedy shows"):
+            with self.subTest(query=query):
+                intent = parse_search_intent(query, MOVIES)
+                self.assertFalse(intent.prefer_recent)
+                self.assertIsNone(intent.min_year)
+                self.assertIsNone(intent.max_year)
+
+
 class QualityFloorTests(Base):
     def test_recent_requests_still_need_votes(self):
         for query, floor in (("new movies", 150), ("new Tamil movies", 40)):

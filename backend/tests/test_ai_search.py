@@ -762,7 +762,7 @@ class FastPathTests(unittest.TestCase):
              patch.object(ai_search.tmdb, "discover_tmdb_pool", return_value=([], True)), \
              patch.object(ai_search.tmdb, "topup_tiers", return_value=[]):
             parser_date.today.return_value = scoring_date.today.return_value = date(2027, 2, 15)
-            intent, rows = ai_search._ai_search("recent movies, comedies", 50, [])
+            intent, rows = ai_search._ai_search("recent comedies", 50, [])
             _, year_only = ai_search._ai_search("comedies from 2027", 50, [])
 
         self.assertTrue(intent.prefer_recent)

@@ -174,7 +174,11 @@ _ROLLING_WINDOW_KIND_PATTERN = (
 
 _RECENT_RELEASE_PATTERNS = (
     r"\b(?:latest|newest|most\s+recent|recent|new)\s+"
-    r"(?:movies?|films?|releases?)\b",
+    r"(?:(?:(?:action|adventure|animated|comedy|crime|documentary|drama|fantasy|"
+    r"historical|horror|mystery|romance|romantic\s+comedy|science\s+fiction|"
+    r"sci\s*fi|thriller|war|western)\s+)?(?:movies?|films?|releases?)"
+    # These genre plurals can stand in for "movies" on their own.
+    r"|comedies|documentaries|dramas|mysteries|musicals|thrillers|westerns)\b",
     r"\b(?:recently|newly|just)\s+released"
     r"(?:\s+[a-z0-9]+){0,3}\s+(?:movies?|films?)\b",
     r"\b(?:movies?|films?)\s+(?:recently|newly|just)\s+released\b",

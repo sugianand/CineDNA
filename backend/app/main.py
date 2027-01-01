@@ -368,6 +368,7 @@ def search_movies(request: SearchRequest):
     )
     should_search_titles = request.mode == "title" or (
         request.mode == "auto"
+        and request.reference_movie is None
         and not reference_recommendation
         and not intent.excluded_titles
         and (

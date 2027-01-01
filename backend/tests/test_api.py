@@ -2707,6 +2707,30 @@ class CineDNAAPITests(unittest.TestCase):
         self.assertEqual(body["intent"]["target_dimensions"], interstellar.dimensions)
         self.assertEqual(body["results"][0]["movie"]["title"], "Interstellar")
 
+    @patch("app.main.tmdb_is_configured", return_value=False)
+    def test_auto_search_uses_explicit_reference_even_for_an_exact_title(self, _configured):
+        reference = next(movie for movie in MOVIES if movie.title == "Interstellar")
+        body = {"query": reference.title, "reference_movie": reference.model_dump(mode="json")}
+
+        automatic = self.client.post("/api/search", json=body)
+        vibe = self.client.post("/api/search", json={**body, "mode": "vibe"})
+        title = self.client.post("/api/search", json={**body, "mode": "title"})
+        bare = self.client.post("/api/search", json={"query": reference.title})
+
+        self.assertEqual(automatic.status_code, 200)
+        self.assertEqual(vibe.status_code, 200)
+        self.assertEqual(automatic.json()["intent"]["reference_titles"], [reference.title])
+        self.assertEqual(automatic.json(), vibe.json())
+        self.assertTrue(automatic.json()["results"])
+        self.assertNotIn(
+            reference.title,
+            [result["movie"]["title"] for result in automatic.json()["results"]],
+        )
+        for response in (title, bare):
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["ai_provider"], "cinedna-title-catalog")
+            self.assertEqual(response.json()["results"][0]["movie"]["title"], reference.title)
+
     def test_explicit_reference_dna_does_not_require_title_in_query(self):
         reference_movie = MOVIES[0]
         response = self.client.post(

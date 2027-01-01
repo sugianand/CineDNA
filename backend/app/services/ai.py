@@ -554,13 +554,23 @@ def _find_title_matches(
     base_matches: Dict[str, List[MovieDNA]] = {}
     for movie in movies:
         base = _title_base(movie.title)
-        if base != movie.title and len(_normalize_text(base)) >= 4:
-            base_matches.setdefault(_normalize_text(base), []).append(movie)
+        normalized_base = _normalize_text(base)
+        if base != movie.title and len(normalized_base) >= 4:
+            base_matches.setdefault(normalized_base, []).append(movie)
 
     for base, candidates in base_matches.items():
         if len(candidates) != 1:
             continue
         for start, end in _term_spans(normalized_query, base):
+            # A four-digit title prefix is otherwise indistinguishable
+            # from a release year. Keep it for standalone or explicit
+            # comparisons, not as an incidental reference in prose.
+            if (
+                re.fullmatch(r"\d{4}", base)
+                and normalized_query != base
+                and start != _reference_cue_end(normalized_query)
+            ):
+                continue
             if any(
                 exact_start <= start and end <= exact_end
                 for _movie, exact_start, exact_end, _term in title_matches

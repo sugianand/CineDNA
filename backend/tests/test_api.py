@@ -1910,6 +1910,12 @@ class CineDNAAPITests(unittest.TestCase):
 
     def test_auto_mode_routes_bare_recency_requests_to_recent_results(self):
         current_year = date.today().year
+        catalog = [
+            *MOVIES,
+            next(movie for movie in MOVIES if movie.country == "India").model_copy(
+                update={"title": "Recent Indian Fixture", "year": current_year - 1},
+            ),
+        ]
 
         for query in (
             "latest movies",
@@ -1923,7 +1929,7 @@ class CineDNAAPITests(unittest.TestCase):
         ):
             with self.subTest(query=query), patch(
                 "app.main.tmdb_is_configured", return_value=True
-            ), patch("app.main.search_tmdb_movies") as search_tmdb:
+            ), patch("app.main.search_tmdb_movies") as search_tmdb, patch("app.main.MOVIES", catalog):
                 response = self.client.post(
                     "/api/search",
                     json={"query": query, "limit": 20},
@@ -2005,8 +2011,8 @@ class CineDNAAPITests(unittest.TestCase):
                 False,
             ),
             (
-                f"avoid new releases from {current_year - 26} onwards",
-                current_year - 26,
+                "avoid new releases from 2001 onwards",
+                2001,
                 current_year - 5,
                 False,
             ),

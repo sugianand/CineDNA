@@ -907,6 +907,12 @@ class SearchIntentTests(unittest.TestCase):
 
     def test_bare_recency_requests_filter_and_order_recent_releases(self):
         current_year = date.today().year
+        catalog = [
+            *MOVIES,
+            next(movie for movie in MOVIES if movie.country == "India").model_copy(
+                update={"title": "Recent Indian Fixture", "year": current_year - 1},
+            ),
+        ]
 
         for query in (
             "latest movies",
@@ -925,7 +931,7 @@ class SearchIntentTests(unittest.TestCase):
         ):
             with self.subTest(query=query):
                 intent = parse_search_intent(query, MOVIES)
-                ranked = rank_movies(MOVIES, intent, limit=20)
+                ranked = rank_movies(catalog, intent, limit=20)
                 years = [movie.year for movie, _score in ranked]
 
                 self.assertTrue(intent.prefer_recent)
@@ -939,6 +945,13 @@ class SearchIntentTests(unittest.TestCase):
                 self.assertTrue(years)
                 self.assertEqual(years, sorted(years, reverse=True))
                 self.assertTrue(all(current_year - 4 <= year <= current_year for year in years))
+
+    def test_numeric_title_prefix_is_not_a_reference_inside_a_release_window(self):
+        intent = parse_search_intent("movies from 2001 onwards", MOVIES)
+        self.assertEqual(intent.min_year, 2001)
+        self.assertEqual(intent.reference_titles, [])
+        comparison = parse_search_intent("like 2001 but darker", MOVIES)
+        self.assertEqual(comparison.reference_titles, ["2001: A Space Odyssey"])
 
     def test_negated_recency_requests_exclude_the_recent_release_window(self):
         current_year = date.today().year
@@ -988,8 +1001,8 @@ class SearchIntentTests(unittest.TestCase):
                 False,
             ),
             (
-                f"avoid new releases from {current_year - 26} onwards",
-                current_year - 26,
+                "avoid new releases from 2001 onwards",
+                2001,
                 current_year - 5,
                 False,
             ),

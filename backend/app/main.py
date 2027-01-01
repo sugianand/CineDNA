@@ -376,7 +376,11 @@ def search_movies(request: SearchRequest):
                 not is_topic_request(request.query)
                 and not intent.excluded_languages
                 and (
-                    bool(local_title_matches)
+                    (
+                        bool(local_title_matches)
+                        and intent.min_year is None
+                        and intent.max_year is None
+                    )
                     or looks_like_title_query(request.query, has_vibe_preferences)
                 )
             )

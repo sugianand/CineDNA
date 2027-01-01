@@ -3,6 +3,7 @@ import unittest
 import unittest.mock
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from threading import Barrier, Event
 from unittest.mock import patch
 
@@ -29,19 +30,45 @@ UNDERSTANDING = {
 
 
 class AiSearchTests(unittest.TestCase):
+    def test_cached_last_year_search_updates_after_new_year(self):
+        query = "movies from last year"
+
+        def resolve_intent(query, _limit, catalog):
+            return ai_search.parse_search_intent(query, list(catalog)), []
+
+        with patch.object(ai_search, "_CACHE", OrderedDict()), \
+             patch.object(ai_search, "date") as cache_date, \
+             patch("app.services.ai.date", new=cache_date), \
+             patch.object(ai_search.time, "monotonic", return_value=20), \
+             patch.object(ai_search, "_ai_search", side_effect=resolve_intent) as search:
+            cache_date.today.return_value = date(2026, 12, 31)
+            first, _ = ai_search.ai_search(query, 5, [])
+            repeated, _ = ai_search.ai_search(query, 5, [])
+            self.assertEqual((first.min_year, first.max_year), (2025, 2025))
+            self.assertEqual(first, repeated)
+            search.assert_called_once()
+
+            cache_date.today.return_value = date(2027, 1, 1)
+            refreshed, _ = ai_search.ai_search(query, 5, [])
+            self.assertEqual((refreshed.min_year, refreshed.max_year), (2026, 2026))
+            self.assertEqual(search.call_count, 2)
+
     def test_refreshed_result_is_kept_ahead_of_older_entries(self):
+        today = date(2026, 12, 31)
         result = (SearchIntent(target_dimensions={}), [])
         entries = OrderedDict([
-            (("expired", 6), (10, result)),
-            (("older", 6), (100, result)),
+            (("expired", 6, today), (10, result)),
+            (("older", 6, today), (100, result)),
         ])
         with patch.object(ai_search, "_CACHE", entries), \
              patch.object(ai_search, "_CACHE_SIZE", 2), \
+             patch.object(ai_search, "date") as cache_date, \
              patch.object(ai_search.time, "monotonic", return_value=20), \
              patch.object(ai_search, "_ai_search", return_value=result):
+            cache_date.today.return_value = today
             ai_search.ai_search("expired", 6, [])
             ai_search.ai_search("new", 6, [])
-        self.assertEqual(list(entries), [("expired", 6), ("new", 6)])
+        self.assertEqual(list(entries), [("expired", 6, today), ("new", 6, today)])
 
     def test_cold_searches_do_not_hold_the_cache_lock_during_upstream_work(self):
         both_running = Barrier(2, timeout=3)

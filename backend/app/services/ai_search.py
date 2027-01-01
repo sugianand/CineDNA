@@ -18,6 +18,7 @@ import re
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from functools import cache
 from threading import Lock
 from typing import Callable, Dict, List, Optional, Sequence
@@ -478,7 +479,9 @@ specific to the movie. No spoilers."""
     return scores or None
 
 
-_CACHE: "OrderedDict[tuple[str, int], tuple[float, tuple[SearchIntent, List[SearchResult]]]]" = OrderedDict()
+_CACHE: OrderedDict[
+    tuple[str, int, date], tuple[float, tuple[SearchIntent, List[SearchResult]]]
+] = OrderedDict()
 _CACHE_LOCK = Lock()
 _CACHE_SIZE = 300
 _CACHE_SECONDS = 6 * 60 * 60
@@ -491,7 +494,9 @@ def ai_search(query: str, limit: int, catalog: Sequence[MovieDNA]) -> Optional[t
     size = MAX_RESULTS if limit > EXPAND_ABOVE else limit
     # Capitalization can change the intent: "US movies" specifies a country,
     # while "show us movies" makes no country request.
-    key = (" ".join(query.split()), size)
+    # Relative years and TMDB's release-date cutoff for recent movies can
+    # change at midnight even when the cached result is still within its TTL.
+    key = (" ".join(query.split()), size, date.today())
     with _CACHE_LOCK:
         hit = _CACHE.get(key)
         if hit and time.monotonic() < hit[0]:

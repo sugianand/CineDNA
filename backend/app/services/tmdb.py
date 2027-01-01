@@ -171,16 +171,21 @@ def _clamp(value: int) -> int:
     return max(0, min(100, value))
 
 
-def _release_year(value: object) -> int:
+def _parse_release_date(value: object) -> date | None:
     if (
         not isinstance(value, str)
         or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
     ):
-        return 0
+        return None
     try:
-        return date.fromisoformat(value).year
+        return date.fromisoformat(value)
     except ValueError:
-        return 0
+        return None
+
+
+def _release_year(value: object) -> int:
+    release = _parse_release_date(value)
+    return release.year if release else 0
 
 
 def _rating(value: object) -> float:
@@ -394,13 +399,8 @@ def _nonnegative_int(value: object) -> int:
 
 def _iso_date(value: object) -> str | None:
     """Keep only real ISO calendar dates suitable for public rendering."""
-    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-        return None
-    try:
-        date.fromisoformat(value)
-    except ValueError:
-        return None
-    return value
+    release = _parse_release_date(value)
+    return release.isoformat() if release else None
 
 
 def _http_url(value: object) -> str | None:
@@ -486,7 +486,7 @@ def _from_tmdb(
         if genre_id in GENRES
     ]
     overview = _clean_title(item.get("overview")) or ""
-    year = _release_year(item.get("release_date"))
+    release = _parse_release_date(item.get("release_date"))
     rating = _rating(item.get("vote_average"))
 
     poster_url = _poster_url(item.get("poster_path"))
@@ -496,7 +496,8 @@ def _from_tmdb(
     return MovieDNA(
         title=_clean_title(item.get("title")) or original_title or "Untitled",
         original_title=original_title,
-        year=year,
+        year=release.year if release else 0,
+        release_date=release,
         country=_country_label(
             _origin_country_codes(item),
             item.get("original_language") or "",

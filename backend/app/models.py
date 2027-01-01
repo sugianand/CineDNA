@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
 
@@ -17,6 +18,7 @@ class MovieDNA(BaseModel):
     original_title: Optional[str] = None
     poster_url: Optional[str] = None
     # Used for filtering and ranking only; never part of a response.
+    release_date: Optional[date] = Field(default=None, exclude=True)
     original_language: Optional[str] = Field(default=None, exclude=True)
     vote_count: Optional[int] = Field(default=None, exclude=True)
 

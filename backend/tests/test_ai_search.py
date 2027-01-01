@@ -730,6 +730,48 @@ class LlmFallbackTests(unittest.TestCase):
 
 
 class FastPathTests(unittest.TestCase):
+    def test_recent_recommendations_skip_future_picks_and_long_list_extras(self):
+        releases = {
+            "Upcoming pick": "2027-03-12",
+            "Released today": "2027-02-15",
+            "Released yesterday": "2027-02-14",
+            "January release": "2027-01-30",
+            "Upcoming extra": "2027-04-02",
+            "Released extra": "2027-01-09",
+        }
+        understanding = {
+            **UNDERSTANDING,
+            "suggestions": [
+                {"title": title, "year": 2027, "fit": 99 - i, "why": "Funny ensemble."}
+                for i, title in enumerate(list(releases)[:4])
+            ],
+            "more_titles": ["Upcoming extra (2027)", "Released extra (2027)"],
+        }
+        movies = {
+            title: ai_search.tmdb._from_tmdb({
+                "id": i, "title": title, "release_date": release,
+                "genre_ids": [35], "poster_path": "/poster.jpg",
+            })
+            for i, (title, release) in enumerate(releases.items(), start=1)
+        }
+
+        with patch("app.services.ai.date") as parser_date, \
+             patch("app.services.scoring.date") as scoring_date, \
+             patch.object(ai_search, "understand", return_value=understanding), \
+             patch.object(ai_search.tmdb, "lookup_movie", side_effect=lambda title, _year: movies[title]), \
+             patch.object(ai_search.tmdb, "discover_tmdb_pool", return_value=([], True)), \
+             patch.object(ai_search.tmdb, "topup_tiers", return_value=[]):
+            parser_date.today.return_value = scoring_date.today.return_value = date(2027, 2, 15)
+            intent, rows = ai_search._ai_search("recent movies, comedies", 50, [])
+            _, year_only = ai_search._ai_search("comedies from 2027", 50, [])
+
+        self.assertTrue(intent.prefer_recent)
+        self.assertEqual([row.movie.title for row in rows], [
+            "Released today", "Released yesterday", "January release", "Released extra",
+        ])
+        self.assertNotIn("release_date", rows[0].movie.model_dump())
+        self.assertIn("Upcoming pick", [row.movie.title for row in year_only])
+
     def _understanding(self, n, fit=90):
         return {
             "summary": "Cozy comfort movies.", "genres": ["Drama"], "keywords": [],

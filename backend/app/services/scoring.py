@@ -241,6 +241,10 @@ def score_movie(movie: MovieDNA, intent: SearchIntent) -> float:
 
 
 def matches_year_range(movie: MovieDNA, intent: SearchIntent) -> bool:
+    # Recent-release discovery already uses today's date as its upper bound.
+    # Apply it to individual title lookups too, including AI suggestions.
+    if intent.prefer_recent and movie.release_date and movie.release_date > date.today():
+        return False
     if intent.min_year is None and intent.max_year is None:
         return True
     if movie.year <= 0:

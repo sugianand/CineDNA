@@ -27,6 +27,8 @@ class SimilarTests(unittest.TestCase):
 
     def _get(self, recommendations, similar, **params):
         def fake(path, _params=None):
+            if path == "/movie/1":
+                return {"id": 1, "original_language": "en"}
             return {"results": recommendations if path.endswith("recommendations") else similar}
 
         with patch("app.services.tmdb._tmdb_get", side_effect=fake) as get:
@@ -60,12 +62,62 @@ class SimilarTests(unittest.TestCase):
     def test_success_is_cached_and_failure_is_not(self):
         with patch("app.services.tmdb._tmdb_get", return_value=None):
             self.assertEqual(self.client.get("/api/similar", params={"source_id": "9"}).json(), [])
-        with patch("app.services.tmdb._tmdb_get", return_value={"results": [_item(2)]}) as get:
+
+        def fake(path, _params=None):
+            if path == "/movie/9":
+                return {"id": 9, "original_language": "en"}
+            return {"results": [_item(2)]}
+
+        with patch("app.services.tmdb._tmdb_get", side_effect=fake) as get:
             for _ in range(2):
                 body = self.client.get("/api/similar", params={"source_id": "9"}).json()
                 self.assertEqual(len(body), 1)
         # Recommendations, similar and the movie itself, once each.
         self.assertEqual(get.call_count, 3)
+
+    def test_missing_source_language_does_not_cache_cross_language_fallback(self):
+        source_details = iter(({"id": 1}, {"id": 1, "original_language": "ta"}))
+
+        def fake(path, _params=None):
+            if path == "/movie/1":
+                return next(source_details)
+            if path.endswith("recommendations"):
+                return {"results": [_item(2, original_language="en"), _item(3, original_language="ta")]}
+            return {"results": []}
+
+        with patch.object(tmdb, "_tmdb_get", side_effect=fake) as get:
+            first = tmdb.similar_movies("1", limit=1)
+            recovered = tmdb.similar_movies("1", limit=1)
+            calls = get.call_count
+            cached = tmdb.similar_movies("1", limit=1)
+
+        self.assertEqual([movie.source_id for movie in first], ["2"])
+        self.assertEqual([movie.source_id for movie in recovered], ["3"])
+        self.assertEqual(cached, recovered)
+        self.assertEqual(calls, 6)
+        self.assertEqual(get.call_count, calls)
+
+    def test_malformed_related_page_preserves_partial_results_without_caching(self):
+        recommendations = iter(({"results": None}, {"results": [_item(3)]}))
+
+        def fake(path, _params=None):
+            if path == "/movie/1":
+                return {"id": 1, "original_language": "en"}
+            if path.endswith("recommendations"):
+                return next(recommendations)
+            return {"results": [_item(2)]}
+
+        with patch.object(tmdb, "_tmdb_get", side_effect=fake) as get:
+            first = tmdb.similar_movies("1", limit=2)
+            recovered = tmdb.similar_movies("1", limit=2)
+            calls = get.call_count
+            cached = tmdb.similar_movies("1", limit=2)
+
+        self.assertEqual([movie.source_id for movie in first], ["2"])
+        self.assertEqual([movie.source_id for movie in recovered], ["3", "2"])
+        self.assertEqual(cached, recovered)
+        self.assertEqual(calls, 6)
+        self.assertEqual(get.call_count, calls)
 
     def test_same_language_results_retry_when_the_second_discovery_page_fails(self):
         second_attempts = []

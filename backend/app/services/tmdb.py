@@ -1425,8 +1425,12 @@ def _cached_similar(movie_id: str, limit: int) -> tuple[MovieDNA, ...]:
     ]
     with ThreadPoolExecutor(max_workers=3) as pool:
         *payloads, details = pool.map(lambda request: _tmdb_get(*request), requests)
-    failed = details is None or any(payload is None for payload in payloads)
     language = _clean_title((details or {}).get("original_language"))
+    # A successful HTTP response can still be missing the fields needed to
+    # rank related movies. Serve usable rows, but retry incomplete lookups.
+    failed = not language or any(
+        not isinstance((payload or {}).get("results"), list) for payload in payloads
+    )
 
     seen_ids = {movie_id}
     seen_titles: set[tuple[str, int]] = set()

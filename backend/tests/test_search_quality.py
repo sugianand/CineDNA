@@ -167,6 +167,25 @@ class LanguageTests(Base):
 
 
 class GenreRecencyTests(unittest.TestCase):
+    def test_recency_keeps_language_and_country_filters(self):
+        cases = (
+            ("new Tamil movies", ["ta"], ["India"], (2023, 2027), True),
+            ("latest Korean thrillers", ["ko"], ["South Korea"], (2023, 2027), True),
+            ("new South Indian action films", ["ta", "te", "ml", "kn"], ["India"], (2023, 2027), True),
+            ("no recent French comedies", ["fr"], ["France"], (None, 2022), False),
+            ("latest New Zealand documentaries", [], ["New Zealand"], (2023, 2027), True),
+            ("New Zealand documentaries", [], ["New Zealand"], (None, None), False),
+        )
+        with patch("app.services.ai.date") as clock:
+            clock.today.return_value = date(2027, 2, 15)
+            for query, languages, countries, bounds, recent in cases:
+                with self.subTest(query=query):
+                    intent = parse_search_intent(query, MOVIES)
+                    self.assertEqual(intent.languages, languages)
+                    self.assertEqual(intent.preferred_countries, countries)
+                    self.assertEqual((intent.min_year, intent.max_year), bounds)
+                    self.assertEqual(intent.prefer_recent, recent)
+
     def test_genre_phrases_request_recent_or_older_releases(self):
         cases = (
             ("recent comedies", "comedy", (2023, 2027), True),

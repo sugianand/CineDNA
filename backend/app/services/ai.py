@@ -172,21 +172,6 @@ _ROLLING_WINDOW_KIND_PATTERN = (
     r"(?:this\s+past|last|past|previous|prior|latest|most\s+recent)"
 )
 
-_RECENT_RELEASE_PATTERNS = (
-    r"\b(?:latest|newest|most\s+recent|recent|new)\s+"
-    r"(?:(?:(?:action|adventure|animated|comedy|crime|documentary|drama|fantasy|"
-    r"historical|horror|mystery|romance|romantic\s+comedy|science\s+fiction|"
-    r"sci\s*fi|thriller|war|western)\s+)?(?:movies?|films?|releases?)"
-    # These genre plurals can stand in for "movies" on their own.
-    r"|comedies|documentaries|dramas|mysteries|musicals|thrillers|westerns)\b",
-    r"\b(?:recently|newly|just)\s+released"
-    r"(?:\s+[a-z0-9]+){0,3}\s+(?:movies?|films?)\b",
-    r"\b(?:movies?|films?)\s+(?:recently|newly|just)\s+released\b",
-    r"\b(?:movies?|films?)\s+"
-    r"(?:(?:that|which)\s+)?(?:(?:are|were)\s+)?"
-    r"(?:released|made)\s+(?:recently|lately|just\s+now)\b",
-)
-
 DIMENSION_RULES: Dict[str, Tuple[str, ...]] = {
     "emotional_intensity": (
         "emotional", "moving", "heartfelt", "sad", "cry", "intense", "powerful",
@@ -382,6 +367,29 @@ def _normalize_text(value: str) -> str:
 def _contains_term(query: str, term: str) -> bool:
     normalized_term = _normalize_text(term)
     return bool(normalized_term) and f" {normalized_term} " in f" {query} "
+
+
+# Allow recognizable origin/language words between "new" and the type of
+# film, without treating arbitrary words about the plot as a release cue.
+_RELEASE_ORIGIN_PATTERN = "|".join(map(re.escape, sorted({
+    *LANGUAGE_WORDS,
+    *(_normalize_text(alias) for aliases in COUNTRY_ALIASES.values() for alias in aliases),
+})))
+_RECENT_RELEASE_PATTERNS = (
+    r"\b(?:latest|newest|most\s+recent|recent|new)\s+"
+    rf"(?:(?:{_RELEASE_ORIGIN_PATTERN})\s+)?"
+    r"(?:(?:(?:action|adventure|animated|comedy|crime|documentary|drama|fantasy|"
+    r"historical|horror|mystery|romance|romantic\s+comedy|science\s+fiction|"
+    r"sci\s*fi|thriller|war|western)\s+)?(?:movies?|films?|releases?)"
+    # These genre plurals can stand in for "movies" on their own.
+    r"|comedies|documentaries|dramas|mysteries|musicals|thrillers|westerns)\b",
+    r"\b(?:recently|newly|just)\s+released"
+    r"(?:\s+[a-z0-9]+){0,3}\s+(?:movies?|films?)\b",
+    r"\b(?:movies?|films?)\s+(?:recently|newly|just)\s+released\b",
+    r"\b(?:movies?|films?)\s+"
+    r"(?:(?:that|which)\s+)?(?:(?:are|were)\s+)?"
+    r"(?:released|made)\s+(?:recently|lately|just\s+now)\b",
+)
 
 
 def _plural_theme_alias(term: str) -> str | None:

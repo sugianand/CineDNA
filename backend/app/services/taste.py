@@ -19,6 +19,16 @@ def _centroid(movies: List[MovieDNA]) -> Dict[str, int]:
     return {name: round(totals[name] / counts[name]) for name in totals}
 
 
+def _genre_counts(movies: List[MovieDNA]) -> Counter[str]:
+    counts: Counter[str] = Counter()
+    for movie in movies:
+        # A rated film casts one vote per normalized genre. Keep first-seen
+        # order so ties are deterministic.
+        genres = dict.fromkeys(genre.strip().casefold() for genre in movie.genres)
+        counts.update(genre for genre in genres if genre)
+    return counts
+
+
 def build_taste_intent(liked: List[MovieDNA], disliked: List[MovieDNA]) -> SearchIntent:
     """Turn ratings into a search: the average DNA of liked movies, nudged
     away from disliked ones, favouring the viewer's most-liked genres."""
@@ -29,18 +39,19 @@ def build_taste_intent(liked: List[MovieDNA], disliked: List[MovieDNA]) -> Searc
             # Push each trait away from the disliked average by a third of the gap.
             target[name] = max(0, min(100, round(target[name] + (target[name] - value) / 3)))
 
-    liked_genres = Counter(genre for movie in liked for genre in movie.genres)
-    disliked_genres = Counter(genre for movie in disliked for genre in movie.genres)
+    liked_genres = _genre_counts(liked)
+    disliked_genres = _genre_counts(disliked)
+    # Look past genres that aren't a clear preference before taking the top two.
     top_genres = [
-        genre.casefold()
-        for genre, count in liked_genres.most_common(3)
+        genre
+        for genre, count in liked_genres.most_common()
         if count > disliked_genres.get(genre, 0)
     ][:2]
     avoid_genres = [
-        genre.casefold()
-        for genre, count in disliked_genres.most_common(2)
+        genre
+        for genre, count in disliked_genres.most_common()
         if count >= 2 and liked_genres.get(genre, 0) == 0
-    ]
+    ][:2]
 
     rated_titles = [movie.title for movie in [*liked, *disliked]]
     return SearchIntent(

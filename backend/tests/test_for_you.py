@@ -32,6 +32,39 @@ class ForYouTests(unittest.TestCase):
             self.assertNotIn(rated, titles)
         self.assertIn("Thriller", body["results"][0]["movie"]["genres"])
 
+    def _intent_with_genres(self, liked, disliked):
+        def profiles(rows, prefix):
+            return [
+                BY_TITLE["Parasite"].model_copy(update={
+                    "title": f"{prefix} {i}", "genres": genres,
+                }).model_dump()
+                for i, genres in enumerate(rows)
+            ]
+
+        response = self.client.post("/api/for-you", json={
+            "liked": profiles(liked, "Liked"),
+            "disliked": profiles(disliked, "Disliked"),
+        })
+        self.assertEqual(response.status_code, 200)
+        return response.json()["intent"]
+
+    def test_genres_shared_by_likes_and_dislikes_do_not_crowd_out_clear_signals(self):
+        shared = ["Drama", "Comedy", "Action"]
+        intent = self._intent_with_genres(
+            [[*shared, "Thriller"], shared],
+            [[*shared, "Horror"], [*shared, "Horror"]],
+        )
+        self.assertEqual(intent["include_themes"], ["thriller"])
+        self.assertEqual(intent["exclude_themes"], ["horror"])
+
+    def test_one_film_counts_once_per_genre_regardless_of_case_or_spacing(self):
+        intent = self._intent_with_genres(
+            [[" Drama ", "DRAMA", "Thriller"]],
+            [["drama", "Horror", "horror", "Horror"]],
+        )
+        self.assertEqual(intent["include_themes"], ["thriller"])
+        self.assertEqual(intent["exclude_themes"], [])
+
     def _titles_and_years(self, liked, discovered, disliked=()):
         with patch("app.main.tmdb_is_configured", return_value=True), \
              patch("app.main.discover_tmdb_movies", return_value=discovered), \

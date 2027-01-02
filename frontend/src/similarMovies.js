@@ -1,6 +1,7 @@
 /** Data for "You might also like": the request, what to show and a memory cache. */
 
 export const SIMILAR_LIMIT = 20
+const CACHE_MAX_AGE_MS = 5 * 60 * 1000
 
 const cache = new Map()
 
@@ -42,10 +43,17 @@ export function parseSimilarResponse(payload, current) {
 }
 
 export function getCachedSimilar(movie) {
-  return cache.get(getSimilarKey(movie)) ?? null
+  const key = getSimilarKey(movie)
+  const entry = cache.get(key)
+  if (!entry) return null
+  if (Date.now() >= entry.expiresAt) {
+    cache.delete(key)
+    return null
+  }
+  return entry.movies
 }
 
-/** Resolves to the list for a movie. Only good answers are remembered. */
+/** Resolves to the list for a movie. An empty list may be temporary. */
 export async function fetchSimilar(api, movie, { signal, fetchImpl = fetch } = {}) {
   const cached = getCachedSimilar(movie)
   if (cached) return cached
@@ -53,6 +61,8 @@ export async function fetchSimilar(api, movie, { signal, fetchImpl = fetch } = {
   if (!res.ok) throw new Error('Similar movies request failed')
   const movies = parseSimilarResponse(await res.json(), movie)
   if (!movies) throw new Error('Invalid similar movies response')
-  cache.set(getSimilarKey(movie), movies)
+  if (movies.length > 0) {
+    cache.set(getSimilarKey(movie), { movies, expiresAt: Date.now() + CACHE_MAX_AGE_MS })
+  }
   return movies
 }

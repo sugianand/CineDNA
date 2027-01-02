@@ -1158,6 +1158,11 @@ def _get_movie_details_uncached(movie_id: str) -> dict | None:
     )
     if not isinstance(item, dict) or not item:
         return None
+    title = _clean_title(item.get("title")) or _clean_title(item.get("original_title"))
+    if title is None:
+        # An error envelope or incomplete payload is not a movie record.
+        # Leave the lookup retryable rather than caching empty details.
+        return None
     payload_id = _positive_tmdb_id(item.get("id"))
     adult = item.get("adult")
     if (
@@ -1231,7 +1236,7 @@ def _get_movie_details_uncached(movie_id: str) -> dict | None:
 
     return {
         "tmdb_id": payload_id or canonical_id,
-        "title": _clean_title(item.get("title")),
+        "title": title,
         "tagline": _clean_title(item.get("tagline")),
         "overview": _clean_title(item.get("overview")),
         "release_date": _iso_date(item.get("release_date")),

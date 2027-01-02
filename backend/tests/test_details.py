@@ -50,6 +50,28 @@ class DetailsTests(unittest.TestCase):
         self.assertIs(cached, details)
         self.assertEqual(get.call_count, 2)
 
+    def test_details_retry_nonempty_payload_without_a_movie_title(self):
+        tmdb.get_movie_details.cache_clear()
+        self.addCleanup(tmdb.get_movie_details.cache_clear)
+        with patch("app.main.tmdb_is_configured", return_value=True), patch(
+            "app.services.tmdb._tmdb_get",
+            side_effect=[
+                {"id": 42, "title": " ", "original_title": None},
+                {"id": 42, "title": "Recovered Movie", "runtime": 93},
+            ],
+        ) as get:
+            results = [
+                self.client.get("/api/details", params={"source_id": "42"})
+                for _ in range(3)
+            ]
+
+        self.assertTrue(all(result.status_code == 200 for result in results))
+        self.assertEqual(results[0].json(), {"available": True, "found": False})
+        self.assertTrue(results[1].json()["found"])
+        self.assertEqual(results[1].json()["runtime"], 93)
+        self.assertEqual(results[2].json(), results[1].json())
+        self.assertEqual(get.call_count, 2)
+
     def test_details_reject_wrong_identity_and_restricted_content(self):
         invalid_payloads = (
             {"id": 99, "title": "Different Movie", "adult": False},
@@ -110,6 +132,7 @@ class DetailsTests(unittest.TestCase):
         payload = {
             "id": {"unexpected": "object"},
             "title": {"unexpected": "object"},
+            "original_title": " Original Movie ",
             "tagline": ["not", "text"],
             "overview": {"unexpected": "object"},
             "release_date": "2024-02-30",
@@ -137,7 +160,7 @@ class DetailsTests(unittest.TestCase):
         self.assertIsNone(details["certification"])
         self.assertIsNone(details["rating"])
         self.assertEqual(details["tmdb_id"], "42")
-        self.assertIsNone(details["title"])
+        self.assertEqual(details["title"], "Original Movie")
         self.assertIsNone(details["tagline"])
         self.assertIsNone(details["overview"])
         self.assertIsNone(details["release_date"])
